@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/YuzerAda.App/YuzerAda.App.csproj" />
+    <Project Path="src/YuzerAda.Core/YuzerAda.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/YuzerAda.Core.Tests/YuzerAda.Core.Tests.csproj" />
+  </Folder>
+</Solution>
