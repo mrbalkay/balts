@@ -6,9 +6,16 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>YuzerAda</AssemblyName>
     <RootNamespace>YuzerAda.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
     <Version>0.1.0</Version>
     <Product>Yüzer Ada</Product>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.4.0" />
+    <Resource Include="Assets/icon.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../YuzerAda.Core/YuzerAda.Core.csproj" />
   </ItemGroup>

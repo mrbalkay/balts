@@ -1,0 +1,219 @@
+using System.Media;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using YuzerAda.App.Interop;
+using YuzerAda.App.Services;
+using YuzerAda.Core.Display;
+using YuzerAda.Core.Island;
+using YuzerAda.Core.Settings;
+
+namespace YuzerAda.App.Island;
+
+/// <summary>
+/// Pencere sabit boyuttadır; içindeki hap büyüyüp küçülür. Saydam pikseller tıklamayı alttaki pencereye geçirir.
+/// </summary>
+public partial class IslandWindow : Window
+{
+    private static readonly TimeSpan Slow = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(200);
+    private static readonly Size CompactSize = new(180, 36);
+    private static readonly Size WideSize = new(380, 150);
+
+    private readonly AppSettings _settings;
+    private readonly IslandState _state;
+    private readonly CountdownTimer _timer;
+    private readonly MediaService _media;
+    private readonly MonitorService _monitors;
+    private readonly FullscreenService _fullscreen = new();
+    private readonly DispatcherTimer _tick;
+    private MonitorInfo? _monitor;
+    private bool _isWide;
+
+    public IslandWindow(AppSettings settings, IslandState state, CountdownTimer timer, MediaService media, MonitorService monitors)
+    {
+        (_settings, _state, _timer, _media, _monitors) = (settings, state, timer, media, monitors);
+        InitializeComponent();
+        _tick = new DispatcherTimer { Interval = Slow };
+        _tick.Tick += (_, _) => Refresh();
+        _monitors.Changed += Reposition;
+        Loaded += (_, _) =>
+        {
+            Refresh();
+            _tick.Start();
+        };
+        Closed += (_, _) =>
+        {
+            _tick.Stop();
+            _monitors.Changed -= Reposition;
+        };
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        NativeMethods.AddExStyle(Handle, NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
+        Reposition();
+    }
+
+    private nint Handle => new WindowInteropHelper(this).Handle;
+
+    /// <summary>Seçili monitörün üst ortasına taşır.</summary>
+    public void Reposition()
+    {
+        _monitor = _monitors.Resolve(_settings.MonitorId);
+        if (_monitor is not { } m) return;
+        var x = m.Bounds.CenterX - Width * m.Scale / 2;
+        // Farklı ölçekli ekrana geçişte WPF pencereyi yeniden boyutlandırıp kaydırır; ikinci çağrı yeri düzeltir.
+        NativeMethods.MoveWindow(Handle, x, m.WorkArea.Y);
+        NativeMethods.MoveWindow(Handle, x, m.WorkArea.Y);
+    }
+
+    public void ShowAlert(IslandAlert alert)
+    {
+        _state.ShowAlert(alert);
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        if (_timer.TryConsumeFinished())
+        {
+            _state.ShowAlert(new IslandAlert("timer", "Süre doldu", null));
+            SystemSounds.Exclamation.Play();
+        }
+
+        UpdateVisibility();
+        if (_isWide && !Pill.IsMouseOver) SetWide(false);
+
+        var now = DateTime.Now;
+        if (_isWide) RenderWide(now);
+        else RenderCompact(now);
+
+        var interval = _isWide || _state.Mode is IslandMode.Alert or IslandMode.Timer ? Fast : Slow;
+        if (_tick.Interval != interval) _tick.Interval = interval;
+    }
+
+    private void UpdateVisibility()
+    {
+        var busy = _monitor is { } m && _fullscreen.IsBusy(m);
+        if (busy && IsVisible)
+        {
+            SetWide(false);
+            Hide();
+        }
+        else if (!busy && !IsVisible)
+        {
+            Show();
+        }
+    }
+
+    private void RenderCompact(DateTime now)
+    {
+        var mode = _state.Mode;
+        ClockView.Visibility = When(mode == IslandMode.Clock);
+        MediaView.Visibility = When(mode == IslandMode.Media);
+        TimerView.Visibility = When(mode == IslandMode.Timer);
+        AlertView.Visibility = When(mode == IslandMode.Alert);
+
+        switch (mode)
+        {
+            case IslandMode.Clock:
+                ClockView.Text = now.ToString("HH:mm", Format.Turkish);
+                break;
+            case IslandMode.Media:
+                MediaTitle.Text = _state.Media?.Title;
+                break;
+            case IslandMode.Timer:
+                TimerIcon.Text = _timer.IsPaused ? "\uE769" : "\uE916";
+                TimerText.Text = Format.Countdown(_timer.Remaining);
+                break;
+            case IslandMode.Alert when _state.CurrentAlert is { } alert:
+                AlertIcon.Text = Glyph(alert.Icon);
+                AlertText.Text = alert.Text;
+                AlertBar.Visibility = When(alert.Level is not null);
+                AlertView.UpdateLayout();
+                AlertFill.Width = AlertBar.ActualWidth * Math.Clamp(alert.Level ?? 0, 0, 1);
+                break;
+        }
+    }
+
+    private void RenderWide(DateTime now)
+    {
+        WideClock.Text = now.ToString("HH:mm", Format.Turkish);
+        WideDate.Text = now.ToString("d MMMM dddd", Format.Turkish);
+
+        var media = _state.Media is { } m && !string.IsNullOrWhiteSpace(m.Title) ? m : null;
+        WideTitle.Text = media?.Title ?? "Müzik çalmıyor";
+        WideArtist.Text = media?.Artist;
+        MediaButtons.Visibility = When(media is not null);
+        PlayButton.Content = media?.IsPlaying == true ? "\uE769" : "\uE768";
+
+        TimerPresets.Visibility = When(!_timer.IsActive);
+        TimerControls.Visibility = When(_timer.IsActive);
+        WideTimer.Text = Format.Countdown(_timer.Remaining);
+        PauseButton.Content = _timer.IsPaused ? "\uE768" : "\uE769";
+    }
+
+    private void SetWide(bool wide)
+    {
+        if (_isWide == wide) return;
+        _isWide = wide;
+        Wide.Visibility = When(wide);
+        Compact.Visibility = When(!wide);
+        var size = wide ? WideSize : CompactSize;
+        Pill.BeginAnimation(WidthProperty, Animate(size.Width));
+        Pill.BeginAnimation(HeightProperty, Animate(size.Height));
+    }
+
+    private static DoubleAnimation Animate(double to) =>
+        new(to, TimeSpan.FromMilliseconds(250)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+
+    private static Visibility When(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
+
+    private static string Glyph(string icon) => icon switch
+    {
+        "volume" => "\uE767",
+        "mute" => "\uE74F",
+        "charging" => "\uE945",
+        "battery" => "\uE83F",
+        "lowbattery" => "\uE851",
+        "timer" => "\uE916",
+        _ => "\uE946",
+    };
+
+    private void OnPillSizeChanged(object sender, SizeChangedEventArgs e) =>
+        Pill.CornerRadius = new CornerRadius(Math.Min(28, e.NewSize.Height / 2));
+
+    private void OnMouseEnter(object sender, MouseEventArgs e)
+    {
+        SetWide(true);
+        Refresh();
+    }
+
+    private async void OnPlayPause(object sender, RoutedEventArgs e) => await _media.PlayPauseAsync();
+    private async void OnNext(object sender, RoutedEventArgs e) => await _media.NextAsync();
+    private async void OnPrevious(object sender, RoutedEventArgs e) => await _media.PreviousAsync();
+
+    private void OnStartTimer(object sender, RoutedEventArgs e)
+    {
+        _timer.Start(TimeSpan.FromMinutes(int.Parse((string)((Button)sender).Tag)));
+        Refresh();
+    }
+
+    private void OnPauseTimer(object sender, RoutedEventArgs e)
+    {
+        if (_timer.IsPaused) _timer.Resume();
+        else _timer.Pause();
+        Refresh();
+    }
+
+    private void OnCancelTimer(object sender, RoutedEventArgs e)
+    {
+        _timer.Cancel();
+        Refresh();
+    }
+}

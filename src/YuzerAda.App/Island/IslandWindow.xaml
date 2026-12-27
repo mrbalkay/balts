@@ -1,0 +1,107 @@
+<Window x:Class="YuzerAda.App.Island.IslandWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Yüzer Ada" Width="400" Height="170"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True" Focusable="False"
+        WindowStartupLocation="Manual" UseLayoutRounding="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" Foreground="White">
+    <Window.Resources>
+        <FontFamily x:Key="Icons">Segoe MDL2 Assets</FontFamily>
+        <Style x:Key="Icon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Icons}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="{TemplateBinding Background}" CornerRadius="15" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="#4DFFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource PillButton}">
+            <Setter Property="FontFamily" Value="{StaticResource Icons}" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="Pill" Width="180" Height="36" CornerRadius="18" Background="Black"
+            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" ClipToBounds="True"
+            MouseEnter="OnMouseEnter" SizeChanged="OnPillSizeChanged">
+        <Grid>
+            <Grid x:Name="Compact" Margin="14,0">
+                <TextBlock x:Name="ClockView" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" />
+                <DockPanel x:Name="MediaView" Visibility="Collapsed" LastChildFill="True">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" Foreground="#78E6AA" Margin="0,0,8,0" />
+                    <TextBlock x:Name="MediaTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <DockPanel x:Name="TimerView" Visibility="Collapsed" LastChildFill="True">
+                    <TextBlock x:Name="TimerIcon" Style="{StaticResource Icon}" Text="&#xE916;" Foreground="#FFB454" />
+                    <TextBlock x:Name="TimerText" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Foreground="#FFB454" />
+                </DockPanel>
+                <DockPanel x:Name="AlertView" Visibility="Collapsed" LastChildFill="True">
+                    <TextBlock x:Name="AlertIcon" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                    <TextBlock x:Name="AlertText" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <Grid x:Name="AlertBar" Height="5" VerticalAlignment="Center">
+                        <Border Background="#40FFFFFF" CornerRadius="2.5" />
+                        <Border x:Name="AlertFill" Background="White" CornerRadius="2.5" HorizontalAlignment="Left" />
+                    </Grid>
+                </DockPanel>
+            </Grid>
+
+            <Grid x:Name="Wide" Width="380" Height="150" HorizontalAlignment="Center" Visibility="Collapsed">
+                <Grid Margin="22,16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="30" />
+                    </Grid.RowDefinitions>
+                    <DockPanel LastChildFill="True" VerticalAlignment="Top">
+                        <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0">
+                            <TextBlock x:Name="WideClock" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            <TextBlock x:Name="WideDate" Opacity="0.7" FontSize="12" HorizontalAlignment="Right" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock x:Name="WideTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="WideArtist" Opacity="0.7" FontSize="12" TextTrimming="CharacterEllipsis" />
+                            <StackPanel x:Name="MediaButtons" Orientation="Horizontal" Margin="0,6,0,0">
+                                <Button Style="{StaticResource IconButton}" Content="&#xE892;" ToolTip="Önceki" Click="OnPrevious" />
+                                <Button x:Name="PlayButton" Style="{StaticResource IconButton}" Content="&#xE768;" ToolTip="Oynat / duraklat" Click="OnPlayPause" />
+                                <Button Style="{StaticResource IconButton}" Content="&#xE893;" ToolTip="Sonraki" Click="OnNext" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Grid.Row="1" LastChildFill="False">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE916;" Foreground="#FFB454" Margin="0,0,10,0" />
+                        <StackPanel x:Name="TimerPresets" Orientation="Horizontal">
+                            <Button Style="{StaticResource PillButton}" Padding="12,0" Content="5 dk" Tag="5" Click="OnStartTimer" />
+                            <Button Style="{StaticResource PillButton}" Padding="12,0" Content="15 dk" Tag="15" Click="OnStartTimer" />
+                            <Button Style="{StaticResource PillButton}" Padding="12,0" Content="25 dk" Tag="25" Click="OnStartTimer" />
+                        </StackPanel>
+                        <StackPanel x:Name="TimerControls" Orientation="Horizontal" Visibility="Collapsed">
+                            <TextBlock x:Name="WideTimer" FontSize="18" FontWeight="SemiBold" Foreground="#FFB454" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <Button x:Name="PauseButton" Style="{StaticResource IconButton}" Content="&#xE769;" ToolTip="Duraklat / sürdür" Click="OnPauseTimer" />
+                            <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="İptal" Click="OnCancelTimer" />
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
