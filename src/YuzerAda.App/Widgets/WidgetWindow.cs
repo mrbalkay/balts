@@ -72,6 +72,7 @@ public sealed class WidgetWindow : Window
         if (desktop != 0) NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GWLP_HWNDPARENT, desktop);
         HwndSource.FromHwnd(Handle)!.AddHook(KeepAtBottom);
         Place();
+        ContentRendered += (_, _) => NativeMethods.SendToBottom(Handle);
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -110,7 +111,8 @@ public sealed class WidgetWindow : Window
         var others = Neighbours(this);
         if (!others.Any(Bounds.Overlaps)) return;
         var slot = WidgetLayout.DefaultSlot(Bounds, home.WorkArea, others, Gap * home.Scale);
-        NativeMethods.MoveWindow(Handle, slot.X, slot.Y);
+        // Hiç boş yer yoksa kullanıcının seçtiği yer korunur.
+        if (!others.Any(slot.Overlaps)) NativeMethods.MoveWindow(Handle, slot.X, slot.Y);
     }
 
     private void OnDrag(object sender, MouseButtonEventArgs e)
@@ -136,8 +138,10 @@ public sealed class WidgetWindow : Window
     {
         if (msg != NativeMethods.WM_WINDOWPOSCHANGING) return 0;
         var pos = Marshal.PtrToStructure<NativeMethods.WINDOWPOS>(lParam);
+        // Yalnızca öne gelme (tıklama, etkinleşme) engellenir. Windows, masaüstüyle birlikte taşırken belirli bir pencere
+        // verir; onu da değiştirmek ikinci Win+D'de widget'ları duvar kâğıdının altına düşürür.
+        if ((pos.flags & NativeMethods.SWP_NOZORDER) != 0 || pos.hwndInsertAfter != 0) return 0;
         pos.hwndInsertAfter = NativeMethods.HWND_BOTTOM;
-        pos.flags &= ~NativeMethods.SWP_NOZORDER;
         Marshal.StructureToPtr(pos, lParam, false);
         return 0;
     }

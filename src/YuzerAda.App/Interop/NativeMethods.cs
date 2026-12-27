@@ -14,6 +14,7 @@ internal static class NativeMethods
     public const long WS_EX_NOACTIVATE = 0x08000000;
 
     public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
     public const int WM_HOTKEY = 0x0312;
@@ -166,4 +167,7 @@ internal static class NativeMethods
     /// <summary>Konum fiziksel pikseldir; boyut, odak ve sıra değişmez.</summary>
     public static void MoveWindow(nint hwnd, double x, double y) =>
         SetWindowPos(hwnd, 0, (int)Math.Round(x), (int)Math.Round(y), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    public static void SendToBottom(nint hwnd) =>
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 }

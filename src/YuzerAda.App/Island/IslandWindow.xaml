@@ -64,7 +64,7 @@
                             <StackPanel x:Name="TabBar" Orientation="Horizontal">
                                 <Button Style="{StaticResource IconButton}" Width="40" Content="&#xE80F;" ToolTip="Ana" Click="OnTab" />
                                 <Button Style="{StaticResource IconButton}" Width="40" Content="&#xEA8F;" ToolTip="Bildirimler" Click="OnTab" />
-                                <Button Style="{StaticResource IconButton}" Width="40" Content="&#xE8B7;" ToolTip="Raf" Click="OnTab" />
+                                <Button Style="{StaticResource IconButton}" Width="40" Content="&#xE838;" ToolTip="Raf" Click="OnTab" />
                                 <Button Style="{StaticResource IconButton}" Width="40" Content="&#xE77F;" ToolTip="Pano" Click="OnTab" />
                             </StackPanel>
                             <TextBlock x:Name="WideClock" DockPanel.Dock="Right" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />

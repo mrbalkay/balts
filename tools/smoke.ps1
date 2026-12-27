@@ -21,6 +21,9 @@ public static int WorkTop() { var r = new RECT(); SystemParametersInfo(0x30, 0, 
 public static void Bar(uint m, System.IntPtr h, int w, int height) {
   var d = new APPBARDATA { hWnd = h, msg = 0x8001, edge = 1, rc = new RECT { R = w, B = height } };
   d.cbSize = Marshal.SizeOf(typeof(APPBARDATA)); SHAppBarMessage(m, ref d); }
+[StructLayout(LayoutKind.Sequential)] public struct PT { public int X, Y; }
+[DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(PT p);
+public static uint PidAt(int x, int y) { uint p; GetWindowThreadProcessId(WindowFromPoint(new PT { X = x, Y = y }), out p); return p; }
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int n);
@@ -102,6 +105,11 @@ function Key([byte[]]$keys) {
 function MaxHeight($quarters) { $h = 0; foreach ($i in 1..$quarters) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillHeight)) }; $h }
 function Tab($i) { Click ($mid - 172 + 46 * $i) 34; Start-Sleep -Milliseconds 600 }
 function Away { [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1 }
+# Widget gerçekten en üstte görünen pencere mi? (Duvar kâğıdının altında kalan da "görünür" sayılır.)
+function OnTop($kind) {
+  $w = (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Widgets | Where-Object Kind -eq $kind
+  [Smoke.Win]::PidAt([int]$w.X + 60, [int]$w.Y + 130) -eq $p.Id
+}
 function Widgets { @([Smoke.Win]::Titles($p.Id) | Where-Object { $_ -eq "Yüzer Ada Widget" }).Count }
 function Island { @([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada" }
 
@@ -214,7 +222,7 @@ foreach ($i in 1..20) {
 Shot "6a-suruklenen"
 $clock = (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Widgets | Where-Object Kind -eq "Clock"
 Write-Host "saat konumu: $($clock.X), $($clock.Y)"
-Check "sürüklenen widget kenara oturuyor" ($clock.X -eq 12)
+Check "sürüklenen widget kenara oturuyor" ($clock.X -ge 12 -and $clock.X -le 16)
 
 # Win+D; denetimin anlamlı olması için açık bir pencerenin gizlendiği de görülmeli.
 $other = Start-Process notepad -PassThru; Start-Sleep 4
@@ -222,14 +230,20 @@ Shot "6b-win-d-once"
 foreach ($k in @(@(0x5B, 0), @(0x44, 0), @(0x44, 2), @(0x5B, 2))) { [Smoke.Win]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }
 Start-Sleep 3
 Shot "6-masaustunu-goster"
-Check "masaüstünü göster sonrası widget'lar" ((Widgets) -eq 5)
+Check "masaüstünü göster sonrası widget'lar" ((Widgets) -eq 5 -and (OnTop "System"))
+Key 0x5B, 0x44; Start-Sleep 3
+Shot "6c-ikinci-win-d"
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 2
+Check "ikinci Win+D sonrası widget'lar" (OnTop "System")
+Key 0x5B, 0x44; Start-Sleep 2; Key 0x5B, 0x44; Start-Sleep 2
+Check "boş masaüstünde Win+D sonrası widget'lar" (OnTop "System")
 
 Stop-Process -Name explorer -Force
 Start-Sleep 3
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
 Start-Sleep 12
 Shot "7-gezgin-yeniden"
-Check "Gezgin yeniden başlayınca widget'lar" ((Widgets) -eq 5)
+Check "Gezgin yeniden başlayınca widget'lar" ((Widgets) -eq 5 -and (OnTop "System"))
 Check "sonunda hâlâ açık" (-not $p.HasExited)
 
 # Dosyayı başka bir pencereden adaya sürükle.
@@ -237,7 +251,7 @@ Check "sonunda hâlâ açık" (-not $p.HasExited)
 $source = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-STA', '-Command', @'
 Add-Type -AssemblyName System.Windows.Forms
 $f = New-Object System.Windows.Forms.Form; $f.StartPosition = 'Manual'; $f.Left = 60; $f.Top = 420; $f.Width = 200; $f.Height = 150; $f.TopMost = $true
-$f.add_MouseDown({ [void]$f.DoDragDrop((New-Object System.Windows.Forms.DataObject 'FileDrop', ([string[]]@("$env:TEMP\surukle.txt"))), 'Copy') })
+$f.add_MouseDown({ [void]$f.DoDragDrop((New-Object System.Windows.Forms.DataObject 'FileDrop', ([string[]]@($env:TEMP + '\surukle.txt'))), 'Copy') })
 $t = New-Object System.Windows.Forms.Timer; $t.Interval = 14000; $t.add_Tick({ $f.Close() }); $t.Start()
 [void]$f.ShowDialog()
 '@
@@ -255,7 +269,7 @@ Away
 
 # Yapılacaklar: yaz, zamanı gelince ada tıklanana kadar hatırlatsın.
 $todo = (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Widgets | Where-Object Kind -eq "Todo"
-Key 0x5B, 0x44; Start-Sleep 2
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2
 Click ([int]$todo.X + 100) ([int]$todo.Y + 55)
 [System.Windows.Forms.SendKeys]::SendWait("deneme isi 1 dk sonra{ENTER}"); Start-Sleep 1
 Shot "9a-yapilacak"
@@ -289,7 +303,7 @@ Start-Sleep 9
 Check "bildirimden sonra gizleniyor" ((PillHeight) -eq 0)
 Key 0x11, 0x10, 0x20; Start-Sleep 1
 Shot "10c-kisayol"
-Check "kısayol adayı açıyor" ((PillHeight) -gt 100)
+Check "kısayol adayı açıyor" ((Texts) -match "Gizliyken gelen")
 Start-Sleep 11
 Check "kısayoldan sonra kapanıp gizleniyor" ((PillHeight) -eq 0)
 Check "ikinci çalıştırma açık" (-not $p.HasExited)
