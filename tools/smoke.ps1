@@ -277,7 +277,8 @@ $todo = (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | Con
 Click ([int]$todo.X + 100) ([int]$todo.Y + 55)
 [System.Windows.Forms.SendKeys]::SendWait("deneme isi 1 dk sonra{ENTER}"); Start-Sleep 1
 Shot "9a-yapilacak"
-Check "iş eklendi, zamanı ayrıldı" ((Texts) -match "\|deneme isi\|bugün \d\d:\d\d")
+Check "iş eklendi, zamanı ayrıldı" (($t = Texts) -match "deneme isi\|bugün \d\d:\d\d")
+Write-Host "yazılar: $t"
 Away; Start-Sleep 75
 Shot "9b-hatirlatma"
 Check "hatırlatma tıklanana kadar duruyor" ((PillHeight) -gt 40)
@@ -310,6 +311,16 @@ Shot "10c-kisayol"
 Check "kısayol adayı açıyor" ((Texts) -match "Gizliyken gelen")
 Start-Sleep 11
 Check "kısayoldan sonra kapanıp gizleniyor" ((PillHeight) -eq 0)
+
+# Bildirime tıklayınca gönderen uygulama açılmalı ve bildirim listeden silinmeli.
+Toast "Tıklanacak" "Uygulamayı aç"; Start-Sleep 9
+[Smoke.Win]::SetCursorPos($mid, 1) | Out-Null; Start-Sleep 1
+[Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
+$shells = @(Get-Process powershell -ErrorAction SilentlyContinue).Count
+Click ($mid - 100) 108; Start-Sleep 3
+Shot "10d-tiklanan"
+Check "bildirime tıklayınca uygulama açılıyor" (@(Get-Process powershell -ErrorAction SilentlyContinue).Count -gt $shells)
+Check "açılan bildirim listeden siliniyor" (-not ((Texts) -match "Tıklanacak"))
 Check "ikinci çalıştırma açık" (-not $p.HasExited)
 }
 

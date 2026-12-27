@@ -11,7 +11,10 @@ public partial class ListTab : UserControl, IIslandTab
     protected ListTab() => InitializeComponent();
 
     /// <summary>İçerik yalnızca değişince ve sekme görünürken yeniden kurulur.</summary>
-    protected void Invalidate() => _dirty = true;
+    public void Invalidate() => _dirty = true;
+
+    /// <summary>Sekme her açıldığında çalışır.</summary>
+    public virtual void OnShown() { }
 
     public virtual void Refresh()
     {

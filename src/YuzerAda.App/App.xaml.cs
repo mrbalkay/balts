@@ -76,7 +76,7 @@ public partial class App : Application
         _notifications = new NotificationService(settings.Notifications, Save);
         _clipboard = new ClipboardService(settings.Island);
         var island = new IslandWindow(
-            new IslandContext(settings, Save, state, timer, media, _volume, _notifications, _clipboard), _monitors);
+            new IslandContext(settings, SaveFromIsland, state, timer, media, _volume, _notifications, _clipboard), _monitors);
         media.Changed += info =>
         {
             state.Media = info;
@@ -120,6 +120,13 @@ public partial class App : Application
             if (msg == NativeMethods.WM_SETTINGCHANGE && wParam == NativeMethods.SPI_SETWORKAREA) monitors.NotifyChanged();
             return 0;
         });
+    }
+
+    /// <summary>Adadan değişen ayar tepsi menüsüne de yansır.</summary>
+    private void SaveFromIsland()
+    {
+        Save();
+        _tray?.RebuildWhenClosed();
     }
 
     private void Save()

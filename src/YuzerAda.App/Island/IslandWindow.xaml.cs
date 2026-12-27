@@ -45,6 +45,7 @@ public partial class IslandWindow : Window
     private int _tab;
     private bool _isWide;
     private bool _isTucked;
+    private bool _timerSeen;
     private long _lastShellCheck;
     private long _lastActive = Environment.TickCount64;
     private long _pinnedUntil;
@@ -118,6 +119,13 @@ public partial class IslandWindow : Window
         Refresh();
     }
 
+    /// <summary>Tepsi menüsünden değişen ayar, açık sekmelere de yansısın.</summary>
+    public void OnSettingsChanged()
+    {
+        foreach (var tab in _tabs.OfType<ListTab>()) tab.Invalidate();
+        Refresh();
+    }
+
     /// <summary>Kısayol tuşu: açıksa kapatır, kapalıysa bir süre açık tutar.</summary>
     public void Toggle()
     {
@@ -139,7 +147,8 @@ public partial class IslandWindow : Window
         if (_isWide && !Pill.IsMouseOver && !IsPinned && !IsDraggedOver)
         {
             SetWide(false);
-            _state.DismissTimerFinished(); // Geniş görünümde okundu.
+            if (_timerSeen) _state.DismissTimerFinished();
+            _timerSeen = false;
         }
         // Okunurken veya geniş görünüm açıkken mesajın süresi işlemesin.
         if (_isWide || (_size == MessageSize && Pill.IsMouseOver)) _state.KeepMessage();
@@ -211,14 +220,14 @@ public partial class IslandWindow : Window
         MediaView.Visibility = When(mode == IslandMode.Media);
         TimerView.Visibility = When(mode == IslandMode.Timer);
         AlertView.Visibility = When(mode == IslandMode.Alert);
+        var unread = _ctx.Notifications.UnreadCount;
+        Badge.Visibility = When(unread > 0 && mode != IslandMode.Alert);
+        BadgeText.Text = unread > 99 ? "99+" : unread.ToString();
 
         switch (mode)
         {
             case IslandMode.Clock:
                 ClockText.Text = now.ToString(_ctx.Settings.Island.ShowDate ? "d MMM ddd  HH:mm" : "HH:mm", Format.Turkish);
-                var unread = _ctx.Notifications.UnreadCount;
-                Badge.Visibility = When(unread > 0);
-                BadgeText.Text = unread > 99 ? "99+" : unread.ToString();
                 break;
             case IslandMode.Media:
                 MediaTitle.Text = _state.Media?.Title;
@@ -249,12 +258,15 @@ public partial class IslandWindow : Window
         WideClock.Text = now.ToString("HH:mm", Format.Turkish);
         WideDate.Text = now.ToString("d MMMM dddd", Format.Turkish);
         ((IIslandTab)_tabs[_tab]).Refresh();
+        // "Süre doldu" yalnızca Ana sekmede yazar; başka sekmedeyken okunmuş sayılmaz.
+        _timerSeen |= _tab == 0 && _state.IsTimerFinished;
     }
 
     private void SelectTab(int index)
     {
         _tab = index;
         TabHost.Content = _tabs[index];
+        (_tabs[index] as ListTab)?.OnShown();
         for (var i = 0; i < TabBar.Children.Count; i++)
             ((Button)TabBar.Children[i]).Background = i == index ? TabSelected : TabNormal;
     }
@@ -315,6 +327,7 @@ public partial class IslandWindow : Window
     {
         if (_size != MessageSize || _state.CurrentMessage is not { } message) return;
         _state.DismissMessage();
+        message.Dismissed?.Invoke();
         AppLauncher.OpenApp(message.AppId);
         Refresh();
     }

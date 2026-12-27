@@ -14,6 +14,7 @@ public sealed class BackgroundWatch : IDisposable
 
     private readonly DispatcherTimer _keys = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly DispatcherTimer _todos = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly HashSet<TodoItem> _shown = [];
     private bool _capsLock = IsCapsLockOn();
 
     public BackgroundWatch(AppSettings settings, Action save)
@@ -28,13 +29,17 @@ public sealed class BackgroundWatch : IDisposable
         };
         _todos.Tick += (_, _) =>
         {
-            var due = TodoRules.TakeDue(settings.Todos, DateTime.Now);
+            // "Reminded" ancak kullanıcı kapatınca kaydedilir; bilgisayar kapanırsa hatırlatma açılışta yeniden çıkar.
+            var due = TodoRules.Due(settings.Todos, DateTime.Now).Where(_shown.Add).ToList();
             if (due.Count == 0) return;
-            save();
             SystemSounds.Exclamation.Play();
             foreach (var item in due)
                 Reminder?.Invoke(new IslandMessage("Hatırlatma", item.Text,
-                    TodoRules.DueText(item, DateTime.Now) + " · kapatmak için tıkla", Sticky: true));
+                    TodoRules.DueText(item, DateTime.Now) + " · kapatmak için tıkla", Sticky: true, Dismissed: () =>
+                    {
+                        item.Reminded = true;
+                        save();
+                    }));
         };
         _keys.Start();
         _todos.Start();

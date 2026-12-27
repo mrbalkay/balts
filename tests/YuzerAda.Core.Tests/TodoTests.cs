@@ -29,6 +29,20 @@ public class TodoTests
     [InlineData("31 şubat deneme", "31 şubat deneme", null, false)]
     [InlineData("yarın", "yarın", "2026-12-28 00:00", false)]
     [InlineData("pazarlık yap", "pazarlık yap", null, false)]
+    [InlineData("1 saat 30 dk sonra çay", "çay", "2026-12-27 16:30", true)]
+    [InlineData("1 buçuk saat sonra çay", "çay", "2026-12-27 16:30", true)]
+    [InlineData("3 gün sonra saat 14:00 doktor", "doktor", "2026-12-30 14:00", true)]
+    [InlineData("akşam saat 8'de annemi ara", "annemi ara", "2026-12-27 20:00", true)]
+    [InlineData("bu akşam 8 yemek", "yemek", "2026-12-27 20:00", true)]
+    [InlineData("yarın akşam 8'de yemek", "yemek", "2026-12-28 20:00", true)]
+    [InlineData("yarın öğleden sonra 3'te doktor", "doktor", "2026-12-28 15:00", true)]
+    [InlineData("yarın sabah 9 koşu", "koşu", "2026-12-28 09:00", true)]
+    [InlineData("bugün saat 5'te market", "market", "2026-12-27 17:00", true)]
+    [InlineData("gece 12'de kapat", "kapat", "2026-12-28 00:00", true)]
+    [InlineData("haftaya salı 10:00 diş", "diş", "2026-12-29 10:00", true)]
+    [InlineData("haftaya rapor", "rapor", "2027-01-03 00:00", false)]
+    [InlineData("5 ocak 2028 vize", "vize", "2028-01-05 00:00", false)]
+    [InlineData("akşam yemeği hazırla", "akşam yemeği hazırla", null, false)]
     [InlineData("99999999999 gün sonra", "99999999999 gün sonra", null, false)]
     public void Parse_Turkish(string input, string text, string? due, bool hasTime)
     {
@@ -37,7 +51,11 @@ public class TodoTests
     }
 
     [Fact]
-    public void TakeDue_ReturnsTimedOpenItemsOnce()
+    public void Parse_NextWeekday_SkipsThisWeek() => // 28 Aralık Pazartesi: "haftaya salı" ertesi gün değildir.
+        Assert.Equal(new DateTime(2027, 1, 5), TodoParser.Parse("haftaya salı diş", Now.AddDays(1)).Due);
+
+    [Fact]
+    public void Due_ReturnsTimedOpenItems_UntilReminded()
     {
         TodoItem[] items =
         [
@@ -47,8 +65,9 @@ public class TodoTests
             new() { Text = "saatsiz", Due = Now.Date },
             new() { Text = "bitti", Due = Now, HasTime = true, Done = true },
         ];
-        Assert.Equal(["geçmiş", "tam"], TodoRules.TakeDue(items, Now).Select(i => i.Text));
-        Assert.Empty(TodoRules.TakeDue(items, Now));
+        Assert.Equal(["geçmiş", "tam"], TodoRules.Due(items, Now).Select(i => i.Text));
+        items[0].Reminded = true;
+        Assert.Equal(["tam"], TodoRules.Due(items, Now).Select(i => i.Text));
     }
 
     [Fact]

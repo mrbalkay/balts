@@ -70,7 +70,7 @@ public sealed class TrayMenu : IDisposable
     }
 
     /// <summary>Arka plandan gelen değişiklik, kullanıcı gezinirken açık menüyü silmesin.</summary>
-    private void RebuildWhenClosed()
+    public void RebuildWhenClosed()
     {
         if (!_menu.IsOpen)
         {
@@ -188,6 +188,7 @@ public sealed class TrayMenu : IDisposable
             action();
             _save();
             Rebuild();
+            _island.OnSettingsChanged();
         };
         return item;
     }

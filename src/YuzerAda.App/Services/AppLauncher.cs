@@ -4,21 +4,29 @@ namespace YuzerAda.App.Services;
 
 internal static class AppLauncher
 {
-    /// <summary>Bildirimi gönderen uygulamayı Başlat menüsündeki kaydıyla açar.</summary>
-    public static void OpenApp(string? appId)
+    /// <summary>Bildirimi gönderen uygulamayı açar. Başlat menüsünde kaydı yoksa açamaz ve false döner.</summary>
+    public static bool OpenApp(string? appId)
     {
-        if (string.IsNullOrEmpty(appId)) return;
-        var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
-        start.ArgumentList.Add($@"shell:AppsFolder\{appId}");
-        Run(start);
+        if (string.IsNullOrEmpty(appId)) return false;
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+            var app = shell.NameSpace("shell:AppsFolder")?.ParseName(appId);
+            if (app is null) return false;
+            app.InvokeVerb();
+            return true;
+        }
+        catch (Exception e)
+        {
+            Log.Error("Uygulama açılamadı", e);
+            return false;
+        }
     }
 
     /// <summary>Dosya, klasör veya ms-settings adresi açar.</summary>
-    public static void Open(string target) => Run(new ProcessStartInfo(target) { UseShellExecute = true });
-
-    private static void Run(ProcessStartInfo start)
+    public static void Open(string target)
     {
-        try { Process.Start(start)?.Dispose(); }
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); }
         catch (Exception e) { Log.Error("Açılamadı", e); }
     }
 }

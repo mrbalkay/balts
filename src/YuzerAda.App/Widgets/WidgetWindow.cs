@@ -21,7 +21,7 @@ public sealed class WidgetWindow : Window
     private readonly Action _save;
     private readonly MonitorService _monitors;
     private bool _dragging;
-    private bool _placed;
+    private bool _overlapChosen;
 
     public WidgetWindow(WidgetKind kind, UserControl content, AppSettings settings, Action save, MonitorService monitors)
     {
@@ -115,8 +115,7 @@ public sealed class WidgetWindow : Window
     /// <summary>Boyutu büyüyen widget (yeni sürüm, boyut seçimi) komşusunun üstüne açılmasın. Kayıtlı yer değişmez.</summary>
     private void AvoidOverlap(MonitorInfo home)
     {
-        if (_placed) return;
-        _placed = true;
+        if (_overlapChosen) return;
         var others = Neighbours(this);
         if (!others.Any(Bounds.Overlaps)) return;
         var slot = WidgetLayout.DefaultSlot(Bounds, home.WorkArea, others, Gap * home.Scale);
@@ -140,6 +139,7 @@ public sealed class WidgetWindow : Window
             [.. monitors.Select(m => m.WorkArea)]);
         NativeMethods.MoveWindow(Handle, snapped.X, snapped.Y);
         (_own.X, _own.Y) = (snapped.X, snapped.Y);
+        _overlapChosen = Neighbours(this).Any(snapped.Overlaps);
         _save();
     }
 

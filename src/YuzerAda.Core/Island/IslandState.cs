@@ -8,8 +8,10 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 public record IslandAlert(string Icon, string Text, double? Level);
 
 /// <param name="AppId">Tıklayınca açılacak uygulama; bilinmiyorsa null.</param>
+/// <param name="Dismissed">Kullanıcı mesajı kapatınca çalışır.</param>
 /// <param name="Sticky">Süresi dolmaz, kullanıcı kapatana kadar kalır (hatırlatmalar).</param>
-public record IslandMessage(string App, string Title, string Text, string? AppId = null, bool Sticky = false);
+public record IslandMessage(string App, string Title, string Text, string? AppId = null, bool Sticky = false,
+    Action? Dismissed = null);
 
 /// <summary>Adanın o an neyi göstereceğine karar verir.</summary>
 public sealed class IslandState(TimeProvider time, CountdownTimer timer)

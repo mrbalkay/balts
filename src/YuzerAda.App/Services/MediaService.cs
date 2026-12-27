@@ -114,7 +114,7 @@ public sealed class MediaService
         // Hızlı şarkı değişiminde geç gelen eski yanıt yenisini ezmesin.
         var version = ++_version;
         MediaInfo? info = null;
-        ImageSource? art = null;
+        IRandomAccessStreamReference? thumbnail = null;
         try
         {
             if (_session is { } session)
@@ -125,7 +125,7 @@ public sealed class MediaService
                 if (media is not null)
                 {
                     info = new MediaInfo(media.Title ?? "", media.Artist ?? "", playing);
-                    art = await LoadArtAsync(media.Thumbnail);
+                    thumbnail = media.Thumbnail;
                 }
             }
         }
@@ -133,6 +133,10 @@ public sealed class MediaService
         {
             // Oynatıcı tam bu sırada kapanabilir; medya yok sayılır.
         }
+        if (version != _version) return;
+        Changed?.Invoke(info);
+        // Kapak yavaş gelebilir; şarkı adı onu beklemez.
+        var art = await LoadArtAsync(thumbnail);
         if (version != _version) return;
         Art = art;
         Changed?.Invoke(info);

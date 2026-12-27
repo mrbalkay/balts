@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -50,6 +51,7 @@ public partial class TodoWidget : UserControl
         }
 
         var check = new CheckBox { IsChecked = item.Done, Content = lines, Margin = new Thickness(0, 2, 0, 4), Cursor = Cursors.Hand };
+        AutomationProperties.SetName(check, item.Text);
         check.Click += (_, _) => Change(() => item.Done = check.IsChecked == true);
         return new DockPanel { Children = { remove, check } };
     }

@@ -14,12 +14,26 @@ namespace YuzerAda.App.Island;
 /// <summary>Adaya bırakılan dosyaların geçici listesi; dosyalar yerinde kalır.</summary>
 public sealed class ShelfTab(IslandContext ctx) : ListTab
 {
-    private Point _pressed;
+    private readonly Dictionary<string, (bool Exists, ImageSource? Icon)> _files = [];
+    private (string? Path, Point At) _pressed;
+
+    public override void OnShown() => _ = ScanAsync();
+
+    /// <summary>Erişilemeyen ağ yolu saniyelerce bekletebilir; bu yüzden arka planda bakılır.</summary>
+    private async Task ScanAsync()
+    {
+        foreach (var path in ctx.Settings.Shelf.ToList())
+        {
+            _files[path] = await Task.Run(() => File.Exists(path) || Directory.Exists(path) ? (true, LoadIcon(path)) : (false, null));
+            Invalidate();
+        }
+    }
 
     public void Add(IEnumerable<string> paths)
     {
         if (Shelf.Add(ctx.Settings.Shelf, paths)) ctx.Save();
         Invalidate();
+        _ = ScanAsync();
     }
 
     protected override void Build()
@@ -39,9 +53,10 @@ public sealed class ShelfTab(IslandContext ctx) : ListTab
 
         foreach (var path in shelf)
         {
-            var exists = Exists(path);
+            var known = _files.TryGetValue(path, out var file);
+            var exists = !known || file.Exists;
             var content = new DockPanel();
-            if (exists && LoadIcon(path) is { } icon)
+            if (file.Icon is { } icon)
                 content.Children.Add(new Image { Source = icon, Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0) });
             content.Children.Add(Text(Path.GetFileName(path.TrimEnd('\\')) + (exists ? "" : "  (bulunamadı)"), 12, exists ? 0.95 : 0.5));
             var row = AddRow(content, () => { if (Exists(path)) AppLauncher.Open(path); }, () =>
@@ -51,11 +66,11 @@ public sealed class ShelfTab(IslandContext ctx) : ListTab
                 Invalidate();
             });
             row.ToolTip = path;
-            row.PreviewMouseLeftButtonDown += (_, e) => _pressed = e.GetPosition(this);
+            row.PreviewMouseLeftButtonDown += (_, e) => _pressed = (path, e.GetPosition(this));
             row.MouseMove += (_, e) =>
             {
-                var moved = e.GetPosition(this) - _pressed;
-                if (e.LeftButton != MouseButtonState.Pressed || !Exists(path) ||
+                var moved = e.GetPosition(this) - _pressed.At;
+                if (e.LeftButton != MouseButtonState.Pressed || _pressed.Path != path || !Exists(path) ||
                     (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance &&
                      Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance)) return;
                 // Yalnızca kopyalama: raf, dosyanın aslını yerinden oynatmaz.
@@ -64,7 +79,7 @@ public sealed class ShelfTab(IslandContext ctx) : ListTab
         }
     }
 
-    private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
+    private bool Exists(string path) => _files.TryGetValue(path, out var file) && file.Exists;
 
     private static void CopyFiles(string[] paths)
     {

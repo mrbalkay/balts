@@ -29,7 +29,7 @@ public sealed class NotificationService : IDisposable
     private UserNotificationListener? _listener;
     private TaskCompletionSource? _test;
     private bool _busy;
-    private bool _failed;
+    private int _failures;
 
     public NotificationService(NotificationSettings settings, Action save)
     {
@@ -165,12 +165,12 @@ public sealed class NotificationService : IDisposable
                 Changed?.Invoke();
                 EntriesChanged?.Invoke();
             }
-            _failed = false;
+            _failures = 0;
         }
         catch (Exception e)
         {
-            if (!_failed) Log.Error("Bildirimler okunamadı", e);
-            _failed = true;
+            // Gezgin yeniden başlarken kısa süre okunamaz; yalnızca süren sorun yazılır.
+            if (++_failures == 10) Log.Error("Bildirimler okunamadı", e);
         }
         finally
         {
@@ -195,31 +195,37 @@ public sealed class NotificationService : IDisposable
             listChanged = true;
         }
 
-        foreach (var n in all.Where(n => isBaseline || fresh.Contains(n.Id)).OrderBy(n => n.CreationTime))
+        foreach (var n in all.Where(n => isBaseline || fresh.Contains(n.Id)).OrderBy(n => n.Id))
         {
-            var (appId, name) = Identify(n);
-            if (appId == OwnAppId)
-            {
-                _test?.TrySetResult();
-                listener.RemoveNotification(n.Id);
-                continue;
-            }
-            if (appId is not null) appsChanged |= _settings.Remember(appId, name);
-            var entry = new NotificationEntry(n.Id, appId, name, Lines(n), n.CreationTime.LocalDateTime);
-            if (NotificationText.ToMessage(name, entry.Lines, _settings.SenderOnly) is not { } message) continue;
-            if (appId is not null && !_settings.IsAllowed(appId)) continue;
-
-            _entries[n.Id] = entry;
-            listChanged = true;
-            if (isBaseline) continue;
-            _unread.Add(n.Id);
-            if (!quiet) Received?.Invoke(message with { AppId = appId });
+            try { Take(n); }
+            catch (Exception) { /* Bu sırada silinen bildirim, diğerlerini engellemesin. */ }
         }
 
         if (listChanged) EntriesChanged?.Invoke();
         if (!appsChanged) return;
         _save();
         Changed?.Invoke();
+
+        void Take(UserNotification n)
+        {
+            var (appId, name) = Identify(n);
+            if (appId == OwnAppId)
+            {
+                _test?.TrySetResult();
+                listener.RemoveNotification(n.Id);
+                return;
+            }
+            if (appId is not null) appsChanged |= _settings.Remember(appId, name);
+            var entry = new NotificationEntry(n.Id, appId, name, Lines(n), n.CreationTime.LocalDateTime);
+            if (NotificationText.ToMessage(name, entry.Lines, _settings.SenderOnly) is not { } message) return;
+            if (appId is not null && !_settings.IsAllowed(appId)) return;
+
+            _entries[n.Id] = entry;
+            listChanged = true;
+            if (isBaseline) return;
+            _unread.Add(n.Id);
+            if (!quiet) Received?.Invoke(message with { AppId = appId });
+        }
     }
 
     /// <summary>Kendini Windows'a kaydetmeyen uygulamalarda kimlik okunamaz; bildirim yine de gösterilir.</summary>

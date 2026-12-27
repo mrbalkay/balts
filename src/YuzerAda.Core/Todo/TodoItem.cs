@@ -8,18 +8,16 @@ public sealed class TodoItem
     public DateTime? Due { get; set; }
     public bool HasTime { get; set; }
     public bool Done { get; set; }
+
+    /// <summary>Kullanıcı hatırlatmayı kapattı.</summary>
     public bool Reminded { get; set; }
 }
 
 public static class TodoRules
 {
-    /// <summary>Zamanı gelen saatli işleri döndürür ve hatırlatıldı olarak işaretler.</summary>
-    public static IReadOnlyList<TodoItem> TakeDue(IEnumerable<TodoItem> items, DateTime now)
-    {
-        var due = items.Where(i => i is { Done: false, Reminded: false, HasTime: true } && i.Due <= now).ToList();
-        foreach (var item in due) item.Reminded = true;
-        return due;
-    }
+    /// <summary>Zamanı gelmiş, kullanıcının henüz görüp kapatmadığı saatli işler.</summary>
+    public static IReadOnlyList<TodoItem> Due(IEnumerable<TodoItem> items, DateTime now) =>
+        [.. items.Where(i => i is { Done: false, Reminded: false, HasTime: true } && i.Due <= now)];
 
     public static IReadOnlyList<TodoItem> Sort(IEnumerable<TodoItem> items) =>
         [.. items.OrderBy(i => i.Done).ThenBy(i => i.Due ?? DateTime.MaxValue)];

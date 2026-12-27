@@ -16,7 +16,11 @@ public sealed class NotificationsTab : ListTab
     {
         _ctx = ctx;
         ctx.Notifications.EntriesChanged += Invalidate;
-        ctx.Notifications.Changed += Invalidate;
+        ctx.Notifications.Changed += () =>
+        {
+            if (!_testing) _status = ""; // İzin değişince eski sonuç yanıltır.
+            Invalidate();
+        };
     }
 
     public override void Refresh()
@@ -63,8 +67,7 @@ public sealed class NotificationsTab : ListTab
             AddRow(new DockPanel { Children = { time, lines } },
                 () =>
                 {
-                    AppLauncher.OpenApp(entry.AppId);
-                    service.Remove(entry.Id);
+                    if (AppLauncher.OpenApp(entry.AppId)) service.Remove(entry.Id);
                 },
                 () => service.Remove(entry.Id));
         }

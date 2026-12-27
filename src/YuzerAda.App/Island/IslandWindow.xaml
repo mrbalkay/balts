@@ -22,12 +22,13 @@
                 <TranslateTransform x:Name="Slide" />
             </Border.RenderTransform>
             <Grid>
-                <Grid x:Name="Compact" Margin="14,0">
+                <DockPanel x:Name="Compact" Margin="14,0" LastChildFill="True">
+                    <Border x:Name="Badge" DockPanel.Dock="Right" Background="{StaticResource IslandAccent}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="BadgeText" FontSize="10" FontWeight="Bold" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Grid>
                     <StackPanel x:Name="ClockView" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock x:Name="ClockText" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
-                        <Border x:Name="Badge" Background="{StaticResource IslandAccent}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="BadgeText" FontSize="10" FontWeight="Bold" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
                     </StackPanel>
                     <DockPanel x:Name="MediaView" LastChildFill="True">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" Foreground="#78E6AA" Margin="0,0,8,0" />
@@ -45,7 +46,8 @@
                             <Border x:Name="AlertFill" Background="White" CornerRadius="2.5" HorizontalAlignment="Left" />
                         </Grid>
                     </DockPanel>
-                </Grid>
+                    </Grid>
+                </DockPanel>
 
                 <DockPanel x:Name="MessageView" Width="336" Height="62" HorizontalAlignment="Center" LastChildFill="True" Visibility="Collapsed" Cursor="Hand">
                     <TextBlock x:Name="MessageIcon" Style="{StaticResource Icon}" FontSize="20" Foreground="{StaticResource IslandAccent}" Margin="0,0,14,0" />
