@@ -1,0 +1,109 @@
+﻿# Uygulamayı gerçek Windows'ta açar, ekran görüntüsü alır ve çökme ya da hata günlüğü varsa başarısız olur.
+# Var olan ayarların üzerine yazdığı için yalnızca CI'da çalışır.
+param([string]$Exe, [string]$Out = "smoke")
+$ErrorActionPreference = "Stop"
+if (-not $env:CI) { throw "Bu betik ayarların üzerine yazar; yalnızca CI içindir." }
+New-Item -ItemType Directory -Force $Out | Out-Null
+$Out = (Resolve-Path $Out).Path
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, System.UIntPtr extra);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int n);
+public delegate bool Cb(System.IntPtr h, System.IntPtr l);
+[DllImport("user32.dll")] public static extern bool EnumWindows(Cb cb, System.IntPtr l);
+public static string[] Titles(uint pid) {
+  var r = new System.Collections.Generic.List<string>();
+  EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p);
+    if (p == pid && IsWindowVisible(h)) { var s = new System.Text.StringBuilder(99); GetWindowText(h, s, 99); if (s.Length > 0) r.Add(s.ToString()); }
+    return true; }, System.IntPtr.Zero);
+  return r.ToArray(); }
+'@
+[Smoke.Win]::SetProcessDPIAware() | Out-Null
+$data = Join-Path $env:LOCALAPPDATA "YuzerAda"
+New-Item -ItemType Directory -Force $data | Out-Null
+@{ Theme = "Dark"; Opacity = 0.9; Notes = "Süt al`nİlaçları unutma: çğıöşü"
+   City = "İstanbul, Türkiye"; Latitude = 41.01; Longitude = 28.97
+   Widgets = @("Clock", "System", "Weather", "Notes" | ForEach-Object { @{ Kind = $_; Visible = $true } })
+} | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
+
+$script:p = Start-Process $Exe -PassThru
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$mid = [int]($screen.Width / 2)
+$failures = @()
+
+function Shot($name) {
+  $bmp = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+  $bmp.Save((Join-Path $Out "$name.png"))
+  $g.Dispose(); $bmp.Dispose()
+}
+function Click($x, $y) {
+  [Smoke.Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 400
+  [Smoke.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 400
+}
+function Check($name, $ok) {
+  Write-Host ("{0}: {1}" -f $name, $(if ($ok) { "OK" } else { "HATA" }))
+  if (-not $ok) { $script:failures += $name }
+}
+function Widgets { @([Smoke.Win]::Titles($p.Id) | Where-Object { $_ -eq "Yüzer Ada Widget" }).Count }
+function Island { @([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada" }
+
+(New-Object -ComObject Shell.Application).MinimizeAll()
+Start-Sleep 10
+Check "açık kalıyor" (-not $p.HasExited)
+Check "ada görünüyor" (Island)
+Check "dört widget görünüyor" ((Widgets) -eq 4)
+Shot "1-ilk"
+
+$before = (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds
+Start-Sleep 15
+$proc = Get-Process -Id $p.Id
+$cpu = 100 * ($proc.TotalProcessorTime.TotalSeconds - $before) / 15
+Write-Host ("boşta: tek çekirdeğin %{0:0.0}'i, {1:0} MB" -f $cpu, ($proc.WorkingSet64 / 1MB))
+Check "boşta CPU düşük" ($cpu -lt 5)
+
+[Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
+Shot "2-genis"
+Click ($mid - 120) 127
+Shot "3-zamanlayici-genis"
+[Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1
+Shot "4-zamanlayici-dar"
+
+# Kenarlıksız, ekranı kaplayan pencere: ada gizlenmeli, kapanınca dönmeli.
+$full = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', @'
+Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object System.Windows.Forms.Form; $f.FormBorderStyle = 'None'; $f.WindowState = 'Maximized'; $f.TopMost = $true
+$t = New-Object System.Windows.Forms.Timer; $t.Interval = 8000; $t.add_Tick({ $f.Close() }); $t.Start()
+[void]$f.ShowDialog()
+'@
+Start-Sleep 6
+Shot "5-tam-ekran"
+Check "tam ekranda ada gizleniyor" (-not (Island))
+$full.WaitForExit(20000) | Out-Null
+Start-Sleep 2
+Check "tam ekran bitince ada dönüyor" (Island)
+
+(New-Object -ComObject Shell.Application).ToggleDesktop()
+Start-Sleep 2
+Shot "6-masaustunu-goster"
+Check "masaüstünü göster sonrası widget'lar" ((Widgets) -eq 4)
+
+Stop-Process -Name explorer -Force
+Start-Sleep 3
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+Start-Sleep 12
+Shot "7-gezgin-yeniden"
+Check "Gezgin yeniden başlayınca widget'lar" ((Widgets) -eq 4)
+Check "sonunda hâlâ açık" (-not $p.HasExited)
+
+if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+Copy-Item (Join-Path $data "settings.json") $Out
+$log = Join-Path $data "error.log"
+if (Test-Path $log) { Get-Content $log; Copy-Item $log $Out; Check "hata günlüğü boş" $false }
+if ($failures) { throw "Başarısız: $($failures -join ', ')" }

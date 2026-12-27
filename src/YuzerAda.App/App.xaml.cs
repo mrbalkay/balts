@@ -1,24 +1,136 @@
 using System.IO;
+using System.Net.Http;
 using System.Windows;
+using System.Windows.Interop;
+using YuzerAda.App.Interop;
 using YuzerAda.App.Island;
 using YuzerAda.App.Services;
+using YuzerAda.App.Themes;
+using YuzerAda.App.Tray;
+using YuzerAda.App.Widgets;
 using YuzerAda.Core.Island;
 using YuzerAda.Core.Settings;
+using YuzerAda.Core.Weather;
 
 namespace YuzerAda.App;
 
 public partial class App : Application
 {
+    private readonly SettingsStore _store = new(Path.Combine(Log.Folder, "settings.json"));
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private Mutex? _singleInstance;
+    private AppSettings? _settings;
+    private MonitorService? _monitors;
+    private VolumeService? _volume;
+    private PowerService? _power;
+    private TrayMenu? _tray;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var settings = new SettingsStore(Path.Combine(Log.Folder, "settings.json")).Load();
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Error("Beklenmeyen hata", (Exception)args.ExceptionObject);
+
+        _singleInstance = new Mutex(true, @"Local\YuzerAda", out var isFirst);
+        if (!isFirst)
+        {
+            Shutdown();
+            return;
+        }
+
+        try
+        {
+            Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Başlatılamadı", ex);
+            _settings = null; // Eksik okunmuş olabilecek ayarlar çıkışta kaydedilmesin.
+            MessageBox.Show($"Yüzer Ada başlatılamadı.\n\n{ex.Message}\n\nAyrıntı: {Log.Folder}\\error.log", "Yüzer Ada",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
+
+        // Çalışırken tek bir parçanın hatası tüm uygulamayı kapatmasın.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            Log.Error("Beklenmeyen hata", args.Exception);
+            args.Handled = true;
+        };
+    }
+
+    private void Start()
+    {
+        var settings = _settings = _store.Load();
+        ThemeManager.Apply(settings);
+        _monitors = new MonitorService();
+
         var timer = new CountdownTimer(TimeProvider.System);
         var state = new IslandState(TimeProvider.System, timer);
         var media = new MediaService();
-        var island = new IslandWindow(settings, state, timer, media, new MonitorService());
-        media.Changed += info => { state.Media = info; island.Refresh(); };
+        var island = new IslandWindow(settings, state, timer, media, _monitors);
+        media.Changed += info =>
+        {
+            state.Media = info;
+            island.Refresh();
+        };
         island.Show();
+
+        var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System));
+        widgets.Apply();
+        ReopenWidgetsWhenExplorerRestarts(island, widgets);
+
+        _volume = new VolumeService();
+        _volume.Changed += (level, muted) => island.ShowAlert(muted
+            ? new IslandAlert("mute", "Sessiz", null)
+            : new IslandAlert("volume", $"%{level * 100:0}", level));
+        _volume.Start();
+        _power = new PowerService();
+        _power.Alert += island.ShowAlert;
+        _power.Start();
+        _tray = new TrayMenu(settings, Save, widgets, _monitors, island.Reposition);
         _ = media.StartAsync();
+    }
+
+    /// <summary>Widget'lar masaüstü penceresine bağlıdır; Gezgin kapanınca Windows onları da kapatır.</summary>
+    private static void ReopenWidgetsWhenExplorerRestarts(IslandWindow island, WidgetManager widgets)
+    {
+        var taskbarCreated = NativeMethods.RegisterWindowMessage("TaskbarCreated");
+        HwndSource.FromHwnd(new WindowInteropHelper(island).Handle)!.AddHook((nint _, int msg, nint _, nint _, ref bool _) =>
+        {
+            if (msg == taskbarCreated) island.Dispatcher.BeginInvoke(widgets.Apply);
+            return 0;
+        });
+    }
+
+    private void Save()
+    {
+        if (_settings is null) return;
+        try
+        {
+            _store.Save(_settings);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Ayarlar kaydedilemedi", e);
+        }
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        Save();
+        base.OnSessionEnding(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        Save();
+        _tray?.Dispose();
+        _power?.Dispose();
+        _volume?.Dispose();
+        _monitors?.Dispose();
+        _http.Dispose();
+        _singleInstance?.Dispose();
+        base.OnExit(e);
     }
 }

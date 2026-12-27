@@ -1,0 +1,51 @@
+# Yüzer Ada
+
+Windows 10 ve 11 için ekranın üst ortasında duran yüzer ada ve masaüstü widget'ları.
+
+## Kurulum
+
+`YuzerAda.exe` tek dosyadır, .NET kurulumu istemez. Kalıcı bir klasöre koyup çalıştırın.
+Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
+İmzalı olmadığı için SmartScreen ilk açılışta uyarabilir.
+
+## Kullanım
+
+- **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir. Üzerine gelince müzik düğmeleri ve
+  5/15/25 dakikalık zamanlayıcı açılır. Ses ve pil değişimlerinde kısa uyarı verir. Tam ekranda gizlenir.
+- **Widget'lar:** Saat ve takvim, sistem durumu, hava durumu, notlar. Boş bir yerinden sürükleyin;
+  ekran kenarlarına ve birbirlerine hizalanırlar. Hava durumunda şehir adına tıklayıp şehri değiştirin.
+- **Tepsi simgesi (sağ tık):** Widget'ları açma/kapama, kilit, tema, saydamlık, adanın ekranı,
+  Windows ile başlatma, çıkış.
+
+## Veriler
+
+Ayarlar ve notlar `%LocalAppData%\YuzerAda\settings.json` içinde kalır, hatalar aynı klasördeki
+`error.log` dosyasına yazılır. İnternete yalnızca hava durumu widget'ı çıkar; aranan şehir adı ve
+koordinatları [Open-Meteo](https://open-meteo.com)'ya gönderilir. Open-Meteo'nun ücretsiz sürümü ticari
+olmayan kullanım içindir (veriler CC BY 4.0).
+
+## Geliştirme
+
+.NET 10 SDK gerekir. Linux ve macOS'ta da derlenir, yalnızca Windows'ta çalışır.
+
+```bash
+dotnet test tests/YuzerAda.Core.Tests
+dotnet build YuzerAda.slnx
+dotnet publish src/YuzerAda.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+```
+
+`YuzerAda.Core` kuralları içerir ve testlidir; `YuzerAda.App` Windows ile konuşur ve ekrana çizer.
+
+## Elle denetim listesi
+
+CI açılışı, dört widget'ı, tam ekranda gizlenmeyi, "Masaüstünü göster"i ve boştaki işlemci kullanımını denetler. Şunlar gerçek bilgisayarda denenmeli:
+
+- [ ] Spotify veya tarayıcıda müzik: şarkı adı, oynat/duraklat, ileri/geri
+- [ ] Ses tuşları ve sessize alma; kulaklık takıp çıkarma
+- [ ] Şarj takıp çıkarma
+- [ ] Tam ekran oyun, video ve PowerPoint sunumu
+- [ ] İkinci monitör: ada ekranı seçimi, widget taşıma, monitörü çıkarıp takma
+- [ ] %125 ve %150 ölçek
+- [ ] Zamanlayıcı çalışırken uyku ve uyanma
+- [ ] Widget kilidi, tema ve saydamlık değişimi
+- [ ] Windows ile başlat, bilgisayarı yeniden başlatma
