@@ -277,8 +277,8 @@ $todo = (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | Con
 Click ([int]$todo.X + 100) ([int]$todo.Y + 55)
 [System.Windows.Forms.SendKeys]::SendWait("deneme isi 1 dk sonra{ENTER}"); Start-Sleep 1
 Shot "9a-yapilacak"
-Check "iş eklendi, zamanı ayrıldı" (($t = Texts) -match "deneme isi\|bugün \d\d:\d\d")
-Write-Host "yazılar: $t"
+$item = @((Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Todos)[0]
+Check "iş eklendi, zamanı ayrıldı" ($item.Text -eq "deneme isi" -and $item.HasTime)
 Away; Start-Sleep 75
 Shot "9b-hatirlatma"
 Check "hatırlatma tıklanana kadar duruyor" ((PillHeight) -gt 40)

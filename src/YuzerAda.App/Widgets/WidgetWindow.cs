@@ -21,7 +21,9 @@ public sealed class WidgetWindow : Window
     private readonly Action _save;
     private readonly MonitorService _monitors;
     private bool _dragging;
-    private bool _overlapChosen;
+
+    /// <summary>Bu oturumdaki yer; örtüşme yüzünden kayıtlı yerden farklı olabilir.</summary>
+    private (double X, double Y)? _home;
 
     public WidgetWindow(WidgetKind kind, UserControl content, AppSettings settings, Action save, MonitorService monitors)
     {
@@ -103,24 +105,28 @@ public sealed class WidgetWindow : Window
             _save();
         }
 
+        var isFirst = _home is null;
+        var (x, y) = _home ??= (_own.X.Value, _own.Y.Value);
         var areas = _monitors.All().Select(m => m.WorkArea).ToList();
         // İlk taşıma pencereyi hedef ekranın ölçeğine geçirir; sınır denetimi yeni boyutla yapılır.
-        var target = WidgetLayout.EnsureVisible(Bounds with { X = _own.X.Value, Y = _own.Y.Value }, areas);
+        var target = WidgetLayout.EnsureVisible(Bounds with { X = x, Y = y }, areas);
         NativeMethods.MoveWindow(Handle, target.X, target.Y);
         target = WidgetLayout.EnsureVisible(Bounds with { X = target.X, Y = target.Y }, areas);
         NativeMethods.MoveWindow(Handle, target.X, target.Y);
-        AvoidOverlap(home);
+        // Yalnızca açılışta: sonradan (görev çubuğu, ekran) denetlemek widget'ları birbirinin yerine geçirir.
+        if (isFirst) AvoidOverlap(home);
     }
 
     /// <summary>Boyutu büyüyen widget (yeni sürüm, boyut seçimi) komşusunun üstüne açılmasın. Kayıtlı yer değişmez.</summary>
     private void AvoidOverlap(MonitorInfo home)
     {
-        if (_overlapChosen) return;
         var others = Neighbours(this);
         if (!others.Any(Bounds.Overlaps)) return;
         var slot = WidgetLayout.DefaultSlot(Bounds, home.WorkArea, others, Gap * home.Scale);
         // Hiç boş yer yoksa kullanıcının seçtiği yer korunur.
-        if (!others.Any(slot.Overlaps)) NativeMethods.MoveWindow(Handle, slot.X, slot.Y);
+        if (others.Any(slot.Overlaps)) return;
+        NativeMethods.MoveWindow(Handle, slot.X, slot.Y);
+        _home = (slot.X, slot.Y);
     }
 
     private void OnDrag(object sender, MouseButtonEventArgs e)
@@ -139,7 +145,7 @@ public sealed class WidgetWindow : Window
             [.. monitors.Select(m => m.WorkArea)]);
         NativeMethods.MoveWindow(Handle, snapped.X, snapped.Y);
         (_own.X, _own.Y) = (snapped.X, snapped.Y);
-        _overlapChosen = Neighbours(this).Any(snapped.Overlaps);
+        _home = (snapped.X, snapped.Y);
         _save();
     }
 
