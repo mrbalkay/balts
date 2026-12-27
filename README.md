@@ -10,21 +10,32 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 
 ## Kullanım
 
-- **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir. Üzerine gelince müzik düğmeleri ve
-  5/15/25 dakikalık zamanlayıcı açılır. "Süre doldu" yazısı, siz adanın üzerine gelip okuyana kadar kalır. Ses ve pil değişimlerinde kısa uyarı verir. Tam ekranda gizlenir.
-- **Bildirimler:** Yeni e-posta veya mesajda gönderen ve konu 5 saniye görünür. Fare üzerindeyken açık kalır,
-  tıklayınca kapanır. Windows izni gerekir: tepsi menüsü → **Bildirimler → İzin ver**. Aynı menüden uygulama
-  seçebilir veya yalnızca göndereni gösterebilirsiniz. Posta programının Windows bildirimleri açık olmalıdır.
-- **Widget'lar:** Saat ve takvim, sistem durumu, hava durumu, notlar. Boş bir yerinden sürükleyin;
-  ekran kenarlarına ve birbirlerine hizalanırlar. Hava durumunda şehir adına tıklayıp şehri değiştirin.
-- **Tepsi simgesi (sağ tık):** Widget'ları açma/kapama, kilit, tema, saydamlık, adanın ekranı,
-  Windows ile başlatma, çıkış.
+- **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir; ses, pil ve Caps Lock değişiminde kısa uyarı verir.
+  Üzerine gelince dört sekme açılır:
+  - **Ana:** albüm kapağı, şarkı çubuğu, ses, 5/15/25/45 dakikalık zamanlayıcı.
+  - **Bildirimler:** son bildirimler. Tıklayınca uygulama açılır, × siler.
+  - **Raf:** dosyaları adaya bırakın, sonra istediğiniz yere geri sürükleyin. Dosyalar taşınmaz.
+  - **Pano:** kopyaladığınız son 30 metin. Tıklayınca yeniden kopyalanır.
+- **Gizlenme:** tepsi menüsü → **Ada**. Ada her zaman görünebilir, pencere ekranı kaplayınca gizlenebilir veya
+  hep gizli durup yalnızca bir olay olunca çıkabilir. Gizliyken üstte ince bir çizgi kalır; fareyi üst kenara
+  götürünce ada açılır. Aynı menüde Ctrl+Shift+Boşluk kısayolu ve tarih gösterimi vardır. Tam ekranda ada hep gizlenir.
+- **E-posta görünmüyorsa:** adanın üzerine gelin → zil → **Denetle**. Sorunun Windows izninde mi, Rahatsız
+  Etmeyin'de mi, e-posta programında mı olduğunu söyler. Ada e-posta hesabına bağlanmaz; yalnızca e-posta programının
+  Windows bildirimini gösterir. Gmail'i tarayıcıda kullanıyorsanız Gmail'in masaüstü bildirimlerini açmanız gerekir.
+- **Widget'lar:** Saat ve takvim, sistem durumu, hava durumu, notlar, yapılacaklar. Boş bir yerinden sürükleyin;
+  ekran kenarlarına ve birbirlerine hizalanırlar.
+- **Yapılacaklar:** "yarın 14:30 toplantı", "20 dk sonra çay", "cuma rapor" gibi yazıp Enter'a basın. Saati olan
+  işler zamanı gelince adada çıkar ve siz tıklayana kadar durur.
+- **Tepsi simgesi (sağ tık):** Bütün seçenekler buradadır: widget'lar, boyut, saydamlık, tema, ada, bildirimler,
+  ekran, Windows ile başlatma.
 
 ## Veriler
 
-Ayarlar ve notlar `%LocalAppData%\YuzerAda\settings.json` içinde kalır, hatalar aynı klasördeki
+Ayarlar, notlar, yapılacaklar ve raftaki dosyaların yolları `%LocalAppData%\YuzerAda\settings.json` içinde kalır, hatalar aynı klasördeki
 `error.log` dosyasına yazılır. Bildirim içerikleri diske yazılmaz ve bir yere gönderilmez;
-yalnızca bildirim gönderen uygulamaların adı ayarlarda tutulur. İnternete yalnızca hava durumu widget'ı çıkar; aranan şehir adı ve
+yalnızca bildirim gönderen uygulamaların adı ayarlarda tutulur.
+Pano geçmişi yalnızca bellektedir, uygulama kapanınca silinir; parola yöneticilerinin gizli işaretlediği metinler alınmaz.
+İnternete yalnızca hava durumu widget'ı çıkar; aranan şehir adı ve
 koordinatları [Open-Meteo](https://open-meteo.com)'ya gönderilir. Open-Meteo'nun ücretsiz sürümü ticari
 olmayan kullanım içindir (veriler CC BY 4.0).
 
@@ -42,9 +53,9 @@ dotnet publish src/YuzerAda.App -c Release -r win-x64 --self-contained -p:Publis
 
 ## Elle denetim listesi
 
-CI açılışı, dört widget'ı, tam ekranda gizlenmeyi, "Masaüstünü göster"i ve boştaki işlemci kullanımını denetler. Şunlar gerçek bilgisayarda denenmeli:
+CI açılışı, widget'ları, bildirimleri, otomatik gizlenmeyi, dosya bırakmayı, hatırlatmayı, tam ekranda gizlenmeyi, "Masaüstünü göster"i ve boştaki işlemci kullanımını denetler. Şunlar gerçek bilgisayarda denenmeli:
 
-- [ ] Spotify veya tarayıcıda müzik: şarkı adı, oynat/duraklat, ileri/geri
+- [ ] Spotify veya tarayıcıda müzik: şarkı adı, kapak, çubuktan ileri sarma, oynat/duraklat, ileri/geri, ses çubuğu
 - [ ] Ses tuşları ve sessize alma; USB/Bluetooth kulaklığı birkaç kez takıp çıkarma
 - [ ] E-posta programından gerçek bildirim: gönderen, konu; Rahatsız Etmeyin açıkken görünmemeli
 - [ ] Şarj takıp çıkarma
@@ -55,3 +66,6 @@ CI açılışı, dört widget'ı, tam ekranda gizlenmeyi, "Masaüstünü göster
 - [ ] Zamanlayıcı çalışırken uyku ve uyanma; kilit ekranından sonra "Süre doldu" görünmeli
 - [ ] Widget kilidi, tema ve saydamlık değişimi
 - [ ] Windows ile başlat, bilgisayarı yeniden başlatma: tepsi simgesi gelmeli
+- [ ] Raftan Gezgin'e ve e-postaya dosya sürükleme
+- [ ] Bildirime tıklayınca doğru uygulama açılmalı
+- [ ] Pilli bilgisayarda sistem widget'ındaki pil satırı

@@ -23,11 +23,25 @@ jobs:
           name: YuzerAda-win-x64
           path: publish/YuzerAda.exe
           if-no-files-found: error
+  smoke:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          name: YuzerAda-win-x64
+          path: publish
       - name: Uygulamayı aç ve denetle
         shell: pwsh
-        run: tools/smoke.ps1 -Exe publish/YuzerAda.exe -Out smoke
+        run: tools/smoke.ps1 -Exe publish/YuzerAda.exe -Out smoke -Part ${{ matrix.part }}
       - if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: smoke
+          name: smoke-${{ matrix.part }}
           path: smoke

@@ -1,6 +1,6 @@
 ﻿# Uygulamayı gerçek Windows'ta açar, ekran görüntüsü alır ve çökme ya da hata günlüğü varsa başarısız olur.
 # Var olan ayarların üzerine yazdığı için yalnızca CI'da çalışır.
-param([string]$Exe, [string]$Out = "smoke")
+param([string]$Exe, [string]$Out = "smoke", [int]$Part = 1)
 $ErrorActionPreference = "Stop"
 if (-not $env:CI) { throw "Bu betik ayarların üzerine yazar; yalnızca CI içindir." }
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -142,6 +142,8 @@ if ((QuietMode) -ne "Unrestricted") {
   Check "deney geçerli: Rahatsız Etmeyin kapandı" ((QuietMode) -eq "Unrestricted")
 }
 
+if ($Part -eq 1) {
+
 Toast "Ayşe Yılmaz" "Toplantı notları: çok uzun bir konu satırı adanın dışına taşmadan kısalmalı"
 $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = PillHeight; if ($h -gt 40) { break } }
 Start-Sleep -Milliseconds 400
@@ -246,6 +248,8 @@ Shot "7-gezgin-yeniden"
 Check "Gezgin yeniden başlayınca widget'lar" ((Widgets) -eq 5 -and (OnTop "System"))
 Check "sonunda hâlâ açık" (-not $p.HasExited)
 
+}
+else {
 # Dosyayı başka bir pencereden adaya sürükle.
 "deneme" | Set-Content (Join-Path $env:TEMP "surukle.txt")
 $source = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-STA', '-Command', @'
@@ -307,6 +311,7 @@ Check "kısayol adayı açıyor" ((Texts) -match "Gizliyken gelen")
 Start-Sleep 11
 Check "kısayoldan sonra kapanıp gizleniyor" ((PillHeight) -eq 0)
 Check "ikinci çalıştırma açık" (-not $p.HasExited)
+}
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }
 Copy-Item (Join-Path $data "settings.json") $Out
