@@ -1,0 +1,38 @@
+<UserControl x:Class="YuzerAda.App.Widgets.WeatherWidget"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="240" Height="150">
+    <Grid Margin="18,12">
+        <DockPanel x:Name="SearchView" Visibility="Collapsed">
+            <DockPanel DockPanel.Dock="Top">
+                <Button x:Name="CancelButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Padding="8,2" Content="Vazgeç" Click="OnCancel" />
+                <TextBlock Text="Şehir ara" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,4,0,4">
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Padding="8,3" Content="Ara" Click="OnSearch" />
+                <Border Background="{DynamicResource LineBrush}" CornerRadius="6" Padding="6,4">
+                    <TextBox x:Name="Query" Style="{StaticResource FlatBox}" MaxLength="80" KeyDown="OnQueryKey" />
+                </Border>
+            </DockPanel>
+            <TextBlock x:Name="SearchStatus" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Results" />
+            </ScrollViewer>
+        </DockPanel>
+        <DockPanel x:Name="ReportView" Visibility="Collapsed">
+            <Button x:Name="CityButton" DockPanel.Dock="Top" Style="{StaticResource LinkButton}" Padding="4,1" Margin="-4,0,0,0"
+                    HorizontalAlignment="Left" ToolTip="Şehri değiştir" Click="OnChangeCity">
+                <TextBlock x:Name="CityText" TextTrimming="CharacterEllipsis" />
+            </Button>
+            <TextBlock x:Name="StaleText" DockPanel.Dock="Bottom" FontSize="11" Foreground="{DynamicResource MutedBrush}" />
+            <DockPanel LastChildFill="True">
+                <TextBlock x:Name="WeatherIcon" FontFamily="Segoe UI Emoji" FontSize="40" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="Temperature" FontSize="30" FontWeight="SemiBold" />
+                    <TextBlock x:Name="Description" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="Range" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </DockPanel>
+    </Grid>
+</UserControl>

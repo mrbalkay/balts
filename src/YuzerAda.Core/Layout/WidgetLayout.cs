@@ -43,6 +43,23 @@ public static class WidgetLayout
         };
     }
 
+    /// <summary>Sağ üstten aşağı, sonra sola doğru ilk boş yer; yer yoksa sağ üst köşe.</summary>
+    public static Box DefaultSlot(Box widget, Box area, IReadOnlyList<Box> others, double gap = 12)
+    {
+        var first = widget with { X = area.Right - gap - widget.Width, Y = area.Y + gap };
+        for (var x = first.X; x >= area.X + gap; x -= widget.Width + gap)
+        {
+            var slot = widget with { X = x, Y = first.Y };
+            while (slot.Bottom + gap <= area.Bottom)
+            {
+                var blockers = others.Where(o => Overlap(slot, o) > 0).ToList();
+                if (blockers.Count == 0) return slot;
+                slot = slot with { Y = blockers.Max(o => o.Bottom) + gap };
+            }
+        }
+        return first;
+    }
+
     private static double Nearest(double value, List<double> candidates, double threshold)
     {
         var best = value;

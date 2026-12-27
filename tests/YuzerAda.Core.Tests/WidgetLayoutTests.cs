@@ -53,3 +53,27 @@ public class WidgetLayoutTests
     public void EnsureVisible_NoMonitors_Unchanged() =>
         Assert.Equal(Widget(5000, 5), WidgetLayout.EnsureVisible(Widget(5000, 5), []));
 }
+
+public class DefaultSlotTests
+{
+    private static readonly Box Area = new(0, 0, 1920, 1040);
+
+    [Fact]
+    public void FirstWidget_GoesTopRight() =>
+        Assert.Equal(new Box(1668, 12, 240, 290), WidgetLayout.DefaultSlot(new Box(0, 0, 240, 290), Area, []));
+
+    [Fact]
+    public void NextWidget_GoesBelow() =>
+        Assert.Equal(new Box(1668, 314, 240, 150),
+            WidgetLayout.DefaultSlot(new Box(0, 0, 240, 150), Area, [new Box(1668, 12, 240, 290)]));
+
+    [Fact]
+    public void FullColumn_StartsNextColumn() =>
+        Assert.Equal(new Box(1416, 12, 240, 150),
+            WidgetLayout.DefaultSlot(new Box(0, 0, 240, 150), Area, [new Box(1668, 12, 240, 1000)]));
+
+    [Fact]
+    public void NoRoom_StaysInsideArea() =>
+        Assert.Equal(new Box(48, 12, 240, 150),
+            WidgetLayout.DefaultSlot(new Box(0, 0, 240, 150), new Box(0, 0, 300, 200), [new Box(48, 12, 240, 150)]));
+}
