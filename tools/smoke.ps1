@@ -10,6 +10,7 @@ Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, System.UIntPtr extra);
+[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int n);
@@ -89,8 +90,24 @@ $full.WaitForExit(20000) | Out-Null
 Start-Sleep 2
 Check "tam ekran bitince ada dönüyor" (Island)
 
-(New-Object -ComObject Shell.Application).ToggleDesktop()
-Start-Sleep 2
+# Saat widget'ını sol kenara yakın bırak: 12 piksele oturmalı ve kaydedilmeli.
+[Smoke.Win]::SetCursorPos($screen.Width - 60, 40) | Out-Null; Start-Sleep -Milliseconds 300
+[Smoke.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+foreach ($i in 1..20) {
+  [Smoke.Win]::SetCursorPos([int](($screen.Width - 60) - $i * ($screen.Width - 272) / 20), 40 + $i * 10) | Out-Null
+  Start-Sleep -Milliseconds 30
+}
+[Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
+Shot "6a-suruklenen"
+$clock = (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Widgets | Where-Object Kind -eq "Clock"
+Write-Host "saat konumu: $($clock.X), $($clock.Y)"
+Check "sürüklenen widget kenara oturuyor" ($clock.X -eq 12)
+
+# Win+D; denetimin anlamlı olması için açık bir pencerenin gizlendiği de görülmeli.
+$other = Start-Process notepad -PassThru; Start-Sleep 4
+Shot "6b-win-d-once"
+foreach ($k in @(@(0x5B, 0), @(0x44, 0), @(0x44, 2), @(0x5B, 2))) { [Smoke.Win]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }
+Start-Sleep 3
 Shot "6-masaustunu-goster"
 Check "masaüstünü göster sonrası widget'lar" ((Widgets) -eq 4)
 
