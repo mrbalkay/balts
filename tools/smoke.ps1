@@ -15,6 +15,12 @@ Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(System.IntPtr c, string t);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out RECT r);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(uint a, uint b, ref RECT r, uint f);
+public static int WorkTop() { var r = new RECT(); SystemParametersInfo(0x30, 0, ref r, 0); return r.T; }
+[StructLayout(LayoutKind.Sequential)] public struct APPBARDATA { public int cbSize; public System.IntPtr hWnd; public uint msg, edge; public RECT rc; public System.IntPtr lParam; }
+[DllImport("shell32.dll")] public static extern System.UIntPtr SHAppBarMessage(uint m, ref APPBARDATA d);
+public static void Bar(uint m, System.IntPtr h, int w, int height) {
+  var d = new APPBARDATA { hWnd = h, msg = 0x8001, edge = 1, rc = new RECT { R = w, B = height } };
+  d.cbSize = Marshal.SizeOf(typeof(APPBARDATA)); SHAppBarMessage(m, ref d); }
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int n);
@@ -80,16 +86,16 @@ Shot "3-zamanlayici-genis"
 [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1
 Shot "4-zamanlayici-dar"
 
-# Çalışma alanı 60 piksel aşağıdan başlasın (üstteki görev çubuğu gibi): ada da inmeli, sonra dönmeli.
+# Üst kenara 60 piksellik bir araç çubuğu kaydet (üstteki görev çubuğu gibi): ada altına inmeli, sonra dönmeli.
 function IslandTop { $r = New-Object Smoke.Win+RECT; [Smoke.Win]::GetWindowRect([Smoke.Win]::FindWindow([IntPtr]::Zero, "Yüzer Ada"), [ref]$r) | Out-Null; $r.T }
-$area = New-Object Smoke.Win+RECT
-[Smoke.Win]::SystemParametersInfo(0x30, 0, [ref]$area, 0) | Out-Null
-function WorkTop { $w = New-Object Smoke.Win+RECT; [Smoke.Win]::SystemParametersInfo(0x30, 0, [ref]$w, 0) | Out-Null; $w.T }
-$area.T += 60; $sent = [Smoke.Win]::SystemParametersInfo(0x2F, 0, [ref]$area, 2)
-foreach ($i in 1..8) { Write-Host "çalışma alanı: istek=$sent üst=$(WorkTop) ada=$(IslandTop)"; Start-Sleep -Milliseconds 250 }
+$barForm = New-Object System.Windows.Forms.Form
+[Smoke.Win]::Bar(0, $barForm.Handle, $screen.Width, 60); [Smoke.Win]::Bar(3, $barForm.Handle, $screen.Width, 60); Start-Sleep 2
+Write-Host "çalışma alanı üstü: $([Smoke.Win]::WorkTop()), ada üstü: $(IslandTop)"
+Check "deney geçerli: çalışma alanı değişti" ([Smoke.Win]::WorkTop() -eq 60)
 Check "çalışma alanı değişince ada taşınıyor" ((IslandTop) -eq 60)
-$area.T -= 60; [Smoke.Win]::SystemParametersInfo(0x2F, 0, [ref]$area, 2) | Out-Null; Start-Sleep 1
+[Smoke.Win]::Bar(1, $barForm.Handle, 0, 0); Start-Sleep 2
 Check "çalışma alanı dönünce ada dönüyor" ((IslandTop) -eq 0)
+$barForm.Dispose()
 
 # Kenarlıksız, ekranı kaplayan pencere: ada gizlenmeli, kapanınca dönmeli.
 $full = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', @'
