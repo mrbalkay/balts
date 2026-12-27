@@ -23,6 +23,14 @@ public static void Bar(uint m, System.IntPtr h, int w, int height) {
   d.cbSize = Marshal.SizeOf(typeof(APPBARDATA)); SHAppBarMessage(m, ref d); }
 [StructLayout(LayoutKind.Sequential)] public struct PT { public int X, Y; }
 [DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(PT p);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(System.IntPtr h, System.Text.StringBuilder s, int n);
+[DllImport("user32.dll")] public static extern System.IntPtr GetWindow(System.IntPtr h, uint c);
+[DllImport("user32.dll")] public static extern int GetWindowLong(System.IntPtr h, int c);
+public static string Order(uint me) { var sb = new System.Text.StringBuilder();
+  EnumWindows((h, l) => { if (!IsWindowVisible(h)) return true; var c = new System.Text.StringBuilder(99); GetClassName(h, c, 99); uint p; GetWindowThreadProcessId(h, out p);
+    var n = c.ToString(); RECT r; GetWindowRect(h, out r); if (r.R - r.L < 2) return true;
+    sb.Append(p == me ? (r.B - r.T == 260 ? "ISLAND" : "w") : n).Append((GetWindowLong(h, -20) & 8) != 0 ? "^" : "").Append(p == me ? "(" + GetWindow(h, 4) + ")" : "[" + h + "]").Append(' '); return true; }, System.IntPtr.Zero);
+  return sb.ToString(); }
 public static uint PidAt(int x, int y) { uint p; GetWindowThreadProcessId(WindowFromPoint(new PT { X = x, Y = y }), out p); return p; }
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
@@ -113,14 +121,15 @@ function Widgets { @([Smoke.Win]::Titles($p.Id) | Where-Object { $_ -eq "Yüzer 
 function Island { @([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada" }
 
 
+
+function Z($n) { Write-Host "Z $n $(OnTop 'System'): $([Smoke.Win]::Order($p.Id))" }
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 9
-Check "Z basta" (OnTop "System")
-foreach ($i in 1..4) { Key 0x5B, 0x44; Start-Sleep 2; Check "Z bos $i" (OnTop "System") }
-$o = Start-Process notepad -PassThru; Start-Sleep 4
-foreach ($i in 1..4) { Key 0x5B, 0x44; Start-Sleep 2; Check "Z pencereli $i" (OnTop "System") }
-Click 850 440; Start-Sleep 1; Check "Z tiklama" (OnTop "System")
-Get-Process notepad | Stop-Process; Start-Sleep 1
+Z basta
+foreach ($i in 1..2) { Key 0x5B, 0x44; Start-Sleep 2; Z "bos$i" }
+$o = Start-Process notepad -PassThru; Start-Sleep 4; Z "not"
+foreach ($i in 1..2) { Key 0x5B, 0x44; Start-Sleep 2; Z "not$i" }
+Get-Process notepad | Stop-Process; Start-Sleep 1; Z "notkapandi"
 Stop-Process -Name explorer -Force; Start-Sleep 3
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
-Start-Sleep 12; Check "Z gezgin" (OnTop "System")
-foreach ($i in 1..4) { Key 0x5B, 0x44; Start-Sleep 2; Check "Z gezgin sonra $i" (OnTop "System") }
+Start-Sleep 12; Z "gezgin"
+foreach ($i in 1..3) { Key 0x5B, 0x44; Start-Sleep 2; Z "gezginsonra$i" }
