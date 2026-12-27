@@ -41,6 +41,31 @@ New-Item -ItemType Directory -Force $data | Out-Null
    Widgets = @("Clock", "System", "Weather", "Notes" | ForEach-Object { @{ Kind = $_; Visible = $true } })
 } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
+# Bildirim izni: gerçek kullanımda bunu kullanıcı Windows ayarlarından verir.
+$consent = "HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener"
+New-Item "$consent\NonPackaged" -Force | Out-Null
+Set-ItemProperty $consent Value Allow; Set-ItemProperty "$consent\NonPackaged" Value Allow
+
+# WinRT türleri yalnızca Windows PowerShell'de doğrudan kullanılabilir.
+function Toast($title, $text) {
+  $script = @"
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime] | Out-Null
+`$x = New-Object Windows.Data.Xml.Dom.XmlDocument
+`$x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>$title</text><text>$text</text></binding></visual></toast>')
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show((New-Object Windows.UI.Notifications.ToastNotification `$x))
+"@
+  powershell -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script)))
+}
+function PillHeight {
+  # Üst ortadan aşağı doğru siyah pikselleri sayar.
+  $bmp = New-Object System.Drawing.Bitmap 1, 170
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($mid - 85, 0, 0, 0, $bmp.Size)
+  $n = 0; foreach ($y in 0..169) { $c = $bmp.GetPixel(0, $y); if ($c.R + $c.G + $c.B -eq 0) { $n++ } }
+  $g.Dispose(); $bmp.Dispose(); $n
+}
+Toast "Eski bildirim" "Açılıştan önce geldi"
+
 $script:p = Start-Process $Exe -PassThru
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $mid = [int]($screen.Width / 2)
@@ -71,6 +96,15 @@ Check "açık kalıyor" (-not $p.HasExited)
 Check "ada görünüyor" (Island)
 Check "dört widget görünüyor" ((Widgets) -eq 4)
 Shot "1-ilk"
+Check "eski bildirim gösterilmiyor" ((PillHeight) -lt 40)
+
+Toast "Ayşe Yılmaz" "Toplantı notları: çok uzun bir konu satırı adanın dışına taşmadan kısalmalı"
+$h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = PillHeight; if ($h -gt 40) { break } }
+Start-Sleep -Milliseconds 400
+Shot "1b-bildirim"
+Check "yeni bildirim adada görünüyor" ($h -gt 40)
+Start-Sleep 7
+Check "bildirim sonra kapanıyor" ((PillHeight) -lt 40)
 
 $before = (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds
 Start-Sleep 15

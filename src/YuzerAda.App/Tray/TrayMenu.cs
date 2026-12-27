@@ -16,6 +16,7 @@ public sealed class TrayMenu : IDisposable
     private readonly Action _save;
     private readonly WidgetManager _widgets;
     private readonly MonitorService _monitors;
+    private readonly NotificationService _notifications;
     private readonly StartupService _startup = new();
     private readonly Action _monitorChosen;
     private readonly Icon _image;
@@ -23,16 +24,19 @@ public sealed class TrayMenu : IDisposable
     private readonly ContextMenu _menu = new();
     private readonly DispatcherTimer _retry = new() { Interval = TimeSpan.FromSeconds(5) };
 
-    public TrayMenu(AppSettings settings, Action save, WidgetManager widgets, MonitorService monitors, Action monitorChosen)
+    public TrayMenu(AppSettings settings, Action save, WidgetManager widgets, MonitorService monitors,
+        NotificationService notifications, Action monitorChosen)
     {
-        (_settings, _save, _widgets, _monitors, _monitorChosen) = (settings, save, widgets, monitors, monitorChosen);
+        (_settings, _save, _widgets, _monitors) = (settings, save, widgets, monitors);
+        (_notifications, _monitorChosen) = (notifications, monitorChosen);
         using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/icon.ico")).Stream)
             _image = new Icon(stream);
         Rebuild();
         _icon = new TaskbarIcon { ToolTipText = "Yüzer Ada", Icon = _image, ContextMenu = _menu };
         _retry.Tick += (_, _) => ShowIcon();
         ShowIcon();
-        _monitors.Changed += Rebuild;
+        _monitors.Changed += RebuildWhenClosed;
+        _notifications.Changed += RebuildWhenClosed;
     }
 
     /// <summary>Oturum açılışında görev çubuğu henüz hazır olmayabilir; hazır olana kadar yeniden dener.</summary>
@@ -54,9 +58,26 @@ public sealed class TrayMenu : IDisposable
     public void Dispose()
     {
         _retry.Stop();
-        _monitors.Changed -= Rebuild;
+        _monitors.Changed -= RebuildWhenClosed;
+        _notifications.Changed -= RebuildWhenClosed;
         _icon.Dispose();
         _image.Dispose();
+    }
+
+    /// <summary>Arka plandan gelen değişiklik, kullanıcı gezinirken açık menüyü silmesin.</summary>
+    private void RebuildWhenClosed()
+    {
+        if (!_menu.IsOpen)
+        {
+            Rebuild();
+            return;
+        }
+        void OnClosed(object sender, RoutedEventArgs e)
+        {
+            _menu.Closed -= OnClosed;
+            Rebuild();
+        }
+        _menu.Closed += OnClosed;
     }
 
     private void Rebuild()
@@ -74,6 +95,7 @@ public sealed class TrayMenu : IDisposable
         _menu.Items.Add(Item("Widget'ları kilitle", _settings.WidgetsLocked, () => _settings.WidgetsLocked = !_settings.WidgetsLocked));
         _menu.Items.Add(new Separator());
 
+        _menu.Items.Add(NotificationGroup());
         _menu.Items.Add(Group("Tema",
             Item("Koyu", _settings.Theme == AppTheme.Dark, () => SetTheme(AppTheme.Dark)),
             Item("Açık", _settings.Theme == AppTheme.Light, () => SetTheme(AppTheme.Light))));
@@ -97,6 +119,23 @@ public sealed class TrayMenu : IDisposable
         var exit = new MenuItem { Header = "Çıkış" };
         exit.Click += (_, _) => Application.Current.Shutdown();
         _menu.Items.Add(exit);
+    }
+
+    private MenuItem NotificationGroup()
+    {
+        var n = _settings.Notifications;
+        var group = Group("Bildirimler",
+            Item("Adada göster", n.Enabled, () => n.Enabled = !n.Enabled),
+            Item("Yalnızca göndereni göster", n.SenderOnly, () => n.SenderOnly = !n.SenderOnly));
+        if (!_notifications.HasAccess)
+            group.Items.Insert(0, Item("İzin ver (Windows ayarını aç)…", false, NotificationService.OpenWindowsSettings));
+        if (n.Apps.Count > 0) group.Items.Add(new Separator());
+        foreach (var app in n.Apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            // Alt çizgi menüde kısayol harfi sayılır.
+            group.Items.Add(Item(app.Name.Replace("_", "__"), app.Allowed, () => app.Allowed = !app.Allowed));
+        }
+        return group;
     }
 
     private void SetTheme(AppTheme theme)

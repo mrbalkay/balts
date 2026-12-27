@@ -123,4 +123,18 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("kalsın", s.Notes);
         Assert.Equal(Enum.GetValues<WidgetKind>(), s.Widgets.Select(w => w.Kind));
     }
+
+    [Theory]
+    [InlineData("{ }")]
+    [InlineData("{ \"Notifications\": null }")]
+    [InlineData("{ \"Notifications\": { \"Apps\": null } }")]
+    public void Load_OldFile_GetsNotificationDefaults(string json)
+    {
+        Write(json);
+
+        var n = Store.Load().Notifications;
+        Assert.True(n.Enabled);
+        Assert.False(n.SenderOnly);
+        Assert.Empty(n.Apps);
+    }
 }

@@ -1,31 +1,51 @@
 namespace YuzerAda.Core.Island;
 
-public enum IslandMode { Clock, Media, Timer, Alert }
+public enum IslandMode { Clock, Media, Timer, Message, Alert }
 
 public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 /// <param name="Level">0..1 arası çubuk değeri; yoksa null.</param>
 public record IslandAlert(string Icon, string Text, double? Level);
 
+public record IslandMessage(string App, string Title, string Text);
+
 /// <summary>Adanın o an neyi göstereceğine karar verir.</summary>
 public sealed class IslandState(TimeProvider time, CountdownTimer timer)
 {
     public static readonly TimeSpan AlertDuration = TimeSpan.FromMilliseconds(2500);
+    public static readonly TimeSpan MessageDuration = TimeSpan.FromSeconds(5);
+    private const int MaxMessages = 3;
 
     private static readonly IslandAlert TimerFinishedAlert = new("timer", "Süre doldu", null);
 
     private IslandAlert? _alert;
     private long _alertShownAt;
+    private readonly Queue<IslandMessage> _messages = new();
+    private long _messageShownAt;
 
     public MediaInfo? Media { get; set; }
 
+    private IslandAlert? ShortAlert =>
+        _alert is not null && time.GetElapsedTime(_alertShownAt) < AlertDuration ? _alert : null;
+
     public IslandAlert? CurrentAlert =>
-        _alert is not null && time.GetElapsedTime(_alertShownAt) < AlertDuration ? _alert
-        : IsTimerFinished ? TimerFinishedAlert
+        ShortAlert is { } alert ? alert
+        : IsTimerFinished && CurrentMessage is null ? TimerFinishedAlert
         : null;
+
+    /// <summary>Süresi dolan mesajı kuyruktan çıkarıp sıradakine tam süre verir.</summary>
+    public IslandMessage? CurrentMessage
+    {
+        get
+        {
+            if (_messages.Count > 0 && time.GetElapsedTime(_messageShownAt) >= MessageDuration) DismissMessage();
+            return _messages.TryPeek(out var message) ? message : null;
+        }
+    }
 
     public IslandMode Mode =>
         CurrentAlert is not null ? IslandMode.Alert
+        : CurrentMessage is not null ? IslandMode.Message
         : timer.IsActive ? IslandMode.Timer
         : Media is { IsPlaying: true } media && !string.IsNullOrWhiteSpace(media.Title) ? IslandMode.Media
         : IslandMode.Clock;
@@ -36,6 +56,26 @@ public sealed class IslandState(TimeProvider time, CountdownTimer timer)
     public void ShowTimerFinished() => IsTimerFinished = true;
 
     public void DismissTimerFinished() => IsTimerFinished = false;
+
+    public void ShowMessage(IslandMessage message)
+    {
+        if (CurrentMessage is null) KeepMessage();
+        _messages.Enqueue(message);
+        if (_messages.Count <= MaxMessages) return;
+        _messages.Dequeue();
+        KeepMessage();
+    }
+
+    /// <summary>Görünen mesajın süresini baştan başlatır.</summary>
+    public void KeepMessage() => _messageShownAt = time.GetTimestamp();
+
+    public void DismissMessage()
+    {
+        _messages.TryDequeue(out _);
+        KeepMessage();
+    }
+
+    public void ClearMessages() => _messages.Clear();
 
     public void ShowAlert(IslandAlert alert)
     {

@@ -24,6 +24,7 @@ public sealed class AppSettings
     public string? City { get; set; }
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
+    public NotificationSettings Notifications { get; set; } = new();
     public List<WidgetSettings> Widgets { get; set; } = [];
 
     /// <summary>Elle düzenlenmiş veya eski dosyalardaki eksik ve sınır dışı değerleri düzeltir.</summary>
@@ -32,6 +33,8 @@ public sealed class AppSettings
         if (!Enum.IsDefined(Theme)) Theme = AppTheme.Dark;
         Opacity = Math.Clamp(Opacity, 0.3, 1.0);
         Notes ??= "";
+        Notifications ??= new NotificationSettings();
+        Notifications.Apps = (Notifications.Apps ?? []).Where(a => a is { Id: not null, Name: not null }).ToList();
         Widgets = (Widgets ?? []).Where(w => w is not null && Enum.IsDefined(w.Kind)).DistinctBy(w => w.Kind).ToList();
         foreach (var kind in Enum.GetValues<WidgetKind>())
         {

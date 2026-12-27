@@ -44,7 +44,7 @@
 
     <Border x:Name="Pill" Width="180" Height="36" CornerRadius="18" Background="Black"
             HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" ClipToBounds="True"
-            MouseEnter="OnMouseEnter" SizeChanged="OnPillSizeChanged">
+            MouseEnter="OnMouseEnter" MouseLeftButtonUp="OnPillClick" SizeChanged="OnPillSizeChanged">
         <Grid>
             <Grid x:Name="Compact" Margin="14,0">
                 <TextBlock x:Name="ClockView" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" />
@@ -65,6 +65,17 @@
                     </Grid>
                 </DockPanel>
             </Grid>
+
+            <DockPanel x:Name="MessageView" Width="336" Height="62" HorizontalAlignment="Center" LastChildFill="True" Visibility="Collapsed">
+                <TextBlock x:Name="MessageIcon" Style="{StaticResource Icon}" FontSize="20" Foreground="#7AA2FF" Margin="0,0,14,0" />
+                <StackPanel VerticalAlignment="Center">
+                    <DockPanel LastChildFill="True">
+                        <TextBlock x:Name="MessageApp" DockPanel.Dock="Right" MaxWidth="110" Opacity="0.6" FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="MessageTitle" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <TextBlock x:Name="MessageText" Opacity="0.8" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </DockPanel>
 
             <Grid x:Name="Wide" Width="380" Height="150" HorizontalAlignment="Center" Visibility="Collapsed">
                 <Grid Margin="22,16">

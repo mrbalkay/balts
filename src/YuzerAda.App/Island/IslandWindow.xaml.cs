@@ -21,6 +21,7 @@ public partial class IslandWindow : Window
     private static readonly TimeSpan Slow = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(200);
     private static readonly Size CompactSize = new(180, 36);
+    private static readonly Size MessageSize = new(380, 62);
     private static readonly Size WideSize = new(380, 150);
 
     private readonly AppSettings _settings;
@@ -32,6 +33,7 @@ public partial class IslandWindow : Window
     private readonly DispatcherTimer _tick;
     private MonitorInfo? _monitor;
     private bool _isWide;
+    private Size _size = CompactSize;
 
     public IslandWindow(AppSettings settings, IslandState state, CountdownTimer timer, MediaService media, MonitorService monitors)
     {
@@ -84,6 +86,12 @@ public partial class IslandWindow : Window
         Refresh();
     }
 
+    public void ShowMessage(IslandMessage message)
+    {
+        _state.ShowMessage(message);
+        Refresh();
+    }
+
     public void Refresh()
     {
         if (_timer.TryConsumeFinished())
@@ -99,6 +107,10 @@ public partial class IslandWindow : Window
             _state.DismissTimerFinished(); // Geniş görünümde okundu.
         }
 
+        // Okunurken veya geniş görünüm açıkken mesajın süresi işlemesin.
+        if (_isWide || (_size == MessageSize && Pill.IsMouseOver)) _state.KeepMessage();
+        UpdateShape();
+
         var now = DateTime.Now;
         if (_isWide) RenderWide(now);
         else RenderCompact(now);
@@ -106,17 +118,18 @@ public partial class IslandWindow : Window
         var changing = _state.Mode switch
         {
             IslandMode.Timer => !_timer.IsPaused,
-            IslandMode.Alert => true,
+            IslandMode.Alert or IslandMode.Message => true,
             _ => false,
         };
         // Bekleyen "Süre doldu" durağandır; saatlerce hızlı yenileme gerektirmez.
-        var interval = _isWide || (changing && !_state.IsTimerFinished) ? Fast : Slow;
+        var interval = _isWide || (changing && !(_state.IsTimerFinished && _state.Mode == IslandMode.Alert)) ? Fast : Slow;
         if (_tick.Interval != interval) _tick.Interval = interval;
     }
 
     private void UpdateVisibility()
     {
         var busy = _monitor is { } m && _fullscreen.IsBusy(m);
+        if (busy) _state.ClearMessages();
         if (busy && IsVisible)
         {
             SetWide(false);
@@ -147,6 +160,13 @@ public partial class IslandWindow : Window
             case IslandMode.Timer:
                 TimerIcon.Text = _timer.IsPaused ? "\uE769" : "\uE916";
                 TimerText.Text = Format.Countdown(_timer.Remaining);
+                break;
+            case IslandMode.Message when _state.CurrentMessage is { } message:
+                MessageIcon.Text = IsMail(message.App) ? "\uE715" : "\uE8BD";
+                MessageApp.Text = message.App;
+                MessageTitle.Text = message.Title;
+                MessageText.Text = message.Text;
+                MessageText.Visibility = When(message.Text.Length > 0);
                 break;
             case IslandMode.Alert when _state.CurrentAlert is { } alert:
                 AlertIcon.Text = Glyph(alert.Icon);
@@ -180,9 +200,18 @@ public partial class IslandWindow : Window
     {
         if (_isWide == wide) return;
         _isWide = wide;
-        Wide.Visibility = When(wide);
-        Compact.Visibility = When(!wide);
-        var size = wide ? WideSize : CompactSize;
+        UpdateShape();
+    }
+
+    private void UpdateShape()
+    {
+        var message = !_isWide && _state.Mode == IslandMode.Message;
+        Wide.Visibility = When(_isWide);
+        MessageView.Visibility = When(message);
+        Compact.Visibility = When(!_isWide && !message);
+        var size = _isWide ? WideSize : message ? MessageSize : CompactSize;
+        if (size == _size) return;
+        _size = size;
         Pill.BeginAnimation(WidthProperty, Animate(size.Width));
         Pill.BeginAnimation(HeightProperty, Animate(size.Height));
     }
@@ -191,6 +220,9 @@ public partial class IslandWindow : Window
         new(to, TimeSpan.FromMilliseconds(250)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
 
     private static Visibility When(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
+
+    private static bool IsMail(string app) =>
+        ((string[])["mail", "outlook", "posta", "thunderbird"]).Any(k => app.Contains(k, StringComparison.OrdinalIgnoreCase));
 
     private static string Glyph(string icon) => icon switch
     {
@@ -208,7 +240,14 @@ public partial class IslandWindow : Window
 
     private void OnMouseEnter(object sender, MouseEventArgs e)
     {
-        SetWide(true);
+        if (_size != MessageSize) SetWide(true);
+        Refresh();
+    }
+
+    private void OnPillClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_size != MessageSize) return;
+        _state.DismissMessage();
         Refresh();
     }
 

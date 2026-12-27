@@ -23,6 +23,7 @@ public partial class App : Application
     private MonitorService? _monitors;
     private VolumeService? _volume;
     private PowerService? _power;
+    private NotificationService? _notifications;
     private TrayMenu? _tray;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -88,8 +89,11 @@ public partial class App : Application
         _power = new PowerService();
         _power.Alert += island.ShowAlert;
         _power.Start();
-        _tray = new TrayMenu(settings, Save, widgets, _monitors, island.Reposition);
+        _notifications = new NotificationService(settings.Notifications, Save);
+        _notifications.Received += island.ShowMessage;
+        _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island.Reposition);
         _ = media.StartAsync();
+        _ = _notifications.StartAsync();
     }
 
     /// <summary>
@@ -130,6 +134,7 @@ public partial class App : Application
     {
         Save();
         _tray?.Dispose();
+        _notifications?.Dispose();
         _power?.Dispose();
         _volume?.Dispose();
         _monitors?.Dispose();
