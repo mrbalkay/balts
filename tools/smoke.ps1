@@ -98,6 +98,38 @@ Check "dört widget görünüyor" ((Widgets) -eq 4)
 Shot "1-ilk"
 Check "eski bildirim gösterilmiyor" ((PillHeight) -lt 40)
 
+# CI makinesinde Rahatsız Etmeyin açık gelir: önce gösterilmediğini, kapatınca gösterildiğini denetle.
+function QuietMode {
+  powershell -NoProfile -Command '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "$([Windows.UI.Notifications.ToastNotificationManager]::GetDefault().NotificationMode)"'
+}
+Write-Host "bildirim kipi: $(QuietMode)"
+if ((QuietMode) -ne "Unrestricted") {
+  Toast "Sessiz bildirim" "Rahatsız Etmeyin açık"
+  $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillHeight)) }
+  Check "Rahatsız Etmeyin açıkken gösterilmiyor" ($h -lt 40)
+
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  foreach ($k in @(@(0x5B, 0), @(0x4E, 0), @(0x4E, 2), @(0x5B, 2))) { [Smoke.Win]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }
+  Start-Sleep 3
+  Shot "1a-bildirim-merkezi"
+  $all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll("Children", [System.Windows.Automation.Condition]::TrueCondition)
+  foreach ($w in $all) {
+    if ($w.Current.ClassName -notmatch "CoreWindow|XamlExplorerHost|ControlCenter|ApplicationFrame|TopLevelWindow") { continue }
+    foreach ($b in $w.FindAll("Descendants", (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))) {
+      Write-Host "düğme: [$($w.Current.ClassName)] $($b.Current.Name) / $($b.Current.AutomationId)"
+      if ("$($b.Current.Name) $($b.Current.AutomationId)" -match "disturb|quiet") {
+        $t = $null
+        if ($b.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$t)) { $t.Toggle() }
+        elseif ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$t)) { $t.Invoke() }
+      }
+    }
+  }
+  Start-Sleep 1
+  foreach ($k in @(0, 2)) { [Smoke.Win]::keybd_event(0x1B, 0, $k, [UIntPtr]::Zero) }
+  Start-Sleep 2
+  Write-Host "bildirim kipi: $(QuietMode)"
+}
+
 Toast "Ayşe Yılmaz" "Toplantı notları: çok uzun bir konu satırı adanın dışına taşmadan kısalmalı"
 $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = PillHeight; if ($h -gt 40) { break } }
 Start-Sleep -Milliseconds 400
