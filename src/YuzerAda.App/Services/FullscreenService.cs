@@ -3,28 +3,31 @@ using YuzerAda.App.Interop;
 
 namespace YuzerAda.App.Services;
 
+public enum WindowCover { None, Maximized, Fullscreen }
+
 public sealed class FullscreenService
 {
     private const int PresentationMode = 4;
     private const int DwmwaCloaked = 14;
 
-    /// <summary>Adanın bulunduğu bölgede en üstte tam ekran bir pencere var mı?</summary>
-    public bool IsBusy(MonitorInfo monitor)
+    /// <summary>Adanın bulunduğu bölgedeki en üst pencere ekranı ne kadar kaplıyor?</summary>
+    public WindowCover Inspect(MonitorInfo monitor)
     {
         // Tam ekran oyun durumu burada sorulmaz: sistem geneli olduğundan diğer ekrandaki oyun da adayı gizlerdi.
-        if (NativeMethods.SHQueryUserNotificationState(out var state) == 0 && state == PresentationMode) return true;
+        if (NativeMethods.SHQueryUserNotificationState(out var state) == 0 && state == PresentationMode)
+            return WindowCover.Fullscreen;
 
-        var busy = false;
+        var cover = WindowCover.None;
         var x = monitor.Bounds.CenterX;
         var y = monitor.Bounds.Y + 20;
         NativeMethods.EnumWindows((hwnd, _) =>
         {
             if (!IsRealWindow(hwnd) || !NativeMethods.GetWindowRect(hwnd, out var r)) return true;
             if (x < r.Left || x >= r.Right || y < r.Top || y >= r.Bottom) return true;
-            busy = CoversMonitor(hwnd, r, monitor);
+            cover = Measure(hwnd, r, monitor);
             return false;
         }, 0);
-        return busy;
+        return cover;
     }
 
     private static bool IsRealWindow(nint hwnd)
@@ -39,17 +42,19 @@ public sealed class FullscreenService
         return pid != Environment.ProcessId;
     }
 
-    private static bool CoversMonitor(nint hwnd, NativeMethods.RECT r, MonitorInfo monitor)
+    private static WindowCover Measure(nint hwnd, NativeMethods.RECT r, MonitorInfo monitor)
     {
         var b = monitor.Bounds;
-        if (r.Left > b.X || r.Top > b.Y || r.Right < b.Right || r.Bottom < b.Bottom) return false;
+        var maximized = NativeMethods.IsZoomed(hwnd);
+        if (r.Left > b.X || r.Top > b.Y || r.Right < b.Right || r.Bottom < b.Bottom)
+            return maximized ? WindowCover.Maximized : WindowCover.None;
 
         // Görev çubuğu otomatik gizleniyorsa ekranı kaplayan normal pencere de tüm ekranı doldurur.
         var style = (long)NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_STYLE);
-        if (NativeMethods.IsZoomed(hwnd) && (style & NativeMethods.WS_CAPTION) == NativeMethods.WS_CAPTION) return false;
+        if (maximized && (style & NativeMethods.WS_CAPTION) == NativeMethods.WS_CAPTION) return WindowCover.Maximized;
 
         var name = new StringBuilder(64);
         NativeMethods.GetClassName(hwnd, name, name.Capacity);
-        return name.ToString() is not ("Progman" or "WorkerW");
+        return name.ToString() is "Progman" or "WorkerW" ? WindowCover.None : WindowCover.Fullscreen;
     }
 }

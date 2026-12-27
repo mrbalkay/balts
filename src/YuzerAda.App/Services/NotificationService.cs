@@ -1,5 +1,6 @@
-using System.Diagnostics;
 using System.Windows.Threading;
+using Microsoft.Win32;
+using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 using YuzerAda.Core.Island;
@@ -8,19 +9,25 @@ using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Services;
 
+public sealed record NotificationEntry(uint Id, string? AppId, string App, IReadOnlyList<string> Lines, DateTime Time);
+
 /// <summary>
 /// Diğer uygulamaların bildirimlerini okur. NotificationChanged olayı paketsiz uygulamada çalışmadığı için yoklama yapar.
 /// </summary>
 public sealed class NotificationService : IDisposable
 {
+    private const string OwnAppId = "YuzerAda.Ada";
     private static readonly TimeSpan Normal = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan Waiting = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Waiting = TimeSpan.FromSeconds(5);
 
     private readonly NotificationSettings _settings;
     private readonly Action _save;
     private readonly NotificationFeed _feed = new();
+    private readonly Dictionary<uint, NotificationEntry> _entries = [];
+    private readonly HashSet<uint> _unread = [];
     private readonly DispatcherTimer _timer = new() { Interval = Normal };
     private UserNotificationListener? _listener;
+    private TaskCompletionSource? _test;
     private bool _busy;
     private bool _failed;
 
@@ -31,11 +38,16 @@ public sealed class NotificationService : IDisposable
     }
 
     public bool HasAccess { get; private set; }
+    public int UnreadCount => _unread.Count;
+    public IReadOnlyList<NotificationEntry> Entries => [.. _entries.Values.OrderByDescending(e => e.Time)];
 
     public event Action<IslandMessage>? Received;
 
     /// <summary>İzin durumu veya bilinen uygulamalar değişti.</summary>
     public event Action? Changed;
+
+    /// <summary>Liste veya okunmamış sayısı değişti.</summary>
+    public event Action? EntriesChanged;
 
     public async Task StartAsync()
     {
@@ -58,14 +70,71 @@ public sealed class NotificationService : IDisposable
         {
             _settings.AccessHintShown = true;
             _save();
-            Received?.Invoke(new IslandMessage("Yüzer Ada", "E-postaları burada gör", "Tepsi menüsü → Bildirimler → İzin ver"));
+            Received?.Invoke(new IslandMessage("Yüzer Ada", "E-postaları burada görmek için", "adanın üzerine gel → zil → İzin ver"));
         }
     }
 
     public void Dispose() => _timer.Stop();
 
-    public static void OpenWindowsSettings() =>
-        Process.Start(new ProcessStartInfo("ms-settings:privacy-notifications") { UseShellExecute = true });
+    public static void OpenWindowsSettings() => AppLauncher.Open("ms-settings:privacy-notifications");
+
+    public void MarkRead()
+    {
+        if (_unread.Count == 0) return;
+        _unread.Clear();
+        EntriesChanged?.Invoke();
+    }
+
+    /// <summary>Windows bildirim merkezinden de siler.</summary>
+    public void Remove(uint id)
+    {
+        try { _listener?.RemoveNotification(id); }
+        catch (Exception) { /* Zaten silinmiş olabilir. */ }
+        _entries.Remove(id);
+        _unread.Remove(id);
+        EntriesChanged?.Invoke();
+    }
+
+    public void Clear()
+    {
+        foreach (var id in _entries.Keys.ToList()) Remove(id);
+    }
+
+    /// <summary>Kendine sessiz bir bildirim yollayıp okuyabildiğini sınar; sonucu düz cümleyle döndürür.</summary>
+    public async Task<string> TestAsync()
+    {
+        await PollAsync();
+        var (windowsOn, received) = (true, false);
+        if (HasAccess)
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Classes\AppUserModelId\" + OwnAppId))
+                    key.SetValue("DisplayName", "Yüzer Ada");
+                var xml = new XmlDocument();
+                xml.LoadXml("<toast><visual><binding template='ToastGeneric'><text>Deneme</text></binding></visual></toast>");
+                var notifier = ToastNotificationManager.CreateToastNotifier(OwnAppId);
+                _test = new TaskCompletionSource();
+                notifier.Show(new ToastNotification(xml) { SuppressPopup = true, ExpirationTime = DateTimeOffset.Now.AddMinutes(1) });
+                windowsOn = notifier.Setting == NotificationSetting.Enabled;
+                for (var i = 0; i < 12 && !received; i++)
+                {
+                    await Task.Delay(500);
+                    await PollAsync();
+                    received = _test.Task.IsCompleted;
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error("Bildirim denemesi yapılamadı", e);
+            }
+            finally
+            {
+                _test = null;
+            }
+        }
+        return NotificationDiagnosis.Explain(HasAccess, windowsOn, received, DoNotDisturb.IsOn(), _settings.ShowDuringDoNotDisturb);
+    }
 
     private async Task PollAsync()
     {
@@ -75,13 +144,26 @@ public sealed class NotificationService : IDisposable
         {
             var access = _listener.GetAccessStatus() == UserNotificationListenerAccessStatus.Allowed;
             _timer.Interval = access ? Normal : Waiting;
-            if (!access || !_settings.Enabled) _feed.Reset(); // Yeniden açılınca eskiler birden dökülmesin.
-            else await ReadAsync(_listener);
+            if (access && _settings.Enabled)
+            {
+                await ReadAsync(_listener);
+            }
+            else
+            {
+                _feed.Reset(); // Yeniden açılınca eskiler birden dökülmesin.
+                if (_entries.Count > 0)
+                {
+                    _entries.Clear();
+                    _unread.Clear();
+                    EntriesChanged?.Invoke();
+                }
+            }
 
             if (access != HasAccess)
             {
                 HasAccess = access;
                 Changed?.Invoke();
+                EntriesChanged?.Invoke();
             }
             _failed = false;
         }
@@ -101,42 +183,69 @@ public sealed class NotificationService : IDisposable
         var all = await listener.GetNotificationsAsync(NotificationKinds.Toast);
         var isBaseline = !_feed.HasBaseline;
         var fresh = _feed.TakeNew([.. all.Select(n => n.Id)]).ToHashSet();
-        var quiet = DoNotDisturb.IsOn();
+        var current = all.Select(n => n.Id).ToHashSet();
+        var quiet = !_settings.ShowDuringDoNotDisturb && DoNotDisturb.IsOn();
         var appsChanged = false;
+        var listChanged = false;
+
+        foreach (var gone in _entries.Keys.Where(id => !current.Contains(id)).ToList())
+        {
+            _entries.Remove(gone);
+            _unread.Remove(gone);
+            listChanged = true;
+        }
 
         foreach (var n in all.Where(n => isBaseline || fresh.Contains(n.Id)).OrderBy(n => n.CreationTime))
         {
-            if (Identify(n) is not { } app) continue;
-            appsChanged |= _settings.Remember(app.Id, app.Name);
-            if (isBaseline || quiet || !_settings.IsAllowed(app.Id)) continue;
-            if (NotificationText.ToMessage(app.Name, Lines(n), _settings.SenderOnly) is { } message) Received?.Invoke(message);
+            var (appId, name) = Identify(n);
+            if (appId == OwnAppId)
+            {
+                _test?.TrySetResult();
+                listener.RemoveNotification(n.Id);
+                continue;
+            }
+            if (appId is not null) appsChanged |= _settings.Remember(appId, name);
+            var entry = new NotificationEntry(n.Id, appId, name, Lines(n), n.CreationTime.LocalDateTime);
+            if (NotificationText.ToMessage(name, entry.Lines, _settings.SenderOnly) is not { } message) continue;
+            if (appId is not null && !_settings.IsAllowed(appId)) continue;
+
+            _entries[n.Id] = entry;
+            listChanged = true;
+            if (isBaseline) continue;
+            _unread.Add(n.Id);
+            if (!quiet) Received?.Invoke(message with { AppId = appId });
         }
 
+        if (listChanged) EntriesChanged?.Invoke();
         if (!appsChanged) return;
         _save();
         Changed?.Invoke();
     }
 
-    private static (string Id, string Name)? Identify(UserNotification n)
+    /// <summary>Kendini Windows'a kaydetmeyen uygulamalarda kimlik okunamaz; bildirim yine de gösterilir.</summary>
+    private static (string? Id, string Name) Identify(UserNotification n)
     {
+        string? id = null;
         try
         {
-            var id = n.AppInfo.AppUserModelId;
-            var name = n.AppInfo.DisplayInfo.DisplayName;
-            return string.IsNullOrEmpty(id) ? null : (id, string.IsNullOrWhiteSpace(name) ? id : name);
+            id = n.AppInfo?.AppUserModelId;
+            var name = n.AppInfo?.DisplayInfo?.DisplayName;
+            if (!string.IsNullOrWhiteSpace(name)) return (id, name);
         }
         catch (Exception)
         {
-            return null; // Uygulama bu sırada kaldırılmış olabilir.
+            // Aşağıdaki genel ad kullanılır.
         }
+        return (string.IsNullOrEmpty(id) ? null : id, "Bildirim");
     }
 
     private static IReadOnlyList<string> Lines(UserNotification n)
     {
         try
         {
-            return n.Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric)?.GetTextElements()
-                .Select(e => e.Text ?? "").ToList() ?? [];
+            var visual = n.Notification.Visual;
+            var binding = visual.GetBinding(KnownNotificationBindings.ToastGeneric) ?? visual.Bindings.FirstOrDefault();
+            return binding?.GetTextElements().Select(e => e.Text ?? "").ToList() ?? [];
         }
         catch (Exception)
         {

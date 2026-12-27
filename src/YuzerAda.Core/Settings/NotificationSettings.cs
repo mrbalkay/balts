@@ -11,6 +11,7 @@ public sealed class NotificationSettings
 {
     public bool Enabled { get; set; } = true;
     public bool SenderOnly { get; set; }
+    public bool ShowDuringDoNotDisturb { get; set; }
 
     /// <summary>İzin gerektiği kullanıcıya bir kez söylenir.</summary>
     public bool AccessHintShown { get; set; }

@@ -7,7 +7,8 @@ using YuzerAda.App.Interop;
 namespace YuzerAda.App.Services;
 
 /// <summary>Oranlar 0..1 arasıdır.</summary>
-public record SystemStats(double Cpu, double Ram, double Disk, double DownBytesPerSec, double UpBytesPerSec);
+public record SystemStats(double Cpu, double Ram, double Disk, double DownBytesPerSec, double UpBytesPerSec,
+    double? Battery, bool IsCharging, string Disks);
 
 /// <summary>İşlemci ve ağ değerleri iki okuma arasındaki farktır; ilk okumada sıfırdır.</summary>
 public sealed class SystemStatsService
@@ -18,7 +19,10 @@ public sealed class SystemStatsService
     public SystemStats Read()
     {
         var (down, up) = ReadNetwork();
-        return new SystemStats(ReadCpu(), ReadRam(), ReadDisk(), down, up);
+        var hasPower = NativeMethods.GetSystemPowerStatus(out var power);
+        // 128: pil yok, 255: bilinmiyor.
+        double? battery = hasPower && power.BatteryFlag < 128 && power.BatteryLifePercent <= 100 ? power.BatteryLifePercent / 100.0 : null;
+        return new SystemStats(ReadCpu(), ReadRam(), ReadDisk(), down, up, battery, power.ACLineStatus == 1, DescribeDisks());
     }
 
     private double ReadCpu()
@@ -49,6 +53,23 @@ public sealed class SystemStatsService
         {
             return 0;
         }
+    }
+
+    private static string DescribeDisks()
+    {
+        List<string> lines = [];
+        foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed))
+        {
+            try
+            {
+                lines.Add($"{drive.Name}  {drive.TotalFreeSpace / 1e9:0} GB boş / {drive.TotalSize / 1e9:0} GB");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Kilitli veya çıkarılmış disk atlanır.
+            }
+        }
+        return string.Join('\n', lines);
     }
 
     private (double Down, double Up) ReadNetwork()

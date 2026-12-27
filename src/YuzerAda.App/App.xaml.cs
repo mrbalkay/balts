@@ -24,6 +24,9 @@ public partial class App : Application
     private VolumeService? _volume;
     private PowerService? _power;
     private NotificationService? _notifications;
+    private ClipboardService? _clipboard;
+    private HotkeyService? _hotkey;
+    private BackgroundWatch? _watch;
     private TrayMenu? _tray;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -69,7 +72,11 @@ public partial class App : Application
         var timer = new CountdownTimer(TimeProvider.System);
         var state = new IslandState(TimeProvider.System, timer);
         var media = new MediaService();
-        var island = new IslandWindow(settings, state, timer, media, _monitors);
+        _volume = new VolumeService();
+        _notifications = new NotificationService(settings.Notifications, Save);
+        _clipboard = new ClipboardService(settings.Island);
+        var island = new IslandWindow(
+            new IslandContext(settings, Save, state, timer, media, _volume, _notifications, _clipboard), _monitors);
         media.Changed += info =>
         {
             state.Media = info;
@@ -81,7 +88,6 @@ public partial class App : Application
         widgets.Apply();
         WatchShell(island, widgets, _monitors);
 
-        _volume = new VolumeService();
         _volume.Changed += (level, muted) => island.ShowAlert(muted
             ? new IslandAlert("mute", "Sessiz", null)
             : new IslandAlert("volume", $"%{level * 100:0}", level));
@@ -89,9 +95,14 @@ public partial class App : Application
         _power = new PowerService();
         _power.Alert += island.ShowAlert;
         _power.Start();
-        _notifications = new NotificationService(settings.Notifications, Save);
         _notifications.Received += island.ShowMessage;
-        _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island.Reposition);
+        _watch = new BackgroundWatch(settings, Save);
+        _watch.Alert += island.ShowAlert;
+        _watch.Reminder += island.ShowMessage;
+        _hotkey = new HotkeyService();
+        _hotkey.Pressed += island.Toggle;
+        if (settings.Island.Hotkey && !_hotkey.Set(true)) Log.Error("Kısayol açılamadı", new InvalidOperationException("Ctrl+Shift+Boşluk kullanımda"));
+        _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island, _hotkey.Set, _clipboard.Clear);
         _ = media.StartAsync();
         _ = _notifications.StartAsync();
     }
@@ -134,6 +145,9 @@ public partial class App : Application
     {
         Save();
         _tray?.Dispose();
+        _watch?.Dispose();
+        _hotkey?.Dispose();
+        _clipboard?.Dispose();
         _notifications?.Dispose();
         _power?.Dispose();
         _volume?.Dispose();

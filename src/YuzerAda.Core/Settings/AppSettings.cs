@@ -1,6 +1,9 @@
+using YuzerAda.Core.Island;
+using YuzerAda.Core.Todo;
+
 namespace YuzerAda.Core.Settings;
 
-public enum WidgetKind { Clock, System, Weather, Notes }
+public enum WidgetKind { Clock, System, Weather, Notes, Todo }
 
 public enum AppTheme { Dark, Light }
 
@@ -20,7 +23,14 @@ public sealed class AppSettings
     public double Opacity { get; set; } = 0.9;
     public bool WidgetsLocked { get; set; }
     public string? MonitorId { get; set; }
+    public double WidgetScale { get; set; } = 1;
+    public IslandSettings Island { get; set; } = new();
+
+    /// <summary>İlk not sayfası; diğerleri MoreNotes içindedir.</summary>
     public string Notes { get; set; } = "";
+    public List<string> MoreNotes { get; set; } = [];
+    public List<TodoItem> Todos { get; set; } = [];
+    public List<string> Shelf { get; set; } = [];
     public string? City { get; set; }
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
@@ -33,6 +43,12 @@ public sealed class AppSettings
         if (!Enum.IsDefined(Theme)) Theme = AppTheme.Dark;
         Opacity = Math.Clamp(Opacity, 0.3, 1.0);
         Notes ??= "";
+        MoreNotes = (MoreNotes ?? []).Select(n => n ?? "").ToList();
+        Todos = (Todos ?? []).Where(t => t is { Text: not null }).ToList();
+        Shelf = (Shelf ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        WidgetScale = Math.Clamp(WidgetScale, 0.75, 2);
+        Island ??= new IslandSettings();
+        if (!Enum.IsDefined(Island.AutoHide)) Island.AutoHide = AutoHideMode.Never;
         Notifications ??= new NotificationSettings();
         Notifications.Apps = (Notifications.Apps ?? []).Where(a => a is { Id: not null, Name: not null }).ToList();
         Widgets = (Widgets ?? []).Where(w => w is not null && Enum.IsDefined(w.Kind)).DistinctBy(w => w.Kind).ToList();

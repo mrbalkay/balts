@@ -1,0 +1,19 @@
+<UserControl x:Class="YuzerAda.App.Widgets.TodoWidget" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="240" Height="240">
+    <DockPanel Margin="18,12,12,12">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Padding="6,1" FontSize="12"
+                    Content="Bitenleri sil" Click="OnClearDone" />
+            <TextBlock Text="Yapılacaklar" Foreground="{DynamicResource MutedBrush}" Margin="2,0,0,0" VerticalAlignment="Center" />
+        </DockPanel>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource LineBrush}" CornerRadius="6" Padding="6,5" Margin="0,0,4,6">
+            <Grid>
+                <TextBlock x:Name="Hint" Text="yarın 14:30 toplantı" Foreground="{DynamicResource MutedBrush}" Margin="2,0" IsHitTestVisible="False" />
+                <TextBox x:Name="Input" Style="{StaticResource FlatBox}" MaxLength="200" KeyDown="OnKey" TextChanged="OnTextChanged"
+                         ToolTip="Yaz ve Enter'a bas. Örnek: 20 dk sonra çay, cuma rapor" AutomationProperties.Name="Yeni iş" />
+            </Grid>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel x:Name="Rows" />
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

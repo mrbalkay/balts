@@ -16,6 +16,25 @@ public sealed class VolumeService : IMMNotificationClient, IDisposable
     /// <summary>Seviye (0..1) ve sessiz durumu; UI iş parçacığında çalışır.</summary>
     public event Action<double, bool>? Changed;
 
+    public bool IsAvailable => _volume is not null;
+    public double Level => _last.Percent / 100.0;
+    public bool IsMuted => _last.Muted;
+
+    public void SetLevel(double level) => Control(v =>
+    {
+        v.MasterVolumeLevelScalar = (float)Math.Clamp(level, 0, 1);
+        if (v.Mute) v.Mute = false;
+    });
+
+    public void ToggleMute() => Control(v => v.Mute = !v.Mute);
+
+    private void Control(Action<AudioEndpointVolume> action)
+    {
+        if (_volume is null) return;
+        try { action(_volume); }
+        catch (Exception e) { Log.Error("Ses değiştirilemedi", e); }
+    }
+
     public void Start()
     {
         try

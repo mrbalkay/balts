@@ -8,8 +8,12 @@ namespace YuzerAda.Core.Tests;
 public class WeatherClientTests
 {
     private const string Forecast = """
-        {"latitude":41.0,"current":{"time":"2026-12-27T12:00","temperature_2m":8.4,"weather_code":61},
-         "daily":{"time":["2026-12-27"],"temperature_2m_max":[11.2],"temperature_2m_min":[5.1]}}
+        {"latitude":41.0,"current":{"time":"2026-12-27T12:00","temperature_2m":8.4,"weather_code":61,
+           "apparent_temperature":6.2,"relative_humidity_2m":81,"wind_speed_10m":14.3},
+         "hourly":{"time":["2026-12-27T12:00","2026-12-27T13:00"],"temperature_2m":[8.4,9.0],
+           "weather_code":[61,3],"precipitation_probability":[70,null]},
+         "daily":{"time":["2026-12-27","2026-12-28"],"weather_code":[61,0],
+           "temperature_2m_max":[11.2,12.5],"temperature_2m_min":[5.1,4.0],"precipitation_probability_max":[80,5]}}
         """;
 
     private sealed class StubHandler : HttpMessageHandler
@@ -37,7 +41,13 @@ public class WeatherClientTests
     public async Task Refresh_ParsesReport()
     {
         Assert.True(await _client.RefreshAsync(41.01, 28.97));
-        Assert.Equal(new WeatherReport(8.4, 11.2, 5.1, "Hafif yağmur", "🌧", _time.GetUtcNow()), _client.Last);
+        var r = _client.Last!;
+        Assert.Equal((8.4, 11.2, 5.1, "Hafif yağmur", "🌧", _time.GetUtcNow()),
+            (r.TemperatureC, r.HighC, r.LowC, r.Description, r.Icon, r.FetchedAt));
+        Assert.Equal((6.2, 81, 14.3), (r.FeelsLikeC, r.HumidityPercent, r.WindKmh));
+        Assert.Equal([new HourForecast(new DateTime(2026, 12, 27, 12, 0, 0), 8.4, "🌧", 70),
+            new HourForecast(new DateTime(2026, 12, 27, 13, 0, 0), 9, "☁", null)], r.Hours);
+        Assert.Equal(new DayForecast(new DateOnly(2026, 12, 28), 12.5, 4, "☀", 5), r.Days[1]);
     }
 
     [Fact]
@@ -67,7 +77,7 @@ public class WeatherClientTests
             "timeout" => throw new TaskCanceledException("zaman aşımı"),
             "notjson" => Json("<html>"),
             "missing" => Json("{\"current\":{}}"),
-            _ => Json(Forecast.Replace("[11.2]", "[]")),
+            _ => Json(Forecast.Replace("[11.2,12.5]", "[]")),
         };
 
         Assert.False(await _client.RefreshAsync(41, 29));

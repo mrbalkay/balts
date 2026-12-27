@@ -7,7 +7,9 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 /// <param name="Level">0..1 arası çubuk değeri; yoksa null.</param>
 public record IslandAlert(string Icon, string Text, double? Level);
 
-public record IslandMessage(string App, string Title, string Text);
+/// <param name="AppId">Tıklayınca açılacak uygulama; bilinmiyorsa null.</param>
+/// <param name="Sticky">Süresi dolmaz, kullanıcı kapatana kadar kalır (hatırlatmalar).</param>
+public record IslandMessage(string App, string Title, string Text, string? AppId = null, bool Sticky = false);
 
 /// <summary>Adanın o an neyi göstereceğine karar verir.</summary>
 public sealed class IslandState(TimeProvider time, CountdownTimer timer)
@@ -21,6 +23,7 @@ public sealed class IslandState(TimeProvider time, CountdownTimer timer)
     private IslandAlert? _alert;
     private long _alertShownAt;
     private readonly Queue<IslandMessage> _messages = new();
+    private readonly Queue<IslandMessage> _sticky = new();
     private long _messageShownAt;
 
     public MediaInfo? Media { get; set; }
@@ -39,7 +42,7 @@ public sealed class IslandState(TimeProvider time, CountdownTimer timer)
         get
         {
             if (_messages.Count > 0 && time.GetElapsedTime(_messageShownAt) >= MessageDuration) DismissMessage();
-            return _messages.TryPeek(out var message) ? message : null;
+            return _messages.TryPeek(out var message) || _sticky.TryPeek(out message) ? message : null;
         }
     }
 
@@ -59,7 +62,12 @@ public sealed class IslandState(TimeProvider time, CountdownTimer timer)
 
     public void ShowMessage(IslandMessage message)
     {
-        if (CurrentMessage is null) KeepMessage();
+        if (message.Sticky)
+        {
+            _sticky.Enqueue(message);
+            return;
+        }
+        if (CurrentMessage is null or { Sticky: true }) KeepMessage();
         _messages.Enqueue(message);
         if (_messages.Count <= MaxMessages) return;
         _messages.Dequeue();
@@ -71,10 +79,11 @@ public sealed class IslandState(TimeProvider time, CountdownTimer timer)
 
     public void DismissMessage()
     {
-        _messages.TryDequeue(out _);
+        if (!_messages.TryDequeue(out _)) _sticky.TryDequeue(out _);
         KeepMessage();
     }
 
+    /// <summary>Hatırlatmalar kalır; yalnızca süreli mesajları siler.</summary>
     public void ClearMessages() => _messages.Clear();
 
     public void ShowAlert(IslandAlert alert)

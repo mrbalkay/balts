@@ -6,6 +6,9 @@ public readonly record struct Box(double X, double Y, double Width, double Heigh
     public double Bottom => Y + Height;
     public double CenterX => X + Width / 2;
     public double CenterY => Y + Height / 2;
+
+    /// <summary>Kenar kenara değmek örtüşme sayılmaz.</summary>
+    public bool Overlaps(Box other) => X < other.Right && other.X < Right && Y < other.Bottom && other.Y < Bottom;
 }
 
 /// <summary>Birimden bağımsızdır; uygulama fiziksel piksel kullanır.</summary>

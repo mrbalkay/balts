@@ -40,6 +40,12 @@ public sealed class CountdownTimer(TimeProvider time)
         if (_pausedRemaining is { } left) Start(left);
     }
 
+    public void Add(TimeSpan extra)
+    {
+        if (_pausedRemaining is { } left) _pausedRemaining = left + extra;
+        else if (_endsAt is { } end) _endsAt = end + extra;
+    }
+
     public void Cancel()
     {
         _endsAt = null;

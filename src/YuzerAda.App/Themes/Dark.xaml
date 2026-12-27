@@ -6,4 +6,5 @@
     <SolidColorBrush x:Key="LineBrush" Color="#33FFFFFF" />
     <SolidColorBrush x:Key="AccentBrush" Color="#7AA2FF" />
     <SolidColorBrush x:Key="OnAccentBrush" Color="#10131A" />
+    <SolidColorBrush x:Key="WarnBrush" Color="#FFB454" />
 </ResourceDictionary>

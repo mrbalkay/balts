@@ -1,3 +1,4 @@
+using YuzerAda.Core.Island;
 using YuzerAda.Core.Settings;
 
 namespace YuzerAda.Core.Tests;
@@ -78,7 +79,7 @@ public sealed class SettingsStoreTests : IDisposable
         Write("{ \"Widgets\": [ { \"Kind\": \"Notes\", \"Visible\": true, \"X\": 5, \"Y\": 6 } ] }");
 
         var s = Store.Load();
-        Assert.Equal(4, s.Widgets.Count);
+        Assert.Equal(5, s.Widgets.Count);
         Assert.Equal(5, s.Widgets.Single(w => w.Kind == WidgetKind.Notes).X);
     }
 
@@ -88,7 +89,7 @@ public sealed class SettingsStoreTests : IDisposable
         Write("{ \"Widgets\": null, \"Notes\": null }");
 
         var s = Store.Load();
-        Assert.Equal(4, s.Widgets.Count);
+        Assert.Equal(5, s.Widgets.Count);
         Assert.Equal("", s.Notes);
     }
 
@@ -136,5 +137,19 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(n.Enabled);
         Assert.False(n.SenderOnly);
         Assert.Empty(n.Apps);
+    }
+
+    [Fact]
+    public void Load_BadIslandAndLists_AreRepaired()
+    {
+        Write("{ \"Island\": null, \"WidgetScale\": 40, \"Shelf\": [null, \"C:/a\"], \"Todos\": [null], \"MoreNotes\": null }");
+
+        var s = Store.Load();
+        Assert.Equal(AutoHideMode.Never, s.Island.AutoHide);
+        Assert.True(s.Island.ClipboardHistory);
+        Assert.Equal(2, s.WidgetScale);
+        Assert.Equal(["C:/a"], s.Shelf);
+        Assert.Empty(s.Todos);
+        Assert.Empty(s.MoreNotes);
     }
 }

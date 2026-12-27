@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 if (-not $env:CI) { throw "Bu betik ayarların üzerine yazar; yalnızca CI içindir." }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -38,7 +38,8 @@ $data = Join-Path $env:LOCALAPPDATA "YuzerAda"
 New-Item -ItemType Directory -Force $data | Out-Null
 @{ Theme = "Dark"; Opacity = 0.9; Notes = "Süt al`nİlaçları unutma: çğıöşü"
    City = "İstanbul, Türkiye"; Latitude = 41.01; Longitude = 28.97
-   Widgets = @("Clock", "System", "Weather", "Notes" | ForEach-Object { @{ Kind = $_; Visible = $true } })
+   Shelf = @("C:\Windows\notepad.exe", "C:\yok\kayip.txt"); MoreNotes = @("İkinci sayfa")
+   Widgets = @("Clock", "System", "Weather", "Notes", "Todo" | ForEach-Object { @{ Kind = $_; Visible = $true } })
 } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
 # Bildirim izni: gerçek kullanımda bunu kullanıcı Windows ayarlarından verir.
@@ -47,13 +48,13 @@ New-Item "$consent\NonPackaged" -Force | Out-Null
 Set-ItemProperty $consent Value Allow; Set-ItemProperty "$consent\NonPackaged" Value Allow
 
 # WinRT türleri yalnızca Windows PowerShell'de doğrudan kullanılabilir.
-function Toast($title, $text) {
+function Toast($title, $text, $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe') {
   $script = @"
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime] | Out-Null
 `$x = New-Object Windows.Data.Xml.Dom.XmlDocument
 `$x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>$title</text><text>$text</text></binding></visual></toast>')
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show((New-Object Windows.UI.Notifications.ToastNotification `$x))
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('$app').Show((New-Object Windows.UI.Notifications.ToastNotification `$x))
 "@
   powershell -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script)))
 }
@@ -87,6 +88,20 @@ function Check($name, $ok) {
   Write-Host ("{0}: {1}" -f $name, $(if ($ok) { "OK" } else { "HATA" }))
   if (-not $ok) { $script:failures += $name }
 }
+# Uygulamanın pencerelerindeki bütün yazılar (ekran okuyucuların gördüğü).
+function Texts {
+  $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ProcessIdProperty), $p.Id
+  $t = foreach ($w in [System.Windows.Automation.AutomationElement]::RootElement.FindAll("Children", $c)) {
+    foreach ($e in $w.FindAll("Descendants", [System.Windows.Automation.Condition]::TrueCondition)) { $e.Current.Name } }
+  $t -join "|"
+}
+function Key([byte[]]$keys) {
+  foreach ($k in $keys) { [Smoke.Win]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }
+  foreach ($k in $keys[($keys.Count - 1)..0]) { [Smoke.Win]::keybd_event($k, 0, 2, [UIntPtr]::Zero) }
+}
+function MaxHeight($quarters) { $h = 0; foreach ($i in 1..$quarters) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillHeight)) }; $h }
+function Tab($i) { Click ($mid - 172 + 46 * $i) 34; Start-Sleep -Milliseconds 600 }
+function Away { [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1 }
 function Widgets { @([Smoke.Win]::Titles($p.Id) | Where-Object { $_ -eq "Yüzer Ada Widget" }).Count }
 function Island { @([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada" }
 
@@ -94,7 +109,7 @@ function Island { @([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada" }
 Start-Sleep 10
 Check "açık kalıyor" (-not $p.HasExited)
 Check "ada görünüyor" (Island)
-Check "dört widget görünüyor" ((Widgets) -eq 4)
+Check "beş widget görünüyor" ((Widgets) -eq 5)
 Shot "1-ilk"
 Check "eski bildirim gösterilmiyor" ((PillHeight) -lt 40)
 
@@ -134,11 +149,33 @@ $cpu = 100 * ($proc.TotalProcessorTime.TotalSeconds - $before) / 15
 Write-Host ("boşta: tek çekirdeğin %{0:0.0}'i, {1:0} MB" -f $cpu, ($proc.WorkingSet64 / 1MB))
 Check "boşta CPU düşük" ($cpu -lt 5)
 
+# Adı Windows'a kayıtlı olmayan uygulamanın bildirimi de görünmeli (0.1'de atlanıyordu).
+Toast "Kayıtsız Posta" "Yeni e-posta" "Kayitsiz.Posta"
+Check "kayıtsız uygulamanın bildirimi görünüyor" ((MaxHeight 16) -gt 40)
+Start-Sleep 6
+
+[Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
+$t = Texts; Shot "2a-bildirimler"
+Check "yeni bildirim varken bildirimler sekmesi açılıyor" ($t -match "Kayıtsız Posta" -and $t -match "Ayşe Yılmaz")
+$all = [System.Windows.Automation.AutomationElement]::RootElement
+$button = $all.FindFirst("Descendants", (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), "Denetle"))
+if ($button) { $b = $button.Current.BoundingRectangle; Click ([int]($b.X + $b.Width / 2)) ([int]($b.Y + $b.Height / 2)) }
+Start-Sleep 7
+Shot "2b-denetle"
+Check "denetleme çalıştığını söylüyor" ((Texts) -match "Ada çalışıyor")
+
+Set-Clipboard "Panodan gelen metin"; Start-Sleep 1
+Tab 3; Shot "2c-pano"
+Check "kopyalanan metin panoda" ((Texts) -match "Panodan gelen metin")
+Tab 2; $t = Texts; Shot "2d-raf"
+Check "raf dosyaları listeliyor" ($t -match "notepad.exe" -and $t -match "bulunamadı")
+Away
 [Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
 Shot "2-genis"
-Click ($mid - 120) 127
+Click ($mid - 154) 204
 Shot "3-zamanlayici-genis"
-[Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1
+Check "zamanlayıcı başladı" ((Texts) -match "[45]:\d\d")
+Away
 Shot "4-zamanlayici-dar"
 
 # Üst kenara 60 piksellik bir araç çubuğu kaydet (üstteki görev çubuğu gibi): ada altına inmeli, sonra dönmeli.
@@ -185,15 +222,77 @@ Shot "6b-win-d-once"
 foreach ($k in @(@(0x5B, 0), @(0x44, 0), @(0x44, 2), @(0x5B, 2))) { [Smoke.Win]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }
 Start-Sleep 3
 Shot "6-masaustunu-goster"
-Check "masaüstünü göster sonrası widget'lar" ((Widgets) -eq 4)
+Check "masaüstünü göster sonrası widget'lar" ((Widgets) -eq 5)
 
 Stop-Process -Name explorer -Force
 Start-Sleep 3
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
 Start-Sleep 12
 Shot "7-gezgin-yeniden"
-Check "Gezgin yeniden başlayınca widget'lar" ((Widgets) -eq 4)
+Check "Gezgin yeniden başlayınca widget'lar" ((Widgets) -eq 5)
 Check "sonunda hâlâ açık" (-not $p.HasExited)
+
+# Dosyayı başka bir pencereden adaya sürükle.
+"deneme" | Set-Content (Join-Path $env:TEMP "surukle.txt")
+$source = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-STA', '-Command', @'
+Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object System.Windows.Forms.Form; $f.StartPosition = 'Manual'; $f.Left = 60; $f.Top = 420; $f.Width = 200; $f.Height = 150; $f.TopMost = $true
+$f.add_MouseDown({ [void]$f.DoDragDrop((New-Object System.Windows.Forms.DataObject 'FileDrop', ([string[]]@("$env:TEMP\surukle.txt"))), 'Copy') })
+$t = New-Object System.Windows.Forms.Timer; $t.Interval = 14000; $t.add_Tick({ $f.Close() }); $t.Start()
+[void]$f.ShowDialog()
+'@
+Start-Sleep 6
+[Smoke.Win]::SetCursorPos(160, 520) | Out-Null; Start-Sleep -Milliseconds 300
+[Smoke.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300
+foreach ($i in 1..20) { [Smoke.Win]::SetCursorPos([int](160 + $i * ($mid - 160) / 20), [int](520 - $i * 24.7)) | Out-Null; Start-Sleep -Milliseconds 60 }
+Start-Sleep 1
+Shot "8a-surukleniyor"
+[Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
+Shot "8b-birakildi"
+Check "adaya bırakılan dosya rafta" ((Texts) -match "surukle.txt")
+$source.WaitForExit(15000) | Out-Null
+Away
+
+# Yapılacaklar: yaz, zamanı gelince ada tıklanana kadar hatırlatsın.
+$todo = (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Widgets | Where-Object Kind -eq "Todo"
+Key 0x5B, 0x44; Start-Sleep 2
+Click ([int]$todo.X + 100) ([int]$todo.Y + 55)
+[System.Windows.Forms.SendKeys]::SendWait("deneme isi 1 dk sonra{ENTER}"); Start-Sleep 1
+Shot "9a-yapilacak"
+Check "iş eklendi, zamanı ayrıldı" ((Texts) -match "\|deneme isi\|bugün \d\d:\d\d")
+Away; Start-Sleep 75
+Shot "9b-hatirlatma"
+Check "hatırlatma tıklanana kadar duruyor" ((PillHeight) -gt 40)
+Click $mid 35; Away
+Check "hatırlatma tıklayınca kapanıyor" ((PillHeight) -lt 40)
+
+# Otomatik gizlenme: ayarı değiştirip yeniden aç.
+Stop-Process -Id $p.Id; Start-Sleep 2
+$file = Join-Path $data "settings.json"
+$s = Get-Content -Raw -Encoding utf8 $file | ConvertFrom-Json
+$s.Island.AutoHide = "Always"; $s.Island.Hotkey = $true; $s.WidgetScale = 1.25; $s.Theme = "Light"
+$s | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 $file
+$script:p = Start-Process $Exe -PassThru
+Start-Sleep 10
+Shot "10a-gizli"
+Check "otomatik gizleniyor" ((PillHeight) -eq 0)
+[Smoke.Win]::SetCursorPos($mid, 1) | Out-Null; Start-Sleep 1
+Check "fare üst kenarda: görünüyor" ((PillHeight) -gt 20)
+Away; Start-Sleep 4
+Check "fare gidince yeniden gizleniyor" ((PillHeight) -eq 0)
+Key 0x14; $h = MaxHeight 6; Shot "10b-capslock"; Key 0x14
+Check "Caps Lock uyarısı gizliyken de çıkıyor" ($h -gt 20)
+Start-Sleep 6
+Toast "Gizliyken gelen" "ada kendiliğinden çıkmalı" "Kayitsiz.Posta"
+Check "gizliyken bildirim gelince çıkıyor" ((MaxHeight 16) -gt 40)
+Start-Sleep 9
+Check "bildirimden sonra gizleniyor" ((PillHeight) -eq 0)
+Key 0x11, 0x10, 0x20; Start-Sleep 1
+Shot "10c-kisayol"
+Check "kısayol adayı açıyor" ((PillHeight) -gt 100)
+Start-Sleep 11
+Check "kısayoldan sonra kapanıp gizleniyor" ((PillHeight) -eq 0)
+Check "ikinci çalıştırma açık" (-not $p.HasExited)
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }
 Copy-Item (Join-Path $data "settings.json") $Out

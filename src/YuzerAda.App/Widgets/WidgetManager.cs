@@ -27,6 +27,14 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
         Apply();
     }
 
+    public void SetScale(double scale)
+    {
+        settings.WidgetScale = scale;
+        save();
+        foreach (var window in _open.Values.ToList()) window.Close();
+        Apply();
+    }
+
     private void Open(WidgetKind kind)
     {
         var window = new WidgetWindow(kind, CreateContent(kind), settings, save, monitors)
@@ -44,6 +52,7 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
         WidgetKind.System => new SystemWidget(),
         WidgetKind.Weather => new WeatherWidget(settings, save, weather),
         WidgetKind.Notes => new NotesWidget(settings, save),
+        WidgetKind.Todo => new TodoWidget(settings, save),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 }

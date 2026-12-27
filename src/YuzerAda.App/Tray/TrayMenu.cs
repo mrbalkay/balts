@@ -3,9 +3,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using H.NotifyIcon;
+using YuzerAda.App.Island;
 using YuzerAda.App.Services;
 using YuzerAda.App.Themes;
 using YuzerAda.App.Widgets;
+using YuzerAda.Core.Island;
 using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Tray;
@@ -18,17 +20,20 @@ public sealed class TrayMenu : IDisposable
     private readonly MonitorService _monitors;
     private readonly NotificationService _notifications;
     private readonly StartupService _startup = new();
-    private readonly Action _monitorChosen;
+    private readonly IslandWindow _island;
+    private readonly Func<bool, bool> _setHotkey;
+    private readonly Action _clearClipboard;
     private readonly Icon _image;
     private readonly TaskbarIcon _icon;
     private readonly ContextMenu _menu = new();
     private readonly DispatcherTimer _retry = new() { Interval = TimeSpan.FromSeconds(5) };
 
     public TrayMenu(AppSettings settings, Action save, WidgetManager widgets, MonitorService monitors,
-        NotificationService notifications, Action monitorChosen)
+        NotificationService notifications, IslandWindow island, Func<bool, bool> setHotkey, Action clearClipboard)
     {
         (_settings, _save, _widgets, _monitors) = (settings, save, widgets, monitors);
-        (_notifications, _monitorChosen) = (notifications, monitorChosen);
+        (_notifications, _island, _setHotkey, _clearClipboard) =
+            (notifications, island, setHotkey, clearClipboard);
         using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/icon.ico")).Stream)
             _image = new Icon(stream);
         Rebuild();
@@ -87,6 +92,7 @@ public sealed class TrayMenu : IDisposable
         {
             (WidgetKind.Clock, "Saat ve takvim"), (WidgetKind.System, "Sistem durumu"),
             (WidgetKind.Weather, "Hava durumu"), (WidgetKind.Notes, "Notlar"),
+            (WidgetKind.Todo, "Yapılacaklar"),
         })
         {
             var visible = _settings.Widgets.Single(w => w.Kind == kind).Visible;
@@ -95,6 +101,7 @@ public sealed class TrayMenu : IDisposable
         _menu.Items.Add(Item("Widget'ları kilitle", _settings.WidgetsLocked, () => _settings.WidgetsLocked = !_settings.WidgetsLocked));
         _menu.Items.Add(new Separator());
 
+        _menu.Items.Add(IslandGroup());
         _menu.Items.Add(NotificationGroup());
         _menu.Items.Add(Group("Tema",
             Item("Koyu", _settings.Theme == AppTheme.Dark, () => SetTheme(AppTheme.Dark)),
@@ -105,12 +112,14 @@ public sealed class TrayMenu : IDisposable
                 _settings.Opacity = o;
                 ThemeManager.Apply(_settings);
             }))]));
+        _menu.Items.Add(Group("Widget boyutu", [.. new[] { 1.0, 1.25, 1.5 }.Select(o =>
+            Item($"%{o * 100:0}", Math.Abs(_settings.WidgetScale - o) < 0.01, () => _widgets.SetScale(o)))]));
         var current = _monitors.Resolve(_settings.MonitorId)?.Id;
         _menu.Items.Add(Group("Adanın ekranı", [.. _monitors.All().Select(m =>
             Item(m.Name, m.Id == current, () =>
             {
                 _settings.MonitorId = m.Id;
-                _monitorChosen();
+                _island.Reposition();
             }))]));
         var startup = _startup.IsEnabled;
         _menu.Items.Add(Item("Windows ile başlat", startup, () => _startup.IsEnabled = !startup));
@@ -121,12 +130,39 @@ public sealed class TrayMenu : IDisposable
         _menu.Items.Add(exit);
     }
 
+    private MenuItem IslandGroup()
+    {
+        var i = _settings.Island;
+        MenuItem Mode(string name, AutoHideMode mode) => Item(name, i.AutoHide == mode, () => i.AutoHide = mode);
+        var group = Group("Ada",
+            Mode("Her zaman görünür", AutoHideMode.Never),
+            Mode("Pencere ekranı kaplayınca gizlen", AutoHideMode.WhenMaximized),
+            Mode("Otomatik gizlen, olay olunca görün", AutoHideMode.Always));
+        group.Items.Add(new Separator());
+        group.Items.Add(Item("Saatin yanında tarih", i.ShowDate, () => i.ShowDate = !i.ShowDate));
+        group.Items.Add(Item("Ctrl+Shift+Boşluk ile aç", i.Hotkey, () =>
+        {
+            i.Hotkey = !i.Hotkey;
+            if (_setHotkey(i.Hotkey)) return;
+            i.Hotkey = false;
+            _island.ShowMessage(new IslandMessage("Yüzer Ada", "Kısayol açılamadı", "Başka bir uygulama Ctrl+Shift+Boşluk kullanıyor"));
+        }));
+        group.Items.Add(Item("Caps Lock uyarısı", i.CapsLockAlert, () => i.CapsLockAlert = !i.CapsLockAlert));
+        group.Items.Add(Item("Pano geçmişi", i.ClipboardHistory, () =>
+        {
+            i.ClipboardHistory = !i.ClipboardHistory;
+            if (!i.ClipboardHistory) _clearClipboard();
+        }));
+        return group;
+    }
+
     private MenuItem NotificationGroup()
     {
         var n = _settings.Notifications;
         var group = Group("Bildirimler",
             Item("Adada göster", n.Enabled, () => n.Enabled = !n.Enabled),
-            Item("Yalnızca göndereni göster", n.SenderOnly, () => n.SenderOnly = !n.SenderOnly));
+            Item("Yalnızca göndereni göster", n.SenderOnly, () => n.SenderOnly = !n.SenderOnly),
+            Item("Rahatsız Etmeyin açıkken de göster", n.ShowDuringDoNotDisturb, () => n.ShowDuringDoNotDisturb = !n.ShowDuringDoNotDisturb));
         if (!_notifications.HasAccess)
             group.Items.Insert(0, Item("İzin ver (Windows ayarını aç)…", false, NotificationService.OpenWindowsSettings));
         if (n.Apps.Count > 0) group.Items.Add(new Separator());

@@ -3,13 +3,13 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using YuzerAda.App.Interop;
 using YuzerAda.App.Services;
 using YuzerAda.Core.Display;
 using YuzerAda.Core.Island;
-using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Island;
 
@@ -18,30 +18,49 @@ namespace YuzerAda.App.Island;
 /// </summary>
 public partial class IslandWindow : Window
 {
+    private const int NotificationsIndex = 1;
+    private const int ShelfIndex = 2;
+    private const double HiddenOffset = -48;
+
     private static readonly TimeSpan Slow = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(200);
-    private static readonly Size CompactSize = new(180, 36);
+    private static readonly TimeSpan PinTime = TimeSpan.FromSeconds(6);
+    private static readonly Size ClockSize = new(180, 36);
+    private static readonly Size DateSize = new(220, 36);
     private static readonly Size MessageSize = new(380, 62);
-    private static readonly Size WideSize = new(380, 150);
+    private static readonly Size WideSize = new(420, 226);
+    private static readonly Brush TabSelected = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255));
+    private static readonly Brush TabNormal = new SolidColorBrush(Color.FromArgb(0x1A, 255, 255, 255));
 
-    private readonly AppSettings _settings;
+    private readonly IslandContext _ctx;
     private readonly IslandState _state;
     private readonly CountdownTimer _timer;
-    private readonly MediaService _media;
     private readonly MonitorService _monitors;
     private readonly FullscreenService _fullscreen = new();
     private readonly DispatcherTimer _tick;
+    private readonly UserControl[] _tabs;
     private MonitorInfo? _monitor;
+    private WindowCover _cover;
+    private Size _size = ClockSize;
+    private int _tab;
     private bool _isWide;
-    private Size _size = CompactSize;
+    private bool _isTucked;
+    private long _lastShellCheck;
+    private long _lastActive = Environment.TickCount64;
+    private long _pinnedUntil;
+    private long _lastDragOver = -10_000;
 
-    public IslandWindow(AppSettings settings, IslandState state, CountdownTimer timer, MediaService media, MonitorService monitors)
+    public IslandWindow(IslandContext ctx, MonitorService monitors)
     {
-        (_settings, _state, _timer, _media, _monitors) = (settings, state, timer, media, monitors);
+        (_ctx, _state, _timer, _monitors) = (ctx, ctx.State, ctx.Timer, monitors);
         InitializeComponent();
+        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx)];
+        SelectTab(0);
+
         _tick = new DispatcherTimer { Interval = Slow };
         _tick.Tick += (_, _) => Refresh();
         _monitors.Changed += Reposition;
+        ctx.Notifications.EntriesChanged += Refresh;
         Loaded += (_, _) =>
         {
             Refresh();
@@ -51,17 +70,22 @@ public partial class IslandWindow : Window
         {
             _tick.Stop();
             _monitors.Changed -= Reposition;
+            ctx.Notifications.EntriesChanged -= Refresh;
         };
     }
+
+    private nint WindowHandle => new WindowInteropHelper(this).Handle;
+
+    private bool IsPinned => Environment.TickCount64 < _pinnedUntil;
+
+    private bool IsDraggedOver => Environment.TickCount64 - _lastDragOver < 500;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        NativeMethods.AddExStyle(Handle, NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
+        NativeMethods.AddExStyle(WindowHandle, NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
         Reposition();
     }
-
-    private nint Handle => new WindowInteropHelper(this).Handle;
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
@@ -72,16 +96,18 @@ public partial class IslandWindow : Window
     /// <summary>Seçili monitörün üst ortasına taşır.</summary>
     public void Reposition()
     {
-        _monitor = _monitors.Resolve(_settings.MonitorId);
+        _monitor = _monitors.Resolve(_ctx.Settings.MonitorId);
         if (_monitor is not { } m) return;
         var x = m.Bounds.CenterX - Width * m.Scale / 2;
         // Farklı ölçekli ekrana geçişte WPF pencereyi yeniden boyutlandırıp kaydırır; ikinci çağrı yeri düzeltir.
-        NativeMethods.MoveWindow(Handle, x, m.WorkArea.Y);
-        NativeMethods.MoveWindow(Handle, x, m.WorkArea.Y);
+        NativeMethods.MoveWindow(WindowHandle, x, m.WorkArea.Y);
+        NativeMethods.MoveWindow(WindowHandle, x, m.WorkArea.Y);
     }
 
     public void ShowAlert(IslandAlert alert)
     {
+        // Geniş görünümde ses zaten görünür; kapanınca eski uyarı çıkmasın.
+        if (_isWide) return;
         _state.ShowAlert(alert);
         Refresh();
     }
@@ -89,6 +115,15 @@ public partial class IslandWindow : Window
     public void ShowMessage(IslandMessage message)
     {
         _state.ShowMessage(message);
+        Refresh();
+    }
+
+    /// <summary>Kısayol tuşu: açıksa kapatır, kapalıysa bir süre açık tutar.</summary>
+    public void Toggle()
+    {
+        if (!IsVisible) return;
+        _pinnedUntil = _isWide ? 0 : Environment.TickCount64 + (long)PinTime.TotalMilliseconds;
+        SetWide(!_isWide);
         Refresh();
     }
 
@@ -100,16 +135,16 @@ public partial class IslandWindow : Window
             SystemSounds.Exclamation.Play();
         }
 
-        UpdateVisibility();
-        if (_isWide && !Pill.IsMouseOver)
+        CheckWindowsBelow();
+        if (_isWide && !Pill.IsMouseOver && !IsPinned && !IsDraggedOver)
         {
             SetWide(false);
             _state.DismissTimerFinished(); // Geniş görünümde okundu.
         }
-
         // Okunurken veya geniş görünüm açıkken mesajın süresi işlemesin.
         if (_isWide || (_size == MessageSize && Pill.IsMouseOver)) _state.KeepMessage();
         UpdateShape();
+        UpdateTuck();
 
         var now = DateTime.Now;
         if (_isWide) RenderWide(now);
@@ -118,27 +153,55 @@ public partial class IslandWindow : Window
         var changing = _state.Mode switch
         {
             IslandMode.Timer => !_timer.IsPaused,
-            IslandMode.Alert or IslandMode.Message => true,
+            IslandMode.Alert => !_state.IsTimerFinished,
+            IslandMode.Message => true,
             _ => false,
         };
-        // Bekleyen "Süre doldu" durağandır; saatlerce hızlı yenileme gerektirmez.
-        var interval = _isWide || (changing && !(_state.IsTimerFinished && _state.Mode == IslandMode.Alert)) ? Fast : Slow;
+        // Gizlenebilen ada, farenin üst kenara gelişini hızlı fark etmeli.
+        var interval = _isWide || changing || _ctx.Settings.Island.AutoHide != AutoHideMode.Never ? Fast : Slow;
         if (_tick.Interval != interval) _tick.Interval = interval;
     }
 
-    private void UpdateVisibility()
+    /// <summary>Pencereleri taramak görece pahalıdır; saniyede bir yeter.</summary>
+    private void CheckWindowsBelow()
     {
-        var busy = _monitor is { } m && _fullscreen.IsBusy(m);
-        if (busy) _state.ClearMessages();
-        if (busy && IsVisible)
+        if (Environment.TickCount64 - _lastShellCheck < 900) return;
+        _lastShellCheck = Environment.TickCount64;
+        _cover = _monitor is { } m ? _fullscreen.Inspect(m) : WindowCover.None;
+        var fullscreen = _cover == WindowCover.Fullscreen;
+        if (fullscreen) _state.ClearMessages();
+        if (fullscreen && IsVisible)
         {
+            _pinnedUntil = 0;
             SetWide(false);
             Hide();
         }
-        else if (!busy && !IsVisible)
+        else if (!fullscreen && !IsVisible)
         {
             Show();
         }
+    }
+
+    private void UpdateTuck()
+    {
+        var active = _isWide || Pill.IsMouseOver || IsDraggedOver || IsCursorAtEdge() ||
+            _state.Mode is IslandMode.Alert or IslandMode.Message;
+        if (active) _lastActive = Environment.TickCount64;
+        var tuck = AutoHide.ShouldHide(_ctx.Settings.Island.AutoHide, _cover == WindowCover.Maximized, active,
+            TimeSpan.FromMilliseconds(Environment.TickCount64 - _lastActive));
+        if (tuck == _isTucked) return;
+        _isTucked = tuck;
+        Slide.BeginAnimation(TranslateTransform.YProperty, Animate(tuck ? HiddenOffset : 0));
+        Handle.BeginAnimation(OpacityProperty, Animate(tuck ? 0.9 : 0));
+    }
+
+    /// <summary>Fare, adanın üstündeki ekran kenarında mı? Saydam bölge fare olayı üretmediği için konum okunur.</summary>
+    private bool IsCursorAtEdge()
+    {
+        if (_ctx.Settings.Island.AutoHide == AutoHideMode.Never || _monitor is not { } m) return false;
+        return NativeMethods.GetCursorPos(out var p) &&
+            Math.Abs(p.X - m.Bounds.CenterX) <= 130 * m.Scale &&
+            p.Y >= m.WorkArea.Y && p.Y <= m.WorkArea.Y + 8 * m.Scale;
     }
 
     private void RenderCompact(DateTime now)
@@ -152,7 +215,10 @@ public partial class IslandWindow : Window
         switch (mode)
         {
             case IslandMode.Clock:
-                ClockView.Text = now.ToString("HH:mm", Format.Turkish);
+                ClockText.Text = now.ToString(_ctx.Settings.Island.ShowDate ? "d MMM ddd  HH:mm" : "HH:mm", Format.Turkish);
+                var unread = _ctx.Notifications.UnreadCount;
+                Badge.Visibility = When(unread > 0);
+                BadgeText.Text = unread > 99 ? "99+" : unread.ToString();
                 break;
             case IslandMode.Media:
                 MediaTitle.Text = _state.Media?.Title;
@@ -162,7 +228,7 @@ public partial class IslandWindow : Window
                 TimerText.Text = Format.Countdown(_timer.Remaining);
                 break;
             case IslandMode.Message when _state.CurrentMessage is { } message:
-                MessageIcon.Text = IsMail(message.App) ? "\uE715" : "\uE8BD";
+                MessageIcon.Text = message.Sticky ? "\uE916" : IsMail(message.App) ? "\uE715" : "\uE8BD";
                 MessageApp.Text = message.App;
                 MessageTitle.Text = message.Title;
                 MessageText.Text = message.Text;
@@ -182,24 +248,23 @@ public partial class IslandWindow : Window
     {
         WideClock.Text = now.ToString("HH:mm", Format.Turkish);
         WideDate.Text = now.ToString("d MMMM dddd", Format.Turkish);
+        ((IIslandTab)_tabs[_tab]).Refresh();
+    }
 
-        var media = _state.Media is { } m && !string.IsNullOrWhiteSpace(m.Title) ? m : null;
-        WideTitle.Text = media?.Title ?? "Müzik çalmıyor";
-        WideArtist.Text = media?.Artist;
-        MediaButtons.Visibility = When(media is not null);
-        PlayButton.Content = media?.IsPlaying == true ? "\uE769" : "\uE768";
-
-        TimerDone.Visibility = When(_state.IsTimerFinished && !_timer.IsActive);
-        TimerPresets.Visibility = When(!_timer.IsActive);
-        TimerControls.Visibility = When(_timer.IsActive);
-        WideTimer.Text = Format.Countdown(_timer.Remaining);
-        PauseButton.Content = _timer.IsPaused ? "\uE768" : "\uE769";
+    private void SelectTab(int index)
+    {
+        _tab = index;
+        TabHost.Content = _tabs[index];
+        for (var i = 0; i < TabBar.Children.Count; i++)
+            ((Button)TabBar.Children[i]).Background = i == index ? TabSelected : TabNormal;
     }
 
     private void SetWide(bool wide)
     {
         if (_isWide == wide) return;
         _isWide = wide;
+        // Yeni bildirim varken açılınca doğrudan bildirimler görünsün; yoksa Ana sekmeyle başla.
+        if (wide) SelectTab(_ctx.Notifications.UnreadCount > 0 ? NotificationsIndex : 0);
         UpdateShape();
     }
 
@@ -209,7 +274,7 @@ public partial class IslandWindow : Window
         Wide.Visibility = When(_isWide);
         MessageView.Visibility = When(message);
         Compact.Visibility = When(!_isWide && !message);
-        var size = _isWide ? WideSize : message ? MessageSize : CompactSize;
+        var size = _isWide ? WideSize : message ? MessageSize : _ctx.Settings.Island.ShowDate ? DateSize : ClockSize;
         if (size == _size) return;
         _size = size;
         Pill.BeginAnimation(WidthProperty, Animate(size.Width));
@@ -232,6 +297,7 @@ public partial class IslandWindow : Window
         "battery" => "\uE83F",
         "lowbattery" => "\uE851",
         "timer" => "\uE916",
+        "capslock" => "\uE765",
         _ => "\uE946",
     };
 
@@ -240,38 +306,44 @@ public partial class IslandWindow : Window
 
     private void OnMouseEnter(object sender, MouseEventArgs e)
     {
+        _pinnedUntil = 0;
         if (_size != MessageSize) SetWide(true);
         Refresh();
     }
 
     private void OnPillClick(object sender, MouseButtonEventArgs e)
     {
-        if (_size != MessageSize) return;
+        if (_size != MessageSize || _state.CurrentMessage is not { } message) return;
         _state.DismissMessage();
+        AppLauncher.OpenApp(message.AppId);
         Refresh();
     }
 
-    private async void OnPlayPause(object sender, RoutedEventArgs e) => await _media.PlayPauseAsync();
-    private async void OnNext(object sender, RoutedEventArgs e) => await _media.NextAsync();
-    private async void OnPrevious(object sender, RoutedEventArgs e) => await _media.PreviousAsync();
-
-    private void OnStartTimer(object sender, RoutedEventArgs e)
+    private void OnTab(object sender, RoutedEventArgs e)
     {
-        _state.DismissTimerFinished();
-        _timer.Start(TimeSpan.FromMinutes(int.Parse((string)((Button)sender).Tag)));
+        SelectTab(TabBar.Children.IndexOf((UIElement)sender));
         Refresh();
     }
 
-    private void OnPauseTimer(object sender, RoutedEventArgs e)
+    private void OnDragOver(object sender, DragEventArgs e)
     {
-        if (_timer.IsPaused) _timer.Resume();
-        else _timer.Pause();
+        var files = e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = files ? DragDropEffects.Copy & e.AllowedEffects : DragDropEffects.None;
+        if (files && e.Effects == DragDropEffects.None) e.Effects = DragDropEffects.Link & e.AllowedEffects;
+        e.Handled = true;
+        if (!files) return;
+        _lastDragOver = Environment.TickCount64;
+        SetWide(true);
+        if (_tab != ShelfIndex) SelectTab(ShelfIndex);
         Refresh();
     }
 
-    private void OnCancelTimer(object sender, RoutedEventArgs e)
+    private void OnDrop(object sender, DragEventArgs e)
     {
-        _timer.Cancel();
+        e.Handled = true;
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        ((ShelfTab)_tabs[ShelfIndex]).Add(paths);
+        _pinnedUntil = Environment.TickCount64 + 2000; // Bırakılanın eklendiği görülsün.
         Refresh();
     }
 }

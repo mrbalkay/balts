@@ -21,6 +21,7 @@ public sealed class WidgetWindow : Window
     private readonly Action _save;
     private readonly MonitorService _monitors;
     private bool _dragging;
+    private bool _placed;
 
     public WidgetWindow(WidgetKind kind, UserControl content, AppSettings settings, Action save, MonitorService monitors)
     {
@@ -29,7 +30,9 @@ public sealed class WidgetWindow : Window
         Kind = kind;
 
         Title = "Yüzer Ada Widget";
-        (Width, Height) = (content.Width, content.Height);
+        var scale = settings.WidgetScale;
+        (Width, Height) = (content.Width * scale, content.Height * scale);
+        content.LayoutTransform = new ScaleTransform(scale, scale);
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -42,7 +45,7 @@ public sealed class WidgetWindow : Window
         FontSize = 13;
         SetResourceReference(ForegroundProperty, "TextBrush");
 
-        var frame = new Border { CornerRadius = new CornerRadius(16), Child = content };
+        var frame = new Border { CornerRadius = new CornerRadius(16 * scale), Child = content };
         frame.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
         frame.MouseLeftButtonDown += OnDrag;
         Content = frame;
@@ -96,6 +99,18 @@ public sealed class WidgetWindow : Window
         NativeMethods.MoveWindow(Handle, target.X, target.Y);
         target = WidgetLayout.EnsureVisible(Bounds with { X = target.X, Y = target.Y }, areas);
         NativeMethods.MoveWindow(Handle, target.X, target.Y);
+        AvoidOverlap(home);
+    }
+
+    /// <summary>Boyutu büyüyen widget (yeni sürüm, boyut seçimi) komşusunun üstüne açılmasın. Kayıtlı yer değişmez.</summary>
+    private void AvoidOverlap(MonitorInfo home)
+    {
+        if (_placed) return;
+        _placed = true;
+        var others = Neighbours(this);
+        if (!others.Any(Bounds.Overlaps)) return;
+        var slot = WidgetLayout.DefaultSlot(Bounds, home.WorkArea, others, Gap * home.Scale);
+        NativeMethods.MoveWindow(Handle, slot.X, slot.Y);
     }
 
     private void OnDrag(object sender, MouseButtonEventArgs e)

@@ -13,6 +13,18 @@ public static class Format
         return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t:mm\\:ss}" : t.ToString("mm\\:ss");
     }
 
+    public static string Uptime(TimeSpan up) =>
+        up.TotalDays >= 1 ? $"{(int)up.TotalDays} gün {up.Hours} sa"
+        : up.TotalHours >= 1 ? $"{up.Hours} sa {up.Minutes} dk"
+        : $"{up.Minutes} dk";
+
+    /// <summary>Şarkı konumu.</summary>
+    public static string Track(TimeSpan position)
+    {
+        if (position < TimeSpan.Zero) position = TimeSpan.Zero;
+        return position.TotalHours >= 1 ? $"{(int)position.TotalHours}:{position:mm\\:ss}" : position.ToString("m\\:ss");
+    }
+
     public static string Speed(double bytesPerSecond)
     {
         var kb = Math.Max(0, bytesPerSecond) / 1024;

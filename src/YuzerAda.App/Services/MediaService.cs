@@ -1,5 +1,9 @@
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Windows.Media.Control;
+using Windows.Storage.Streams;
 using YuzerAda.Core.Island;
 
 namespace YuzerAda.App.Services;
@@ -32,16 +36,57 @@ public sealed class MediaService
         }
     }
 
+    /// <summary>Albüm kapağı; oynatıcı vermiyorsa null.</summary>
+    public ImageSource? Art { get; private set; }
+
+    /// <summary>Konum ve süre; oynatıcı bildirmiyorsa null.</summary>
+    public (TimeSpan Position, TimeSpan Duration)? Timeline
+    {
+        get
+        {
+            try
+            {
+                if (_session?.GetTimelineProperties() is not { } t || t.EndTime <= t.StartTime) return null;
+                var position = t.Position - t.StartTime;
+                // Oynatıcılar konumu seyrek bildirir; aradaki süre eklenir.
+                if (_session.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                    position += DateTimeOffset.Now - t.LastUpdatedTime;
+                var duration = t.EndTime - t.StartTime;
+                return (position < TimeSpan.Zero ? TimeSpan.Zero : position > duration ? duration : position, duration);
+            }
+            catch (Exception)
+            {
+                return null; // Oynatıcı tam bu sırada kapanabilir.
+            }
+        }
+    }
+
+    public Task SeekAsync(double ratio) => Send(async s =>
+    {
+        var t = s.GetTimelineProperties();
+        var target = t.StartTime + (t.EndTime - t.StartTime) * Math.Clamp(ratio, 0, 1);
+        return await s.TryChangePlaybackPositionAsync(target.Ticks);
+    });
+
     public Task PlayPauseAsync() => Send(s => s.TryTogglePlayPauseAsync().AsTask());
     public Task NextAsync() => Send(s => s.TrySkipNextAsync().AsTask());
     public Task PreviousAsync() => Send(s => s.TrySkipPreviousAsync().AsTask());
 
     private void Attach()
     {
-        if (_session is not null)
+        var old = _session;
+        _session = null;
+        try
         {
-            _session.MediaPropertiesChanged -= OnMediaChanged;
-            _session.PlaybackInfoChanged -= OnPlaybackChanged;
+            if (old is not null)
+            {
+                old.MediaPropertiesChanged -= OnMediaChanged;
+                old.PlaybackInfoChanged -= OnPlaybackChanged;
+            }
+        }
+        catch (Exception)
+        {
+            // Kapanan oynatıcının oturumu artık geçersizdir.
         }
         try
         {
@@ -69,6 +114,7 @@ public sealed class MediaService
         // Hızlı şarkı değişiminde geç gelen eski yanıt yenisini ezmesin.
         var version = ++_version;
         MediaInfo? info = null;
+        ImageSource? art = null;
         try
         {
             if (_session is { } session)
@@ -76,14 +122,44 @@ public sealed class MediaService
                 var media = await session.TryGetMediaPropertiesAsync();
                 var playing = session.GetPlaybackInfo()?.PlaybackStatus ==
                     GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-                if (media is not null) info = new MediaInfo(media.Title ?? "", media.Artist ?? "", playing);
+                if (media is not null)
+                {
+                    info = new MediaInfo(media.Title ?? "", media.Artist ?? "", playing);
+                    art = await LoadArtAsync(media.Thumbnail);
+                }
             }
         }
         catch (Exception)
         {
             // Oynatıcı tam bu sırada kapanabilir; medya yok sayılır.
         }
-        if (version == _version) Changed?.Invoke(info);
+        if (version != _version) return;
+        Art = art;
+        Changed?.Invoke(info);
+    }
+
+    private static async Task<ImageSource?> LoadArtAsync(IRandomAccessStreamReference? reference)
+    {
+        if (reference is null) return null;
+        try
+        {
+            using var source = await reference.OpenReadAsync();
+            using var memory = new MemoryStream();
+            await source.AsStreamForRead().CopyToAsync(memory);
+            memory.Position = 0;
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = 128;
+            image.StreamSource = memory;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception)
+        {
+            return null; // Kapak yoksa veya bozuksa simge gösterilir.
+        }
     }
 
     private async Task Send(Func<Session, Task<bool>> command)
