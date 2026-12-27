@@ -19,7 +19,10 @@ public sealed class MonitorService : IDisposable
 
     public void Dispose() => SystemEvents.DisplaySettingsChanged -= OnChanged;
 
-    private void OnChanged(object? sender, EventArgs e) => _dispatcher.BeginInvoke(() => Changed?.Invoke());
+    private void OnChanged(object? sender, EventArgs e) => NotifyChanged();
+
+    /// <summary>Görev çubuğu taşınınca da çağrılır; bu, ekran ayarı olayı üretmez.</summary>
+    public void NotifyChanged() => _dispatcher.BeginInvoke(() => Changed?.Invoke());
 
     public IReadOnlyList<MonitorInfo> All()
     {

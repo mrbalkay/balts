@@ -11,6 +11,10 @@ Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, System.UIntPtr extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
+[StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(System.IntPtr c, string t);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out RECT r);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(uint a, uint b, ref RECT r, uint f);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int n);
@@ -75,6 +79,15 @@ Click ($mid - 120) 127
 Shot "3-zamanlayici-genis"
 [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1
 Shot "4-zamanlayici-dar"
+
+# Çalışma alanı 60 piksel aşağıdan başlasın (üstteki görev çubuğu gibi): ada da inmeli, sonra dönmeli.
+function IslandTop { $r = New-Object Smoke.Win+RECT; [Smoke.Win]::GetWindowRect([Smoke.Win]::FindWindow([IntPtr]::Zero, "Yüzer Ada"), [ref]$r) | Out-Null; $r.T }
+$area = New-Object Smoke.Win+RECT
+[Smoke.Win]::SystemParametersInfo(0x30, 0, [ref]$area, 0) | Out-Null
+$area.T += 60; [Smoke.Win]::SystemParametersInfo(0x2F, 0, [ref]$area, 2) | Out-Null; Start-Sleep 1
+Check "çalışma alanı değişince ada taşınıyor" ((IslandTop) -eq 60)
+$area.T -= 60; [Smoke.Win]::SystemParametersInfo(0x2F, 0, [ref]$area, 2) | Out-Null; Start-Sleep 1
+Check "çalışma alanı dönünce ada dönüyor" ((IslandTop) -eq 0)
 
 # Kenarlıksız, ekranı kaplayan pencere: ada gizlenmeli, kapanınca dönmeli.
 $full = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', @'

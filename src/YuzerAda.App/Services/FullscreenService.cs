@@ -5,16 +5,14 @@ namespace YuzerAda.App.Services;
 
 public sealed class FullscreenService
 {
-    private const int RunningD3DFullScreen = 3;
     private const int PresentationMode = 4;
     private const int DwmwaCloaked = 14;
 
     /// <summary>Adanın bulunduğu bölgede en üstte tam ekran bir pencere var mı?</summary>
     public bool IsBusy(MonitorInfo monitor)
     {
-        if (NativeMethods.SHQueryUserNotificationState(out var state) == 0 &&
-            state is RunningD3DFullScreen or PresentationMode)
-            return true;
+        // Tam ekran oyun durumu burada sorulmaz: sistem geneli olduğundan diğer ekrandaki oyun da adayı gizlerdi.
+        if (NativeMethods.SHQueryUserNotificationState(out var state) == 0 && state == PresentationMode) return true;
 
         var busy = false;
         var x = monitor.Bounds.CenterX;

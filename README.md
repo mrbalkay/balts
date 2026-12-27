@@ -11,7 +11,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 ## Kullanım
 
 - **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir. Üzerine gelince müzik düğmeleri ve
-  5/15/25 dakikalık zamanlayıcı açılır. Ses ve pil değişimlerinde kısa uyarı verir. Tam ekranda gizlenir.
+  5/15/25 dakikalık zamanlayıcı açılır. "Süre doldu" yazısı, siz adanın üzerine gelip okuyana kadar kalır. Ses ve pil değişimlerinde kısa uyarı verir. Tam ekranda gizlenir.
 - **Widget'lar:** Saat ve takvim, sistem durumu, hava durumu, notlar. Boş bir yerinden sürükleyin;
   ekran kenarlarına ve birbirlerine hizalanırlar. Hava durumunda şehir adına tıklayıp şehri değiştirin.
 - **Tepsi simgesi (sağ tık):** Widget'ları açma/kapama, kilit, tema, saydamlık, adanın ekranı,
@@ -41,11 +41,12 @@ dotnet publish src/YuzerAda.App -c Release -r win-x64 --self-contained -p:Publis
 CI açılışı, dört widget'ı, tam ekranda gizlenmeyi, "Masaüstünü göster"i ve boştaki işlemci kullanımını denetler. Şunlar gerçek bilgisayarda denenmeli:
 
 - [ ] Spotify veya tarayıcıda müzik: şarkı adı, oynat/duraklat, ileri/geri
-- [ ] Ses tuşları ve sessize alma; kulaklık takıp çıkarma
+- [ ] Ses tuşları ve sessize alma; USB/Bluetooth kulaklığı birkaç kez takıp çıkarma
 - [ ] Şarj takıp çıkarma
 - [ ] Tam ekran oyun, video ve PowerPoint sunumu
 - [ ] İkinci monitör: ada ekranı seçimi, widget taşıma, monitörü çıkarıp takma
 - [ ] %125 ve %150 ölçek
-- [ ] Zamanlayıcı çalışırken uyku ve uyanma
+- [ ] Çalışırken ölçeği değiştirme: ada ortada, widget'lar ekranda kalmalı
+- [ ] Zamanlayıcı çalışırken uyku ve uyanma; kilit ekranından sonra "Süre doldu" görünmeli
 - [ ] Widget kilidi, tema ve saydamlık değişimi
-- [ ] Windows ile başlat, bilgisayarı yeniden başlatma
+- [ ] Windows ile başlat, bilgisayarı yeniden başlatma: tepsi simgesi gelmeli

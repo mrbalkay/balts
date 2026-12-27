@@ -100,4 +100,27 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(File.Exists(FilePath));
         Assert.False(File.Exists(FilePath + ".tmp"));
     }
+
+    [Fact]
+    public void Load_SecondCorruption_KeepsFirstBackup()
+    {
+        Write("{ \"Notes\": \"ilk");
+        Store.Load();
+        Write("{ \"Notes\": \"ikinci");
+        Store.Load();
+
+        var backups = Directory.GetFiles(_dir, "*.bak").Select(File.ReadAllText).Order();
+        Assert.Equal(["{ \"Notes\": \"ikinci", "{ \"Notes\": \"ilk"], backups);
+    }
+
+    [Fact]
+    public void Load_UnknownEnumNumbers_AreRepaired()
+    {
+        Write("{ \"Theme\": 7, \"Notes\": \"kalsın\", \"Widgets\": [ { \"Kind\": 9, \"Visible\": true } ] }");
+
+        var s = Store.Load();
+        Assert.Equal(AppTheme.Dark, s.Theme);
+        Assert.Equal("kalsın", s.Notes);
+        Assert.Equal(Enum.GetValues<WidgetKind>(), s.Widgets.Select(w => w.Kind));
+    }
 }

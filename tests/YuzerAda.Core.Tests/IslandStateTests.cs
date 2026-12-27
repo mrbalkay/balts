@@ -71,4 +71,28 @@ public class IslandStateTests
 
         Assert.Equal("%50", _state.CurrentAlert?.Text);
     }
+
+    [Fact]
+    public void TimerFinished_StaysUntilDismissed()
+    {
+        _state.ShowTimerFinished();
+        _time.Advance(TimeSpan.FromHours(8));
+
+        Assert.True(_state.IsTimerFinished);
+        Assert.Equal(new IslandAlert("timer", "Süre doldu", null), _state.CurrentAlert);
+
+        _state.DismissTimerFinished();
+        Assert.Equal(IslandMode.Clock, _state.Mode);
+    }
+
+    [Fact]
+    public void ShortAlert_CoversTimerFinished_ThenItReturns()
+    {
+        _state.ShowTimerFinished();
+        _state.ShowAlert(new IslandAlert("ses", "%50", 0.5));
+        Assert.Equal("%50", _state.CurrentAlert?.Text);
+
+        _time.Advance(IslandState.AlertDuration);
+        Assert.Equal("Süre doldu", _state.CurrentAlert?.Text);
+    }
 }

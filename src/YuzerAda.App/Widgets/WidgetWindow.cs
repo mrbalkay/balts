@@ -20,6 +20,7 @@ public sealed class WidgetWindow : Window
     private readonly WidgetSettings _own;
     private readonly Action _save;
     private readonly MonitorService _monitors;
+    private bool _dragging;
 
     public WidgetWindow(WidgetKind kind, UserControl content, AppSettings settings, Action save, MonitorService monitors)
     {
@@ -70,10 +71,17 @@ public sealed class WidgetWindow : Window
         Place();
     }
 
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        // Başka ölçekli ekrana sürüklenirken eski yerine çekilmesin.
+        if (!_dragging) Dispatcher.BeginInvoke(Place);
+    }
+
     /// <summary>Kayıtlı yere koyar. Ekran dışındaysa içeri taşır ama kaydı değiştirmez; ekran geri takılınca eski yerine döner.</summary>
     private void Place()
     {
-        if (_monitors.Resolve(_settings.MonitorId) is not { } home) return;
+        if (_dragging || Handle == 0 || _monitors.Resolve(_settings.MonitorId) is not { } home) return;
         if (_own.X is null || _own.Y is null)
         {
             var slot = WidgetLayout.DefaultSlot(
@@ -94,7 +102,9 @@ public sealed class WidgetWindow : Window
     {
         if (_settings.WidgetsLocked || e.ButtonState != MouseButtonState.Pressed) return;
         var before = Bounds;
-        DragMove();
+        _dragging = true;
+        try { DragMove(); }
+        finally { _dragging = false; }
         if (Bounds == before) return;
 
         var monitors = _monitors.All();

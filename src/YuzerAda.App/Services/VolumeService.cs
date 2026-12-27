@@ -10,6 +10,7 @@ public sealed class VolumeService : IMMNotificationClient, IDisposable
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private MMDeviceEnumerator? _enumerator;
     private MMDevice? _device;
+    private AudioEndpointVolume? _volume;
     private (int Percent, bool Muted) _last;
 
     /// <summary>Seviye (0..1) ve sessiz durumu; UI iş parçacığında çalışır.</summary>
@@ -46,9 +47,9 @@ public sealed class VolumeService : IMMNotificationClient, IDisposable
         {
             if (_enumerator?.HasDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia) != true) return;
             _device = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            var volume = _device.AudioEndpointVolume;
-            _last = (Percent(volume.MasterVolumeLevelScalar), volume.Mute);
-            volume.OnVolumeNotification += OnVolume;
+            _volume = _device.AudioEndpointVolume;
+            _last = (Percent(_volume.MasterVolumeLevelScalar), _volume.Mute);
+            _volume.OnVolumeNotification += OnVolume;
         }
         catch (Exception e)
         {
@@ -62,13 +63,16 @@ public sealed class VolumeService : IMMNotificationClient, IDisposable
         if (_device is null) return;
         try
         {
-            _device.AudioEndpointVolume.OnVolumeNotification -= OnVolume;
+            if (_volume is not null) _volume.OnVolumeNotification -= OnVolume;
             _device.Dispose();
         }
         catch (Exception)
         {
-            // Aygıt çıkarılmış olabilir.
+            // Aygıt çıkarılmış olabilir. NAudio aynı hatayı sonlandırıcıda yeniden fırlatır ve bu tüm süreci kapatır.
+            if (_volume is not null) GC.SuppressFinalize(_volume);
+            GC.SuppressFinalize(_device);
         }
+        _volume = null;
         _device = null;
     }
 

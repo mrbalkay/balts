@@ -78,7 +78,7 @@ public partial class App : Application
 
         var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System));
         widgets.Apply();
-        ReopenWidgetsWhenExplorerRestarts(island, widgets);
+        WatchShell(island, widgets, _monitors);
 
         _volume = new VolumeService();
         _volume.Changed += (level, muted) => island.ShowAlert(muted
@@ -92,13 +92,17 @@ public partial class App : Application
         _ = media.StartAsync();
     }
 
-    /// <summary>Widget'lar masaüstü penceresine bağlıdır; Gezgin kapanınca Windows onları da kapatır.</summary>
-    private static void ReopenWidgetsWhenExplorerRestarts(IslandWindow island, WidgetManager widgets)
+    /// <summary>
+    /// Widget'lar masaüstü penceresine bağlıdır; Gezgin kapanınca Windows onları da kapatır, dönünce yeniden açılırlar.
+    /// Çalışma alanı değişince (görev çubuğu) pencereler yeniden yerleşir.
+    /// </summary>
+    private static void WatchShell(IslandWindow island, WidgetManager widgets, MonitorService monitors)
     {
         var taskbarCreated = NativeMethods.RegisterWindowMessage("TaskbarCreated");
-        HwndSource.FromHwnd(new WindowInteropHelper(island).Handle)!.AddHook((nint _, int msg, nint _, nint _, ref bool _) =>
+        HwndSource.FromHwnd(new WindowInteropHelper(island).Handle)!.AddHook((nint _, int msg, nint wParam, nint _, ref bool _) =>
         {
             if (msg == taskbarCreated) island.Dispatcher.BeginInvoke(widgets.Apply);
+            if (msg == NativeMethods.WM_SETTINGCHANGE && wParam == NativeMethods.SPI_SETWORKAREA) monitors.NotifyChanged();
             return 0;
         });
     }

@@ -61,6 +61,12 @@ public partial class IslandWindow : Window
 
     private nint Handle => new WindowInteropHelper(this).Handle;
 
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        Dispatcher.BeginInvoke(Reposition);
+    }
+
     /// <summary>Seçili monitörün üst ortasına taşır.</summary>
     public void Reposition()
     {
@@ -82,18 +88,29 @@ public partial class IslandWindow : Window
     {
         if (_timer.TryConsumeFinished())
         {
-            _state.ShowAlert(new IslandAlert("timer", "Süre doldu", null));
+            _state.ShowTimerFinished();
             SystemSounds.Exclamation.Play();
         }
 
         UpdateVisibility();
-        if (_isWide && !Pill.IsMouseOver) SetWide(false);
+        if (_isWide && !Pill.IsMouseOver)
+        {
+            SetWide(false);
+            _state.DismissTimerFinished(); // Geniş görünümde okundu.
+        }
 
         var now = DateTime.Now;
         if (_isWide) RenderWide(now);
         else RenderCompact(now);
 
-        var interval = _isWide || _state.Mode is IslandMode.Alert or IslandMode.Timer ? Fast : Slow;
+        var changing = _state.Mode switch
+        {
+            IslandMode.Timer => !_timer.IsPaused,
+            IslandMode.Alert => true,
+            _ => false,
+        };
+        // Bekleyen "Süre doldu" durağandır; saatlerce hızlı yenileme gerektirmez.
+        var interval = _isWide || (changing && !_state.IsTimerFinished) ? Fast : Slow;
         if (_tick.Interval != interval) _tick.Interval = interval;
     }
 
@@ -152,6 +169,7 @@ public partial class IslandWindow : Window
         MediaButtons.Visibility = When(media is not null);
         PlayButton.Content = media?.IsPlaying == true ? "\uE769" : "\uE768";
 
+        TimerDone.Visibility = When(_state.IsTimerFinished && !_timer.IsActive);
         TimerPresets.Visibility = When(!_timer.IsActive);
         TimerControls.Visibility = When(_timer.IsActive);
         WideTimer.Text = Format.Countdown(_timer.Remaining);
@@ -200,6 +218,7 @@ public partial class IslandWindow : Window
 
     private void OnStartTimer(object sender, RoutedEventArgs e)
     {
+        _state.DismissTimerFinished();
         _timer.Start(TimeSpan.FromMinutes(int.Parse((string)((Button)sender).Tag)));
         Refresh();
     }

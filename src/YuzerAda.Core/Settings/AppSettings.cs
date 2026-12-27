@@ -29,9 +29,10 @@ public sealed class AppSettings
     /// <summary>Elle düzenlenmiş veya eski dosyalardaki eksik ve sınır dışı değerleri düzeltir.</summary>
     internal AppSettings Normalize()
     {
+        if (!Enum.IsDefined(Theme)) Theme = AppTheme.Dark;
         Opacity = Math.Clamp(Opacity, 0.3, 1.0);
         Notes ??= "";
-        Widgets = (Widgets ?? []).Where(w => w is not null).DistinctBy(w => w.Kind).ToList();
+        Widgets = (Widgets ?? []).Where(w => w is not null && Enum.IsDefined(w.Kind)).DistinctBy(w => w.Kind).ToList();
         foreach (var kind in Enum.GetValues<WidgetKind>())
         {
             if (Widgets.All(w => w.Kind != kind))

@@ -94,6 +94,7 @@
                             <Button Style="{StaticResource PillButton}" Padding="12,0" Content="15 dk" Tag="15" Click="OnStartTimer" />
                             <Button Style="{StaticResource PillButton}" Padding="12,0" Content="25 dk" Tag="25" Click="OnStartTimer" />
                         </StackPanel>
+                        <TextBlock x:Name="TimerDone" Text="Süre doldu" Foreground="#FFB454" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="Collapsed" />
                         <StackPanel x:Name="TimerControls" Orientation="Horizontal" Visibility="Collapsed">
                             <TextBlock x:Name="WideTimer" FontSize="18" FontWeight="SemiBold" Foreground="#FFB454" VerticalAlignment="Center" Margin="0,0,12,0" />
                             <Button x:Name="PauseButton" Style="{StaticResource IconButton}" Content="&#xE769;" ToolTip="Duraklat / sürdür" Click="OnPauseTimer" />

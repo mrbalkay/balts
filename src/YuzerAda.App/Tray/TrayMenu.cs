@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using H.NotifyIcon;
 using YuzerAda.App.Services;
 using YuzerAda.App.Themes;
@@ -20,6 +21,7 @@ public sealed class TrayMenu : IDisposable
     private readonly Icon _image;
     private readonly TaskbarIcon _icon;
     private readonly ContextMenu _menu = new();
+    private readonly DispatcherTimer _retry = new() { Interval = TimeSpan.FromSeconds(5) };
 
     public TrayMenu(AppSettings settings, Action save, WidgetManager widgets, MonitorService monitors, Action monitorChosen)
     {
@@ -28,13 +30,30 @@ public sealed class TrayMenu : IDisposable
             _image = new Icon(stream);
         Rebuild();
         _icon = new TaskbarIcon { ToolTipText = "Yüzer Ada", Icon = _image, ContextMenu = _menu };
-        // Verimlilik modu ada animasyonlarını yavaşlatır.
-        _icon.ForceCreate(enablesEfficiencyMode: false);
+        _retry.Tick += (_, _) => ShowIcon();
+        ShowIcon();
         _monitors.Changed += Rebuild;
+    }
+
+    /// <summary>Oturum açılışında görev çubuğu henüz hazır olmayabilir; hazır olana kadar yeniden dener.</summary>
+    private void ShowIcon()
+    {
+        try
+        {
+            // Verimlilik modu ada animasyonlarını yavaşlatır.
+            _icon.ForceCreate(enablesEfficiencyMode: false);
+            _retry.Stop();
+        }
+        catch (InvalidOperationException e)
+        {
+            if (!_retry.IsEnabled) Log.Error("Tepsi simgesi eklenemedi, yeniden denenecek", e);
+            _retry.Start();
+        }
     }
 
     public void Dispose()
     {
+        _retry.Stop();
         _monitors.Changed -= Rebuild;
         _icon.Dispose();
         _image.Dispose();

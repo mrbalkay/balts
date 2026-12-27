@@ -16,7 +16,9 @@ internal static class NativeMethods
     public const uint SWP_NOSIZE = 0x0001;
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
+    public const int WM_SETTINGCHANGE = 0x001A;
     public const int WM_WINDOWPOSCHANGING = 0x0046;
+    public const int SPI_SETWORKAREA = 0x002F;
     public static readonly nint HWND_BOTTOM = 1;
 
     [StructLayout(LayoutKind.Sequential)]
