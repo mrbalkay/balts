@@ -1,0 +1,42 @@
+namespace YuzerAda.Core.Settings;
+
+public enum WidgetKind { Clock, System, Weather, Notes }
+
+public enum AppTheme { Dark, Light }
+
+public sealed class WidgetSettings
+{
+    public WidgetKind Kind { get; set; }
+    public bool Visible { get; set; }
+
+    /// <summary>Fiziksel piksel; null ise widget henüz yerleştirilmedi.</summary>
+    public double? X { get; set; }
+    public double? Y { get; set; }
+}
+
+public sealed class AppSettings
+{
+    public AppTheme Theme { get; set; } = AppTheme.Dark;
+    public double Opacity { get; set; } = 0.9;
+    public bool WidgetsLocked { get; set; }
+    public string? MonitorId { get; set; }
+    public string Notes { get; set; } = "";
+    public string? City { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public List<WidgetSettings> Widgets { get; set; } = [];
+
+    /// <summary>Elle düzenlenmiş veya eski dosyalardaki eksik ve sınır dışı değerleri düzeltir.</summary>
+    internal AppSettings Normalize()
+    {
+        Opacity = Math.Clamp(Opacity, 0.3, 1.0);
+        Notes ??= "";
+        Widgets = (Widgets ?? []).Where(w => w is not null).DistinctBy(w => w.Kind).ToList();
+        foreach (var kind in Enum.GetValues<WidgetKind>())
+        {
+            if (Widgets.All(w => w.Kind != kind))
+                Widgets.Add(new WidgetSettings { Kind = kind, Visible = kind == WidgetKind.Clock });
+        }
+        return this;
+    }
+}

@@ -1,0 +1,103 @@
+using YuzerAda.Core.Settings;
+
+namespace YuzerAda.Core.Tests;
+
+public sealed class SettingsStoreTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "yuzerada-" + Guid.NewGuid().ToString("N"));
+    private string FilePath => Path.Combine(_dir, "settings.json");
+    private SettingsStore Store => new(FilePath);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
+    }
+
+    private void Write(string json)
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, json);
+    }
+
+    [Fact]
+    public void Load_MissingFile_ReturnsDefaults()
+    {
+        var s = Store.Load();
+
+        Assert.Equal(AppTheme.Dark, s.Theme);
+        Assert.Equal(0.9, s.Opacity);
+        Assert.Equal(Enum.GetValues<WidgetKind>(), s.Widgets.Select(w => w.Kind));
+        Assert.Equal([WidgetKind.Clock], s.Widgets.Where(w => w.Visible).Select(w => w.Kind));
+    }
+
+    [Fact]
+    public void SaveThenLoad_RoundTrips()
+    {
+        var s = Store.Load();
+        s.Theme = AppTheme.Light;
+        s.Notes = "çğıöşü İ\nikinci satır";
+        s.City = "Şanlıurfa";
+        s.Latitude = 37.15;
+        s.Widgets.Single(w => w.Kind == WidgetKind.Notes).X = -1500;
+        Store.Save(s);
+
+        var loaded = Store.Load();
+        Assert.Equal(AppTheme.Light, loaded.Theme);
+        Assert.Equal("çğıöşü İ\nikinci satır", loaded.Notes);
+        Assert.Equal("Şanlıurfa", loaded.City);
+        Assert.Equal(37.15, loaded.Latitude);
+        Assert.Equal(-1500, loaded.Widgets.Single(w => w.Kind == WidgetKind.Notes).X);
+    }
+
+    [Theory]
+    [InlineData("{ \"Notes\": \"yar")]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("{ \"Theme\": \"Mor\" }")]
+    public void Load_CorruptJson_ReturnsDefaultsAndKeepsBak(string json)
+    {
+        Write(json);
+
+        Assert.Equal(0.9, Store.Load().Opacity);
+        Assert.Equal(json, File.ReadAllText(FilePath + ".bak"));
+    }
+
+    [Theory]
+    [InlineData("0", 0.3)]
+    [InlineData("7", 1.0)]
+    [InlineData("0.6", 0.6)]
+    public void Load_OpacityOutOfRange_IsClamped(string value, double expected)
+    {
+        Write($"{{ \"Opacity\": {value} }}");
+        Assert.Equal(expected, Store.Load().Opacity);
+    }
+
+    [Fact]
+    public void Load_MissingWidgetKind_IsAdded()
+    {
+        Write("{ \"Widgets\": [ { \"Kind\": \"Notes\", \"Visible\": true, \"X\": 5, \"Y\": 6 } ] }");
+
+        var s = Store.Load();
+        Assert.Equal(4, s.Widgets.Count);
+        Assert.Equal(5, s.Widgets.Single(w => w.Kind == WidgetKind.Notes).X);
+    }
+
+    [Fact]
+    public void Load_NullCollections_AreRepaired()
+    {
+        Write("{ \"Widgets\": null, \"Notes\": null }");
+
+        var s = Store.Load();
+        Assert.Equal(4, s.Widgets.Count);
+        Assert.Equal("", s.Notes);
+    }
+
+    [Fact]
+    public void Save_CreatesDirectory()
+    {
+        Store.Save(new AppSettings());
+
+        Assert.True(File.Exists(FilePath));
+        Assert.False(File.Exists(FilePath + ".tmp"));
+    }
+}
