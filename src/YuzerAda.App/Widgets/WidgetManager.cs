@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Threading;
 using YuzerAda.App.Services;
 using YuzerAda.Core.Settings;
 using YuzerAda.Core.Weather;
@@ -9,10 +10,20 @@ namespace YuzerAda.App.Widgets;
 public sealed class WidgetManager(AppSettings settings, Action save, MonitorService monitors, Func<WeatherClient> weather)
 {
     private readonly Dictionary<WidgetKind, WidgetWindow> _open = [];
+    private DispatcherTimer? _attach;
 
     /// <summary>Gezgin yeniden başlayınca kapanan pencereleri de geri açar.</summary>
     public void Apply()
     {
+        if (_attach is null)
+        {
+            _attach = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            _attach.Tick += (_, _) =>
+            {
+                foreach (var window in _open.Values) window.AttachToDesktop();
+            };
+            _attach.Start();
+        }
         foreach (var w in settings.Widgets)
         {
             if (w.Visible && !_open.ContainsKey(w.Kind)) Open(w.Kind);
