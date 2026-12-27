@@ -84,7 +84,9 @@ Shot "4-zamanlayici-dar"
 function IslandTop { $r = New-Object Smoke.Win+RECT; [Smoke.Win]::GetWindowRect([Smoke.Win]::FindWindow([IntPtr]::Zero, "Yüzer Ada"), [ref]$r) | Out-Null; $r.T }
 $area = New-Object Smoke.Win+RECT
 [Smoke.Win]::SystemParametersInfo(0x30, 0, [ref]$area, 0) | Out-Null
-$area.T += 60; [Smoke.Win]::SystemParametersInfo(0x2F, 0, [ref]$area, 2) | Out-Null; Start-Sleep 1
+function WorkTop { $w = New-Object Smoke.Win+RECT; [Smoke.Win]::SystemParametersInfo(0x30, 0, [ref]$w, 0) | Out-Null; $w.T }
+$area.T += 60; $sent = [Smoke.Win]::SystemParametersInfo(0x2F, 0, [ref]$area, 2)
+foreach ($i in 1..8) { Write-Host "çalışma alanı: istek=$sent üst=$(WorkTop) ada=$(IslandTop)"; Start-Sleep -Milliseconds 250 }
 Check "çalışma alanı değişince ada taşınıyor" ((IslandTop) -eq 60)
 $area.T -= 60; [Smoke.Win]::SystemParametersInfo(0x2F, 0, [ref]$area, 2) | Out-Null; Start-Sleep 1
 Check "çalışma alanı dönünce ada dönüyor" ((IslandTop) -eq 0)
