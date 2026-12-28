@@ -50,6 +50,39 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(-1500, loaded.Widgets.Single(w => w.Kind == WidgetKind.Notes).X);
     }
 
+    [Fact]
+    public void Load_Tools_DropsBrokenEntriesAndClampsInterval()
+    {
+        Write("""
+            { "Tools": { "MonitorIntervalSeconds": 1,
+              "Monitors": [ { "Name": "Web", "Address": "https://ornek.com" }, { "Name": "boş", "Address": " " }, null ],
+              "Commands": [ { "Name": "Not", "Target": "notepad.exe" }, { "Name": "", "Target": "cmd.exe" }, { "Name": "x", "Target": "" } ],
+              "Hotkeys": { "palette": "Ctrl+Alt+Space", "pomodoro": null } } }
+            """);
+
+        var tools = Store.Load().Tools;
+
+        Assert.Equal(10, tools.MonitorIntervalSeconds);
+        Assert.Equal(["https://ornek.com"], tools.Monitors.Select(m => m.Address));
+        Assert.Equal(["notepad.exe"], tools.Commands.Select(c => c.Target));
+        Assert.Equal("Ctrl+Alt+Space", tools.Hotkeys["palette"]);
+        Assert.Equal("", tools.Hotkeys["pomodoro"]);
+    }
+
+    [Fact]
+    public void Load_OldFileWithoutTools_GetsEmptyTools()
+    {
+        Write("{ \"Tools\": null }");
+
+        var tools = Store.Load().Tools;
+
+        Assert.Empty(tools.Monitors);
+        Assert.Empty(tools.Commands);
+        Assert.Empty(tools.Hotkeys);
+        Assert.Empty(tools.Recent);
+        Assert.Equal(30, tools.MonitorIntervalSeconds);
+    }
+
     [Theory]
     [InlineData("{ \"Notes\": \"yar")]
     [InlineData("")]
