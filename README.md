@@ -26,7 +26,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 - **E-posta:** Ada, açık olan klasik Outlook'a kendisi bağlanır; Windows bildirimi veya izni gerekmez. Gelen Kutusu'na
   düşen e-posta tek satırda görünür, tıklayınca Outlook'ta açılır. Başka klasöre taşınanlar gösterilmez. Rahatsız
   Etmeyin açıkken de görünür (tepsi menüsü → Bildirimler'den kapatılır), tam ekranda görünmez.
-  Yeni Outlook, Gmail ve diğer programlarda ada Windows bildirimini okur; bildirimler ve Windows izni açık olmalıdır.
+  Chrome, yeni Outlook ve diğer programlarda ada Windows bildirimini okur; bildirimler ve Windows izni açık olmalıdır.
   Görünmüyorsa: adanın üzerine gelin → zil → **Denetle**.
 - **Widget'lar:** Saat ve takvim, sistem durumu, hava durumu, notlar, yapılacaklar. Boş bir yerinden sürükleyin;
   ekran kenarlarına ve birbirlerine hizalanırlar.

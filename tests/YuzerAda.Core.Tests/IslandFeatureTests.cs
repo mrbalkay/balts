@@ -100,8 +100,8 @@ public class IslandFeatureTests
     [InlineData(true, false, false, false, false, "Windows bildirimleri kapalı")]
     [InlineData(true, true, false, false, false, "ulaşmadı")]
     [InlineData(true, true, true, true, false, "Rahatsız Etmeyin")]
-    [InlineData(true, true, true, true, true, "e-posta programının")]
-    [InlineData(true, true, true, false, false, "e-posta programının")]
+    [InlineData(true, true, true, true, true, "o programın")]
+    [InlineData(true, true, true, false, false, "o programın")]
     public void Diagnosis_NamesFirstProblem(bool access, bool windowsOn, bool received, bool dnd, bool ignoreDnd, string expected) =>
         Assert.Contains(expected, NotificationDiagnosis.Explain(access, windowsOn, received, dnd, ignoreDnd));
 

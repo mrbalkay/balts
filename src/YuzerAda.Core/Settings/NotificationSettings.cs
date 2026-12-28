@@ -13,6 +13,9 @@ public sealed class NotificationSettings
     public bool SenderOnly { get; set; }
     public bool ShowDuringDoNotDisturb { get; set; }
 
+    /// <summary>Outlook izinsiz de çalışır; isteyen, diğerleri için izin vermeden devam edebilsin diye bir kez sorulur.</summary>
+    public bool AccessHintDismissed { get; set; }
+
     /// <summary>E-posta sessiz bir satırdır; Windows Rahatsız Etmeyin'i kendiliğinden açınca kaybolmasın.</summary>
     public bool MailDuringDoNotDisturb { get; set; } = true;
 

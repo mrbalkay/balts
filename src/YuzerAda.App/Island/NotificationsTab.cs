@@ -53,8 +53,8 @@ public sealed class NotificationsTab : ListTab
         if (entries.Count > 0) AddAction("Temizle", service.Clear);
 
         Info.Text = _status.Length > 0 ? _status
-            : !service.HasAccess ? "E-posta ve mesajları burada görmek için Windows'un bildirim iznini aç."
-            : entries.Count == 0 ? "Yeni bildirim yok. E-posta görünmüyorsa Denetle'ye bas." : "";
+            : !service.HasAccess ? "Chrome ve diğer bildirimler için Windows'un bildirim iznini aç."
+            : entries.Count == 0 ? "Yeni bildirim yok. Görünmeyen varsa Denetle'ye bas." : "";
 
         foreach (var entry in entries.Take(MaxRows))
         {

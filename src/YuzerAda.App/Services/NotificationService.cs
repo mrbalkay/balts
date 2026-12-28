@@ -33,6 +33,7 @@ public sealed class NotificationService : IDisposable
     private readonly DispatcherTimer _timer = new() { Interval = Normal };
     private UserNotificationListener? _listener;
     private TaskCompletionSource? _test;
+    private bool _hinted;
     private bool _busy;
     private int _failures;
 
@@ -72,12 +73,17 @@ public sealed class NotificationService : IDisposable
         await PollAsync();
         _timer.Start();
 
-        // Outlook'a bağlanmasına süre tanı; yalnızca hiçbir yol açık değilse izin iste.
+        // Outlook'a bağlanmasına süre tanı. Outlook izinsiz çalışır, ama diğer programlar için izin yine gerekir.
         await Task.Delay(TimeSpan.FromSeconds(15));
-        if (_settings.Enabled && !HasAccess && _outlook.State != OutlookState.Connected)
+        if (_settings.Enabled && !HasAccess && !(_outlook.State == OutlookState.Connected && _settings.AccessHintDismissed))
         {
-            Received?.Invoke(new IslandMessage("İzin ver", "E-posta ve mesajlar için Windows izni gerekli", "", Sticky: true,
-                Dismissed: OpenWindowsSettings));
+            Received?.Invoke(new IslandMessage("İzin ver", "Chrome ve diğer bildirimler için Windows izni gerekli", "", Sticky: true, Dismissed: () =>
+            {
+                _hinted = true;
+                _settings.AccessHintDismissed = true;
+                _save();
+                OpenWindowsSettings();
+            }));
         }
     }
 
@@ -174,7 +180,6 @@ public sealed class NotificationService : IDisposable
             }
         }
         var outlook = NotificationDiagnosis.ExplainOutlook(_outlook.State);
-        if (_outlook.State == OutlookState.Connected) return outlook;
         return (outlook + " " + NotificationDiagnosis.Explain(HasAccess, windowsOn, received, DoNotDisturb.IsOn(), _settings.ShowDuringDoNotDisturb)).Trim();
     }
 
@@ -205,6 +210,7 @@ public sealed class NotificationService : IDisposable
             if (access != HasAccess)
             {
                 HasAccess = access;
+                if (access && _hinted) Received?.Invoke(new IslandMessage("Yüzer Ada", "Bildirimler açık", "Chrome ve diğerleri artık adada görünür"));
                 Changed?.Invoke();
                 EntriesChanged?.Invoke();
             }

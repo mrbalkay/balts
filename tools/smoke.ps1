@@ -266,6 +266,22 @@ Check "sonunda hâlâ açık" (-not $p.HasExited)
 
 }
 elseif ($Part -eq 2) {
+# Gerçek Chrome bildirimi: site izni ilkeyle verilir, sayfa bildirimi kendisi gönderir.
+$chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+$web = Join-Path $env:TEMP "chrome-deneme"; New-Item -ItemType Directory -Force "$web\site" | Out-Null
+"<script>setTimeout(() => new Notification('Chrome mesajı', { body: 'Siteden gelen bildirim' }), 4000)</script>" | Set-Content -Encoding utf8 "$web\site\index.html"
+New-Item "HKLM:\SOFTWARE\Policies\Google\Chrome" -Force | Out-Null
+Set-ItemProperty "HKLM:\SOFTWARE\Policies\Google\Chrome" DefaultNotificationsSetting 1 -Type DWord
+$server = Start-Process python -PassThru -WindowStyle Hidden -ArgumentList "-m", "http.server", "8123", "--bind", "127.0.0.1", "--directory", "$web\site"
+Start-Sleep 2
+Start-Process $chrome -ArgumentList "--no-first-run", "--no-default-browser-check", "--user-data-dir=$web\profil", "--window-position=0,300", "--window-size=500,350", "http://localhost:8123/"
+$seen = ""; foreach ($i in 1..60) { Start-Sleep -Milliseconds 500; if ((PillWidth) -gt 270) { Start-Sleep -Milliseconds 400; $seen = Texts; break } }
+Shot "8-chrome"
+Write-Host "chrome: $seen"
+Check "Chrome bildirimi adada görünüyor" ($seen -match "Chrome mesajı")
+Get-Process chrome -ErrorAction SilentlyContinue | Stop-Process -Force
+Stop-Process -Id $server.Id; Start-Sleep 7
+
 # Dosyayı başka bir pencereden adaya sürükle.
 "deneme" | Set-Content (Join-Path $env:TEMP "surukle.txt")
 $source = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-STA', '-Command', @'
@@ -441,6 +457,22 @@ Check "altta yukarı doğru açılıyor" ((IsBlack 600 640) -and (Texts) -match 
 Drag 600 700 ($mid + 12) 24; Drop; Away
 $i2 = Place; Write-Host "ada: $($i2.X), $($i2.Y)"
 Check "ada üst ortaya oturuyor" ($i2.X -eq 0.5 -and $i2.Y -eq 0 -and (PillWidth) -gt 30)
+
+# İzin kapalıyken Outlook bağlı olsa da diğer programlar için izin istenmeli; verilince haber vermeli.
+Stop-Process -Id $p.Id; Start-Sleep 1
+Set-ItemProperty $consent Value Deny; Set-ItemProperty "$consent\NonPackaged" Value Deny
+$fake = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-MTA", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "fake-outlook.ps1"), "-Dir", $dir
+Start-Sleep 5
+$script:p = Start-Process $Exe -PassThru; Start-Sleep 24
+Shot "15a-izin"
+Check "Outlook bağlıyken de izin isteniyor" ((PillWidth) -gt 270 -and (Texts) -match "Chrome ve diğer bildirimler")
+Click $mid 26; Start-Sleep 3
+Check "tıklayınca izin sayfası açılıyor" ([bool](Get-Process SystemSettings -ErrorAction SilentlyContinue))
+Shot "15b-izin-sayfasi"
+Set-ItemProperty $consent Value Allow; Set-ItemProperty "$consent\NonPackaged" Value Allow
+Away; $seen = ""; foreach ($i in 1..30) { Start-Sleep -Milliseconds 400; if ((PillWidth) -gt 270) { Start-Sleep -Milliseconds 400; $seen = Texts; break } }
+Check "izin verilince haber veriyor" ($seen -match "Bildirimler açık")
+Stop-Process -Id $fake.Id
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }
