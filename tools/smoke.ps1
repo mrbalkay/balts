@@ -972,6 +972,7 @@ $note = Start-Process notepad -PassThru; Start-Sleep 4; [System.Windows.Forms.Cl
 if ($clipImage) { $clipImage.Save((Join-Path $Out "43c-pencere-pano.png")) }
 Check "etkin pencere kopyalanıyor" ($size -and $size -ne "$($screen.Width)x$($screen.Height)")
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
+Away; Start-Sleep 8 # "Kopyalandı" iletisi kapansın.
 
 # Sunucu sağlığı.
 Hover; Tab 6; PressButton "Sunucu sağlığı"; $t = WaitText 60 "$env:COMPUTERNAME\|[^|]*(%\d+|dolu)"; Start-Sleep 1; $t = Texts; Shot "44a-saglik"; Write-Host "sağlık: $([regex]::Match($t, 'Bu bilgisayar.{0,300}').Value)"
@@ -995,7 +996,8 @@ PressButton "Sunuculara dön"; PressButton "Geçmiş: Yerel"; Start-Sleep 1; $t 
 Check "açık sunucu %100" ($t -match "%100" -and $t -match "Kayıtlı kesinti yok"); PressButton "Sunuculara dön"; Away
 
 # Ayar yedeği: yedek alınır, ayar değişir, geri yüklenir; uygulama kendini yeniden açar.
-$backup = Join-Path $env:TEMP "ada-yedek.json"; Remove-Item $backup -ErrorAction SilentlyContinue
+$backup = "C:\ada-yedek.json" # TEMP yolundaki ~ SendKeys için Enter demektir.
+Remove-Item $backup -ErrorAction SilentlyContinue
 Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "ayarları yedekle"; Send "{ENTER}"; Start-Sleep 2; Send $backup; Shot "47a-yedek"; Send "{ENTER}"; Start-Sleep 2
 Check "ayarlar dosyaya yedekleniyor" ((Test-Path $backup) -and (Get-Content -Raw $backup) -match "Muhasebe")
 Hover; Tab 6; PressButton "Uzak bağlantılar"; PressButton "Bağlantıyı kaldır: Muhasebe"; Away
@@ -1005,7 +1007,8 @@ $again = @(Get-Process YuzerAda -ErrorAction SilentlyContinue); Write-Host "sür
 Check "geri yükleyince uygulama yeniden açılıyor" ($again.Count -eq 1 -and $again[0].Id -ne $p.Id)
 if ($again.Count) { $script:p = $again[0] }
 Check "yedekteki ayarlar geri geliyor" (@((Saved).Tools.Remotes).Count -eq 2 -and (Test-Path (Join-Path $data "settings.onceki.json")))
-Check "geçmiş yeniden açılışta korunuyor" ((Get-Content -Raw (Join-Path $data "gecmis.json")) -match "127.0.0.1:9")
+Write-Host "geçmiş: $((Get-Content -Raw (Join-Path $data "gecmis.json")).Substring(0, 120))"
+Check "geçmiş yeniden açılışta korunuyor" ((Get-Content -Raw (Join-Path $data "gecmis.json")) -match "127\.0\.0\.1\|9")
 
 # Güncelleme: indir, denetle, yerine geç, yeniden aç.
 Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "güncelle"; Shot "48a-palet"; Send "{ENTER}"; Start-Sleep 4; Shot "48b-soru"
