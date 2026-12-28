@@ -130,6 +130,13 @@ public partial class IslandWindow : Window
 
     private bool IsDraggedOver => Environment.TickCount64 - _lastDragOver < 500;
 
+    /// <summary>Alt+F4 adayı yok etmesin; uygulama kapanırken WPF bu iptali dinlemez.</summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        e.Cancel = true;
+    }
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);

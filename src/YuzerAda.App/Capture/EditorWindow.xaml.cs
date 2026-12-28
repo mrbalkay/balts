@@ -91,7 +91,7 @@ public partial class EditorWindow : Window
 
         // Görüntü sığıyorsa pencere onun kadar açılır, sığmıyorsa çalışma alanını taşmaz.
         var area = SystemParameters.WorkArea;
-        Width = Math.Clamp(image.PixelWidth + 80, 860, Math.Max(860, area.Width * 0.92));
+        Width = Math.Clamp(image.PixelWidth + 80, 920, Math.Max(920, area.Width * 0.92));
         Height = Math.Clamp(image.PixelHeight + 180, 420, Math.Max(420, area.Height * 0.92));
         Pick(ShotTool.Arrow);
         ShowState();

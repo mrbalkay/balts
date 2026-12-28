@@ -8,6 +8,9 @@ $Out = (Resolve-Path $Out).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(System.IntPtr h, int id, uint mods, uint key);
+[DllImport("user32.dll")] public static extern bool UnregisterHotKey(System.IntPtr h, int id);
+public static string TryKey(uint mods, uint key) { var ok = RegisterHotKey(System.IntPtr.Zero, 77, mods, key); var e = Marshal.GetLastWin32Error(); if (ok) UnregisterHotKey(System.IntPtr.Zero, 77); return ok ? "boş" : "dolu " + e; }
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, System.UIntPtr extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
@@ -81,7 +84,8 @@ if ($Part -eq 8) {
   $env:YUZERADA_UPDATE_TEST = "http://127.0.0.1:8799/latest.json"
   # PrintScreen'i başka bir program (Greenshot gibi) tutsun.
   $holder = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "hold-hotkey.ps1"), "-Mods", "0", "-Vk", "44", "-Ready", "$feed\tutuldu.txt"
-  foreach ($i in 1..40) { if (Test-Path "$feed\tutuldu.txt") { break }; Start-Sleep 1 }; Start-Sleep 1; $held = Get-Content "$feed\tutuldu.txt"; Write-Host "PrintScreen tutuldu: $held"
+  foreach ($i in 1..40) { if (Test-Path "$feed\tutuldu.txt") { break }; Start-Sleep 1 }; Start-Sleep 1; $held = Get-Content "$feed\tutuldu.txt"; Start-Sleep 1
+  $bare = [Smoke.Win]::TryKey(0x4000, 0x2C); Write-Host "PrintScreen tutuldu: $held; yalın: $bare, yinelemesiz olmadan: $([Smoke.Win]::TryKey(0, 0x2C)), Shift: $([Smoke.Win]::TryKey(0x4004, 0x2C)), Ctrl: $([Smoke.Win]::TryKey(0x4002, 0x2C))"
 }
 $settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
@@ -922,8 +926,10 @@ function ClipSize { $i = [System.Windows.Forms.Clipboard]::GetImage(); if ($i) {
 Check "deney geçerli: PrintScreen başka programda" ($held -eq "True")
 # PrintScreen dolu: bölge seçmeye boş bir tuş bulunmalı, ada tek satırla söylemeli.
 $t = Texts; Shot "40-kisayol"; $keys = (Saved).Tools.Hotkeys; Write-Host "bölge tuşu: $($keys.'shot:region')"
-Check "dolu PrintScreen yerine boş bir tuş saklanıyor" ($keys.'shot:region' -and $keys.'shot:region' -ne "PrintScreen")
-Check "boştaki ekran görüntüsü tuşlarına dokunulmuyor" ($null -eq $keys.'shot:screen' -and $null -eq $keys.'shot:last')
+# Bu Windows yalın PrintScreen'i birden çok programa verebiliyor; o zaman tuş bizde kalır.
+if ($bare -like "dolu*") { Check "dolu PrintScreen yerine boş bir tuş saklanıyor" ($keys.'shot:region' -and $keys.'shot:region' -ne "PrintScreen") }
+Check "başka programdaki Shift+PrintScreen tuşsuz bırakılıyor" ($keys.'shot:last' -eq "")
+Check "boştaki ekran görüntüsü tuşlarına dokunulmuyor" ($null -eq $keys.'shot:screen')
 Check "tuş değişikliği adada haber veriliyor" ($t -match "Ekran görüntüsü · bazı tuşlar başka programda")
 Click $mid 26; Start-Sleep 2; Check "habere tıklayınca kısayollar açılıyor" ((Titles) -contains "Kısayol tuşları"); $t = Texts; Shot "40b-kisayollar"
 Check "ekran görüntüsü kısayolları listede" ($t -match "Ekran görüntüsü")
@@ -954,7 +960,7 @@ Check "bölge seçme ekranı açılıyor" $open
 Send "{ESC}"; Start-Sleep 1; Check "Esc vazgeçiriyor" (-not ((Titles) -match "bölge seç|Ekran görüntüsü"))
 Key $combo; WaitTitle 5 "bölge seç" | Out-Null; Drag 300 250 599 449
 Check "sürüklenen bölge piksel piksel alınıyor" (WaitTitle 5 "^Ekran görüntüsü · 300 × 200$"); Shot "42b-bolge-duzenleyici"
-Send "{ESC}"; Start-Sleep 1; Key 0x10, 0x2C
+Send "{ESC}"; Start-Sleep 1; Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "son bölge"; Send "{ENTER}"
 Check "son bölge yeniden alınıyor" (WaitTitle 5 "^Ekran görüntüsü · 300 × 200$"); Send "{ESC}"; Start-Sleep 1
 
 # Pencere tıklayarak ve etkin pencere tuşuyla; ayar "Kopyala".

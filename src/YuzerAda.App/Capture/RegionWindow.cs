@@ -88,6 +88,14 @@ internal sealed class RegionWindow : Window
         _overlay.InvalidateVisual();
     }
 
+    /// <summary>Düğmeye basıldığı ya da bırakıldığı andaki yer. Hızlı sürüklemede ileti gecikir; farenin şimdiki yeri kenarı kaydırırdı.</summary>
+    private void ReadClick()
+    {
+        var p = NativeMethods.GetMessagePos();
+        _mouse = new Dot((short)(p & 0xFFFF), (short)(p >> 16));
+        _overlay.InvalidateVisual();
+    }
+
     /// <summary>Şu an seçili görünen alan: sürükleniyorsa bölge, değilse farenin altındaki pencere ya da ekran.</summary>
     private Box? Current() => _start is { } start && IsDrag(start)
         // Uçtaki piksel de alınır; ekranın son sütununa kadar seçilebilsin.
@@ -100,7 +108,7 @@ internal sealed class RegionWindow : Window
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        ReadMouse();
+        ReadClick();
         _start = _mouse;
         CaptureMouse();
     }
@@ -108,7 +116,7 @@ internal sealed class RegionWindow : Window
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         if (_start is null) return; // Seçim başlamadan önce basılmış tuşun bırakılışı.
-        ReadMouse();
+        ReadClick();
         var area = Current();
         ReleaseMouseCapture();
         Finish(area);

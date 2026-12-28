@@ -171,6 +171,9 @@ internal static class NativeMethods
     public static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out RECT value, int size);
 
     [DllImport("user32.dll")]
+    public static extern int GetMessagePos();
+
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetCursorPos(int x, int y);
 
