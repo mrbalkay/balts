@@ -83,14 +83,14 @@ public sealed class AppCommands
         var failed = Apply(rows);
         if (failed.Contains(palette) && !Settings.Tools.Hotkeys.ContainsKey(palette))
         {
-            var usual = PaletteHotkey;
             var known = rows.Select(r => (r.Id, r.Default)).ToList();
             if (HotkeyMap.FirstFree(Settings.Tools.Hotkeys, known, palette, AppActions.PaletteAlternatives, _hotkeys.CanRegister) is { } free)
             {
                 HotkeyMap.Assign(Settings.Tools.Hotkeys, palette, free, AppActions.Find(palette)!.DefaultHotkey);
                 _save();
                 failed = Apply(rows);
-                _island.ShowMessage(new IslandMessage("Kısayol", $"Komut paleti: {PaletteHotkey}", $"{usual} başka programda · değiştirmek için tıkla", Dismissed: ShowHotkeys));
+                // Bir kez söylenir; oturum açılırken kaçmasın diye tıklanana kadar durur.
+                _island.ShowMessage(new IslandMessage("Kısayol", PaletteHotkey, "Komut paletinin yeni tuşu · değiştirmek için tıkla", Sticky: true, Dismissed: ShowHotkeys));
             }
         }
         var taken = rows.Where(r => failed.Contains(r.Id)).Select(r => r.Title).ToList();

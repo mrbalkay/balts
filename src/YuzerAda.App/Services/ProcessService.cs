@@ -46,7 +46,7 @@ internal static class ProcessService
     /// <summary>Programın bütün süreçlerini sonlandırır. Hata yoksa null.</summary>
     public static string? End(ProcessGroup group)
     {
-        var denied = false;
+        var (ended, denied) = (0, 0);
         foreach (var member in group.Members)
         {
             try
@@ -55,17 +55,20 @@ internal static class ProcessService
                 // Liste okunduktan sonra kapanan sürecin numarasını başka bir program almış olabilir.
                 if (process.StartTime.ToFileTimeUtc() != member.Started) continue;
                 process.Kill();
+                ended++;
             }
             catch (Win32Exception)
             {
-                denied = true;
+                denied++;
             }
             catch (Exception e) when (e is ArgumentException or InvalidOperationException)
             {
                 // Zaten kapanmış.
             }
         }
-        return denied ? $"{group.Name} sonlandırılamadı: yönetici yetkisi gerekiyor." : null;
+        return denied == 0 ? null
+            : ended == 0 ? $"{group.Name} sonlandırılamadı: yönetici yetkisi gerekiyor."
+            : $"{group.Name}: {ended} süreç sonlandırıldı, {denied} süreç yönetici yetkisi istiyor.";
     }
 
     [DllImport("ntdll.dll")]

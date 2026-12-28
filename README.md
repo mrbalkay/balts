@@ -47,7 +47,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
   Her widget'ın kendi rengi vardır; hava durumu kartı havaya göre renklenir. Sistem widget'ı işlemcinin son 80 saniyesini
   çizer, dolmaya yaklaşan bellek ve disk önce turuncu, sonra kırmızı olur. Görünüm yalnızca çizimle yapılır (resim ve
   bulanıklık efekti yok), bu yüzden bellek kullanımını artırmaz.
-- **Dünya saatleri:** Seçtiğiniz şehirlerin saati ve buraya göre farkı. "Seç" ile 65 şehirden en çok 12'si eklenir.
+- **Dünya saatleri:** Seçtiğiniz şehirlerin saati ve buraya göre farkı. "Seç" ile 64 şehirden en çok 12'si eklenir.
 - **Döviz ve altın:** TCMB'nin gösterge döviz satış kurları ve önceki iş gününe göre değişimi. Altın, uluslararası ons
   fiyatının TCMB dolar kuruyla karşılığıdır; kuyumcu ve banka fiyatından farklıdır. "Seç" ile 23 seçenekten istedikleriniz gösterilir.
 - **Yapılacaklar:** "yarın 14:30 toplantı", "20 dk sonra çay", "cuma rapor" gibi yazıp Enter'a basın. Saati olan
@@ -80,7 +80,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
   - **Uyandır:** Kapalı bilgisayarı ağdan açar (Wake-on-LAN). `NAS = 00:11:22:33:44:55` ya da cihaz açıkken
     `NAS = 192.168.1.20` yazıp ekleyin, sonra satırına tıklayın. Cihazda Wake-on-LAN açık olmalıdır; aynı yerel ağda çalışır.
 - **Komut paleti (Ctrl+Alt+Boşluk):** Bu tuşu başka bir program kullanıyorsa ada açılışta boş bir tuş
-  (önce Ctrl+Alt+Shift+Boşluk) seçip bir kez haber verir. Ekranın ortasında bir arama kutusu açar. Yazdıkça komutlar, uygulama
+  (önce Ctrl+Alt+Shift+Boşluk) seçip haber verir; haber siz tıklayana kadar durur. Ekranın ortasında bir arama kutusu açar. Yazdıkça komutlar, uygulama
   kısayolları, izlenen sunucular ve ada eylemleri süzülür ("gor yon" → Görev Yöneticisi); Enter çalıştırır.
   Doğrudan komut da yazılır: `25 dk` geri sayım başlatır, `not: …` not ekler, `yap: yarın 14:30 toplantı`
   yapılacak ekler, `ping sunucu`, `dns site.com`, `port sunucu:443`, `tracert sunucu` sonucu Araçlar sekmesinde gösterir.

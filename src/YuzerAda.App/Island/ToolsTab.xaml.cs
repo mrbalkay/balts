@@ -47,6 +47,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private ContextMenu? _serverMenu;
     private bool _searching;
     private ToolsSection? _hosted;
+    private SnippetsView? _snippets;
     private CommandEditWindow? _editor;
 
     public ToolsTab(IslandContext ctx, ServerWatch watch, HttpClient http)
@@ -115,7 +116,12 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
             case ToolsSection.Expiry: { var view = new ExpiryView(_ctx); view.TypingRequested += Type; return view; }
             case ToolsSection.Windows: { var view = new WindowsView(_ctx); view.TypingRequested += Type; return view; }
             case ToolsSection.Processes: return new ProcessesView();
-            case ToolsSection.Snippets: { var view = new SnippetsView(_ctx); view.TypingRequested += Type; return view; }
+            case ToolsSection.Snippets when _snippets is { IsEditing: true }: return _snippets;
+            case ToolsSection.Snippets:
+                _snippets = new SnippetsView(_ctx);
+                _snippets.TypingRequested += Type;
+                _snippets.TypingEnded += () => TypingEnded?.Invoke();
+                return _snippets;
             case ToolsSection.Password: return new PasswordView(_ctx);
             case ToolsSection.Subnet: { var view = new SubnetView(); view.TypingRequested += Type; return view; }
             case ToolsSection.Wake: { var view = new WakeView(_ctx); view.TypingRequested += Type; return view; }

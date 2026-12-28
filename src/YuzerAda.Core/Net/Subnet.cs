@@ -37,7 +37,7 @@ public sealed record Subnet(uint Address, int Prefix)
         return string.Join('\n',
             $"Ağ:        {Text(Network)}/{Prefix}",
             $"Maske:     {Text(Mask)}",
-            $"Ters maske: {Text(~Mask)}",
+            $"Ters:      {Text(~Mask)}",
             Prefix == 32 ? $"Adres:     {Text(First)}" : $"Aralık:    {Text(First)} – {Text(Last)}",
             Prefix >= 31 ? "Yayın:     yok" : $"Yayın:     {Text(Broadcast)}",
             string.Create(Format.Turkish, $"Cihaz:     {Hosts:N0}"),

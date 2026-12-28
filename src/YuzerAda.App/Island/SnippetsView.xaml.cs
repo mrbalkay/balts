@@ -23,6 +23,12 @@ public partial class SnippetsView : UserControl
 
     public event Action? TypingRequested;
 
+    /// <summary>Yazma bitti; ada klavyeyi önceki pencereye geri versin.</summary>
+    public event Action? TypingEnded;
+
+    /// <summary>Yarım kalmış bir metin var; başka bölüme geçince kaybolmasın.</summary>
+    public bool IsEditing => EditView.Visibility == Visibility.Visible;
+
     private List<Snippet> Items => _ctx.Settings.Tools.Snippets;
 
     private void Render(string? status = null)
@@ -70,7 +76,11 @@ public partial class SnippetsView : UserControl
 
     private void OnNew(object sender, RoutedEventArgs e) => Edit(null);
 
-    private void OnCancel(object sender, RoutedEventArgs e) => ShowEditor(false);
+    private void OnCancel(object sender, RoutedEventArgs e)
+    {
+        ShowEditor(false);
+        TypingEnded?.Invoke();
+    }
 
     private void OnSave(object sender, RoutedEventArgs e) => Save();
 
@@ -95,6 +105,7 @@ public partial class SnippetsView : UserControl
         _ctx.Save();
         ShowEditor(false);
         Render("Kaydedildi");
+        TypingEnded?.Invoke();
     }
 
     private void OnBoxPress(object sender, MouseButtonEventArgs e) => TypingRequested?.Invoke();

@@ -86,7 +86,7 @@ public partial class HomeTab : UserControl, IIslandTab
     private void ShowFocus(DateTime now)
     {
         var week = FocusLog.Week(_ctx.Settings.Focus, now);
-        var signature = string.Join('|', week.Select(d => $"{d.Date:d}:{d.Day.Rounds}:{d.Day.Minutes}"));
+        var signature = $"{now:d}|" + string.Join('|', week.Select(d => $"{d.Date:d}:{d.Day.Rounds}:{d.Day.Minutes}"));
         if (signature == _focusShown) return;
         _focusShown = signature;
         var today = FocusLog.On(_ctx.Settings.Focus, now);

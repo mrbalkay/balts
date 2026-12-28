@@ -14,22 +14,26 @@ public static class Snippets
     public const int Limit = 100;
     public const int MaxText = 10_000;
 
-    /// <summary>Aynı adda metin varsa onu değiştirir; ad boşsa metnin ilk satırı ad olur.</summary>
+    /// <summary>Ad boşsa metnin ilk satırı ad olur. Başka bir metnin adı alınmaz; kayıtlı metin sessizce ezilmesin.</summary>
     /// <param name="editing">Düzenlenen metnin eski adı; adı değiştirildiyse eskisi kalmasın.</param>
     public static bool TrySave(List<Snippet> list, string? name, string? text, string? editing, out string error)
     {
         text = (text ?? "").Trim();
         name = string.Join(' ', (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        if (name.Length == 0) name = Title(text);
-        var same = list.Find(s => IsSame(s.Name, name));
         var old = editing is null ? null : list.Find(s => IsSame(s.Name, editing));
+        bool Taken(string n) => list.Exists(s => s != old && IsSame(s.Name, n));
+        if (name.Length == 0)
+        {
+            var title = name = Title(text);
+            for (var i = 2; Taken(name); i++) name = $"{title} ({i})";
+        }
         if (text.Length == 0) error = "Metni yaz.";
         else if (text.Length > MaxText) error = $"Metin en çok {MaxText} karakter olabilir.";
-        else if (old is not null && same is not null && same != old) error = "Bu adda başka bir metin var.";
-        else if ((old ?? same) is { } existing)
+        else if (Taken(name)) error = "Bu adda başka bir metin var.";
+        else if (old is not null)
         {
             error = "";
-            (existing.Name, existing.Text) = (name, text);
+            (old.Name, old.Text) = (name, text);
         }
         else if (list.Count >= Limit) error = $"En çok {Limit} metin saklanabilir.";
         else

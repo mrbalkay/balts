@@ -12,6 +12,7 @@ public static class WorldClock
 {
     public const int Limit = 12;
 
+    // Kiev eski adıyla yazılır: "Europe/Kyiv" 2022'de eklendi, eski Windows 10 tanımayabilir.
     public static IReadOnlyList<City> All { get; } =
     [
         new("Abu Dabi", "Asia/Dubai"), new("Almatı", "Asia/Almaty"), new("Amsterdam", "Europe/Amsterdam"), new("Atina", "Europe/Athens"), new("Bağdat", "Asia/Baghdad"),
@@ -19,7 +20,7 @@ public static class WorldClock
         new("Brüksel", "Europe/Brussels"), new("Buenos Aires", "America/Argentina/Buenos_Aires"), new("Bükreş", "Europe/Bucharest"), new("Chicago", "America/Chicago"),
         new("Delhi", "Asia/Kolkata"), new("Denver", "America/Denver"), new("Doha", "Asia/Qatar"), new("Dubai", "Asia/Dubai"), new("Dublin", "Europe/Dublin"),
         new("Frankfurt", "Europe/Berlin"), new("Hong Kong", "Asia/Hong_Kong"), new("Honolulu", "Pacific/Honolulu"), new("İstanbul", "Europe/Istanbul"), new("Johannesburg", "Africa/Johannesburg"),
-        new("Kahire", "Africa/Cairo"), new("Kiev", "Europe/Kyiv"), new("Kopenhag", "Europe/Copenhagen"), new("Kuala Lumpur", "Asia/Kuala_Lumpur"), new("Lagos", "Africa/Lagos"),
+        new("Kahire", "Africa/Cairo"), new("Kiev", "Europe/Kiev"), new("Kopenhag", "Europe/Copenhagen"), new("Kuala Lumpur", "Asia/Kuala_Lumpur"), new("Lagos", "Africa/Lagos"),
         new("Lizbon", "Europe/Lisbon"), new("Londra", "Europe/London"), new("Los Angeles", "America/Los_Angeles"), new("Madrid", "Europe/Madrid"), new("Meksiko", "America/Mexico_City"),
         new("Miami", "America/New_York"), new("Milano", "Europe/Rome"), new("Moskova", "Europe/Moscow"), new("Mumbai", "Asia/Kolkata"), new("Münih", "Europe/Berlin"),
         new("Nairobi", "Africa/Nairobi"), new("New York", "America/New_York"), new("Oslo", "Europe/Oslo"), new("Paris", "Europe/Paris"), new("Pekin", "Asia/Shanghai"),

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
@@ -12,7 +13,8 @@ public sealed record Bulletin(DateOnly Date, IReadOnlyDictionary<string, decimal
 /// <param name="Change">Önceki iş gününe göre oran; bilinmiyorsa null.</param>
 public sealed record Quote(string Code, string Name, string Price, decimal? Change);
 
-public sealed record Rates(Bulletin Bulletin, Bulletin? Previous, decimal? OunceUsd, DateTimeOffset FetchedAt)
+/// <param name="OunceAt">Altının okunduğu an; döviz listesinin kendi tarihi vardır.</param>
+public sealed record Rates(Bulletin Bulletin, Bulletin? Previous, decimal? OunceUsd, DateTimeOffset? OunceAt)
 {
     private const decimal GramsPerOunce = 31.1034768m;
 
@@ -45,11 +47,11 @@ public sealed class RatesClient(HttpClient http, TimeProvider time)
     {
         var bulletinTask = BulletinAsync(Root + "today.xml", ct);
         var ounceTask = gold ? OunceAsync(ct) : Task.FromResult<decimal?>(null);
-        var (bulletin, ounce) = (await bulletinTask, await ounceTask);
+        var (bulletin, ounce) = ((await bulletinTask).Value, await ounceTask);
         if ((bulletin ?? Last?.Bulletin) is not { } current) return false;
         // Yeni liste günde bir kez çıkar; önceki gün yalnızca o zaman aranır.
         var previous = Last is { Previous: not null } last && last.Bulletin.Date == current.Date ? last.Previous : await PreviousAsync(current.Date, ct);
-        Last = new Rates(current, previous, ounce ?? Last?.OunceUsd, bulletin is null ? Last!.FetchedAt : time.GetUtcNow());
+        Last = new Rates(current, previous, ounce ?? Last?.OunceUsd, ounce is null ? Last?.OunceAt : time.GetUtcNow());
         return bulletin is not null && (!gold || ounce is not null);
     }
 
@@ -61,12 +63,14 @@ public sealed class RatesClient(HttpClient http, TimeProvider time)
             var day = date.AddDays(-back);
             if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
             var url = Root + day.ToString("yyyyMM'/'ddMMyyyy", CultureInfo.InvariantCulture) + ".xml";
-            if (await BulletinAsync(url, ct) is { } found && found.Date < date) return found;
+            var (found, isMissing) = await BulletinAsync(url, ct);
+            // Geçici hata tatil sayılmaz: bir önceki günle karşılaştırmak yanlış yüzde gösterirdi. Sonraki yenilemede yeniden denenir.
+            if (!isMissing) return found is not null && found.Date < date ? found : null;
         }
         return null;
     }
 
-    private Task<Bulletin?> BulletinAsync(string url, CancellationToken ct) => TryAsync(url, stream =>
+    private Task<(Bulletin? Value, bool IsMissing)> BulletinAsync(string url, CancellationToken ct) => TryAsync(url, stream =>
     {
         using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, MaxCharactersInDocument = 1_000_000 });
         return Parse(XDocument.Load(reader));
@@ -77,7 +81,7 @@ public sealed class RatesClient(HttpClient http, TimeProvider time)
         using var json = JsonDocument.Parse(stream);
         var price = json.RootElement.GetProperty("price").GetDecimal();
         return price > 0 ? new Bulletin(default, new Dictionary<string, decimal> { [Currencies.Ounce] = price }) : null;
-    }, ct))?.Selling[Currencies.Ounce];
+    }, ct)).Value?.Selling[Currencies.Ounce];
 
     public static Bulletin? Parse(XDocument document)
     {
@@ -95,19 +99,20 @@ public sealed class RatesClient(HttpClient http, TimeProvider time)
     private static decimal? Number(XElement e, string name) =>
         decimal.TryParse(((string?)e.Element(name))?.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : null;
 
-    private async Task<Bulletin?> TryAsync(string url, Func<Stream, Bulletin?> parse, CancellationToken ct)
+    /// <summary>IsMissing: sunucu yanıt verdi, sayfa yok (404).</summary>
+    private async Task<(Bulletin? Value, bool IsMissing)> TryAsync(string url, Func<Stream, Bulletin?> parse, CancellationToken ct)
     {
         try
         {
             using var response = await http.GetAsync(url, ct);
-            if (!response.IsSuccessStatusCode) return null;
+            if (!response.IsSuccessStatusCode) return (null, response.StatusCode == HttpStatusCode.NotFound);
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            return parse(stream);
+            return (parse(stream), false);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or XmlException
             or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            return null;
+            return (null, false);
         }
     }
 }

@@ -144,7 +144,9 @@ function Island { @([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada" }
 
 (New-Object -ComObject Shell.Application).MinimizeAll()
 $firstTexts = ""
-if ($Part -eq 7) { foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $firstTexts += Texts; if ($firstTexts -match "Komut paleti:") { Shot "0-kisayol"; break } } }
+if ($Part -eq 7) { foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $firstTexts += Texts; if ($firstTexts -match "Komut paletinin yeni tuşu") { Shot "0-kisayol"; break } }
+  Click $mid 26; Start-Sleep 3; $hotkeysOpen = @([Smoke.Win]::Titles($p.Id)) -contains "Kısayol tuşları"; Shot "0b-kisayollar"
+  Key 0x12, 0x73; Away } # Alt+F4
 Start-Sleep 10
 Check "açık kalıyor" (-not $p.HasExited)
 Check "ada görünüyor" (Island)
@@ -485,7 +487,7 @@ Check "paletten gelen not adada yazınca kaybolmuyor" ($notes -match "sonradan g
 [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Away
 [Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1
 Tab 5
-Drag ($mid - 150) 200 300 560
+Drag ($mid - 150) 173 300 560
 Shot "13d-disari"
 Drop
 $o = Own "Notes"; Write-Host "çıkan widget: $($o.X), $($o.Y)"
@@ -810,7 +812,8 @@ function Send($keys) { [System.Windows.Forms.SendKeys]::SendWait($keys); Start-S
 # Paletin tuşu açılıştan önce başka bir programa verilmişti.
 Write-Host "palet tuşu: $((Saved).Tools.Hotkeys.palette)"
 Check "dolu palet kısayolu yerine boş bir tuş saklanıyor" ((Saved).Tools.Hotkeys.palette -eq "Ctrl+Alt+Shift+Space")
-Check "yeni palet kısayolu adada haber veriliyor" ($firstTexts -match "Komut paleti: Ctrl\+Alt\+Shift\+Boşluk")
+Check "yeni palet kısayolu adada haber veriliyor" ($firstTexts -match "Ctrl\+Alt\+Shift\+Boşluk\|Komut paletinin yeni tuşu")
+Check "habere tıklayınca kısayollar penceresi açılıyor" $hotkeysOpen
 Key 0x11, 0x12, 0x10, 0x20; Start-Sleep 2
 Check "palet yeni tuşla açılıyor" (@([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada Komut Paleti")
 Send "{ESC}"; Start-Sleep 1
@@ -832,7 +835,7 @@ PressButton "Belleğe göre sırala"; Start-Sleep 1; Shot "30c-bellek"
 PressButton "Metinler"; PressButton "Yeni metin"; Send "Kapanis"; Send "{TAB}"; Send "Saygilarimla {{}tarih{}}"; Shot "31a-metin"
 Send "^{ENTER}"; Start-Sleep 1; $t = Texts; Shot "31b-metinler"
 Check "hazır metin kaydediliyor" (@((Saved).Tools.Snippets)[0].Name -eq "Kapanis" -and $t -match "Kapanis")
-Send "{ESC}"; Away; Start-Sleep 1
+Away; Start-Sleep 1; Check "metin kaydedilince ada klavyeyi bırakıp kapanıyor" ((PillWidth) -lt 230)
 Key 0x11, 0x12, 0x10, 0x20; Start-Sleep 2; Send "kapanis"; Shot "31c-palet"; Send "{ENTER}"; Start-Sleep 1
 $clip = Get-Clipboard -Raw; Write-Host "pano: $clip"
 Check "metin paletten kopyalanıyor, tarih yazılıyor" ($clip -match "^Saygilarimla $((Get-Date).ToString('dd\.MM\.yyyy'))$")

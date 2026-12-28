@@ -15,7 +15,7 @@ public partial class RatesWidget : UserControl
 
     // Ada her açıldığında yeniden indirilmesin diye uygulama boyunca yaşar.
     private static RatesClient? _client;
-    private static long _askedAt = long.MinValue / 2;
+    private static long? _askedAt;
     private static bool _isComplete;
     private static Task? _asking;
 
@@ -37,29 +37,28 @@ public partial class RatesWidget : UserControl
         Unloaded += (_, _) => _timer.Stop();
     }
 
+    private static bool IsAsking => _asking is { IsCompleted: false };
+
     private bool WantsGold => _settings.Currencies.Any(Currencies.IsGold);
 
     private async Task RefreshAsync(bool now)
     {
         Render();
-        var age = TimeSpan.FromMilliseconds(Environment.TickCount64 - _askedAt);
-        if (_asking is null && (now || age >= (_isComplete ? Normal : Retry))) _asking = AskAsync(WantsGold);
-        if (_asking is not { } asking) return;
+        var isDue = _askedAt is not { } at || Environment.TickCount64 - at >= (_isComplete ? Normal : Retry).TotalMilliseconds;
+        if (!IsAsking && (now || isDue)) _asking = AskAsync(WantsGold);
+        if (_asking is not { IsCompleted: false } asking)
+        {
+            if (now || isDue) Render();
+            return;
+        }
         await asking; // Adadaki ve masaüstündeki kopya aynı isteği bekler.
         Render();
     }
 
     private static async Task AskAsync(bool gold)
     {
-        try
-        {
-            _askedAt = Environment.TickCount64;
-            _isComplete = await _client!.RefreshAsync(gold);
-        }
-        finally
-        {
-            _asking = null;
-        }
+        _askedAt = Environment.TickCount64;
+        _isComplete = await _client!.RefreshAsync(gold);
     }
 
     private void Render()
@@ -67,12 +66,12 @@ public partial class RatesWidget : UserControl
         Rows.Children.Clear();
         if (_client!.Last is not { } rates)
         {
-            SourceText.Text = _asking is null && _askedAt > 0 ? "Kurlar alınamadı, yeniden denenecek" : "Yükleniyor…";
+            SourceText.Text = !IsAsking && _askedAt is not null ? "Kurlar alınamadı, yeniden denenecek" : "Yükleniyor…";
             return;
         }
         foreach (var quote in rates.Quotes(_settings.Currencies)) Rows.Children.Add(Row(quote));
         var day = $"TCMB {rates.Bulletin.Date.ToString("d MMMM", Format.Turkish)}";
-        SourceText.Text = !WantsGold ? day : $"{day} · altın {rates.FetchedAt.ToLocalTime().ToString("HH:mm", Format.Turkish)}";
+        SourceText.Text = !WantsGold || rates.OunceAt is not { } read ? day : $"{day} · altın {read.ToLocalTime().ToString("HH:mm", Format.Turkish)}";
         SourceText.ToolTip = "Döviz: TCMB gösterge niteliğindeki satış kuru, iş günlerinde 15.30'da yenilenir.\nAltın: uluslararası ons fiyatının TCMB dolar kuruyla karşılığı; kuyumcu ve banka fiyatı farklıdır.\nYüzde: önceki iş gününe göre değişim.";
         if (Rows.Children.Count == 0) SourceText.Text = "“Seç” ile kur ekle.";
     }
@@ -110,7 +109,7 @@ public partial class RatesWidget : UserControl
         EditButton.Content = on ? "Tamam" : "Seç";
         if (on) ShowChoices();
         // Altın yeni seçildiyse fiyatı hemen okunur.
-        else await RefreshAsync(WantsGold && _client!.Last?.OunceUsd is null);
+        else await RefreshAsync(WantsGold && (_client!.Last?.OunceAt is not { } read || DateTimeOffset.UtcNow - read >= Normal));
     }
 
     private void ShowChoices()

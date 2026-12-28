@@ -138,11 +138,11 @@ public class SnippetTests
     private readonly List<Snippet> _list = [];
 
     [Fact]
-    public void Save_AddsReplacesAndRenames()
+    public void Save_AddsEditsAndRenames()
     {
         Assert.True(Snippets.TrySave(_list, " İmza  metni ", " Saygılar\nBT ", null, out _));
         Assert.Equal(("İmza metni", "Saygılar\nBT"), (_list[0].Name, _list[0].Text));
-        Assert.True(Snippets.TrySave(_list, "İmza metni", "Yeni", null, out _));
+        Assert.True(Snippets.TrySave(_list, "İmza metni", "Yeni", "İmza metni", out _));
         Assert.Equal("Yeni", Assert.Single(_list).Text);
         Assert.True(Snippets.TrySave(_list, "Kapanış", "Yeni", "İmza metni", out _));
         Assert.Equal("Kapanış", Assert.Single(_list).Name);
@@ -157,6 +157,8 @@ public class SnippetTests
         Snippets.TrySave(_list, "a", "1", null, out _);
         Snippets.TrySave(_list, "b", "2", null, out _);
         Assert.False(Snippets.TrySave(_list, "a", "2", "b", out _));
+        Assert.False(Snippets.TrySave(_list, "A", "yeni", null, out error)); // Yeni metin eskisini ezmez.
+        Assert.Equal("Bu adda başka bir metin var.", error);
         Assert.Equal("1", _list[0].Text);
     }
 
@@ -165,6 +167,12 @@ public class SnippetTests
     {
         Snippets.TrySave(_list, "", "Merhaba,\ndevamı", null, out _);
         Assert.Equal("Merhaba,", _list[0].Name);
+        // Aynı selamla başlayan ikinci metin birincinin yerine geçmez.
+        Assert.True(Snippets.TrySave(_list, "", "Merhaba,\nbaşka", null, out _));
+        Assert.True(Snippets.TrySave(_list, " ", "Merhaba,\nüçüncü", null, out _));
+        Assert.Equal(["Merhaba,", "Merhaba, (2)", "Merhaba, (3)"], _list.Select(s => s.Name));
+        Assert.True(Snippets.TrySave(_list, "", "Merhaba,\ndüzenlendi", "Merhaba,", out _));
+        Assert.Equal(("Merhaba,", "Merhaba,\ndüzenlendi", 3), (_list[0].Name, _list[0].Text, _list.Count));
     }
 
     [Fact]
@@ -289,11 +297,13 @@ public class RatesTests
     {
         public Dictionary<string, string> Pages { get; } = [];
         public List<string> Asked { get; } = [];
+        public HashSet<string> Broken { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var url = request.RequestUri!.AbsoluteUri;
             Asked.Add(url);
+            if (Broken.Contains(url)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
             return Task.FromResult(Pages.TryGetValue(url, out var body)
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) } : new HttpResponseMessage(HttpStatusCode.NotFound));
         }
@@ -304,7 +314,9 @@ public class RatesTests
     private readonly Stub _web = new();
     private readonly RatesClient _client;
 
-    public RatesTests() => _client = new RatesClient(new HttpClient(_web), new FakeTimeProvider());
+    private readonly FakeTimeProvider _time = new();
+
+    public RatesTests() => _client = new RatesClient(new HttpClient(_web), _time);
 
     [Fact]
     public async Task Refresh_ReadsPricesChangeAndGold()
@@ -325,6 +337,38 @@ public class RatesTests
         _web.Asked.Clear();
         Assert.True(await _client.RefreshAsync(false));
         Assert.Equal([Today], _web.Asked);
+    }
+
+    [Fact]
+    public async Task BrokenPreviousDay_IsRetried_NotTakenForAHoliday()
+    {
+        const string friday = "https://www.tcmb.gov.tr/kurlar/202612/25122026.xml";
+        _web.Pages[Today] = Xml("28.12.2026", "51.0000");
+        _web.Pages[friday] = Xml("25.12.2026", "50.0000");
+        _web.Pages["https://www.tcmb.gov.tr/kurlar/202612/24122026.xml"] = Xml("24.12.2026", "40.0000");
+        _web.Broken.Add(friday);
+        await _client.RefreshAsync(false);
+        Assert.Null(_client.Last!.Quotes(["USD"])[0].Change);
+        _web.Broken.Clear();
+        await _client.RefreshAsync(false);
+        Assert.Equal(0.02m, _client.Last!.Quotes(["USD"])[0].Change);
+    }
+
+    [Fact]
+    public async Task GoldTime_IsWhenGoldWasRead()
+    {
+        _web.Pages[Today] = Xml("28.12.2026", "51.0000");
+        _web.Pages[Gold] = """{"price":3000}""";
+        await _client.RefreshAsync(true);
+        var read = _time.GetUtcNow();
+        _time.Advance(TimeSpan.FromHours(5));
+        _web.Broken.Add(Gold);
+        await _client.RefreshAsync(true);
+        Assert.Equal((3000m, read), (_client.Last!.OunceUsd!.Value, _client.Last.OunceAt));
+        _web.Broken.Clear();
+        _web.Broken.Add(Today);
+        await _client.RefreshAsync(true);
+        Assert.Equal(_time.GetUtcNow(), _client.Last!.OunceAt);
     }
 
     [Fact]

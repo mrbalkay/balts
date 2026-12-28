@@ -545,7 +545,7 @@ public partial class IslandWindow : Window
     private void RenderMessage(IslandMessage message)
     {
         _shownMessage = message;
-        MessageIcon.Text = message.App == "Süre takibi" ? "\uE72E" : message.Sticky ? "\uE916" : MailRules.IsMail(message.App) ? "\uE715" : message.App == "Takvim" ? "\uE787" : message.App == "Kısayol" ? "\uE765" : "\uE8BD";
+        MessageIcon.Text = message.App == "Süre takibi" ? "\uE72E" : message.App == "Kısayol" ? "\uE765" : message.Sticky ? "\uE916" : MailRules.IsMail(message.App) ? "\uE715" : message.App == "Takvim" ? "\uE787" : "\uE8BD";
         MessageApp.Text = message.App;
         MessageTitle.Text = message.Title;
         MessageText.Text = message.Text;
