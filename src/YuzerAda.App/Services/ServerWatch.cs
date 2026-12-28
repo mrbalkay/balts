@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.IO;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -28,6 +29,10 @@ public sealed class ServerWatch : IDisposable
     private readonly SemaphoreSlim _wake = new(0);
     // Aynı beklenmeyen hata her turda yeniden yazılıp günlüğü doldurmasın.
     private readonly ConcurrentDictionary<(string Address, Type Error), bool> _logged = new();
+    private static readonly TimeSpan SaveInterval = TimeSpan.FromMinutes(5);
+    private static readonly string HistoryFile = Path.Combine(Log.Folder, "gecmis.json");
+    private readonly Lock _writing = new();
+    private long _savedAt = Environment.TickCount64;
     private bool _started;
     private bool _disposed;
 
@@ -35,6 +40,42 @@ public sealed class ServerWatch : IDisposable
     {
         _settings = settings;
         Board.Sync(settings.Monitors);
+        History = LoadHistory();
+        History.Keep(settings.Monitors.Select(m => m.Address));
+    }
+
+    /// <summary>Son 30 günün yoklamaları ve kesintileri. Yalnızca arayüz iş parçacığından kullanılır.</summary>
+    public UptimeLog History { get; }
+
+    private static UptimeLog LoadHistory()
+    {
+        try
+        {
+            return UptimeLog.Load(File.Exists(HistoryFile) ? File.ReadAllText(HistoryFile) : null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Sunucu geçmişi okunamadı", e);
+            return new UptimeLog();
+        }
+    }
+
+    /// <summary>Yarım dosya kalmasın diye önce geçici dosyaya yazar.</summary>
+    private void WriteHistory(string json)
+    {
+        try
+        {
+            lock (_writing)
+            {
+                Directory.CreateDirectory(Log.Folder);
+                File.WriteAllText(HistoryFile + ".tmp", json);
+                File.Move(HistoryFile + ".tmp", HistoryFile, overwrite: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Sunucu geçmişi yazılamadı", e);
+        }
     }
 
     /// <summary>Yalnızca arayüz iş parçacığından okunur.</summary>
@@ -59,6 +100,7 @@ public sealed class ServerWatch : IDisposable
     {
         if (_disposed) return;
         Board.Sync(_settings.Monitors);
+        History.Keep(_settings.Monitors.Select(m => m.Address));
         Changed?.Invoke();
         Wake();
     }
@@ -69,6 +111,7 @@ public sealed class ServerWatch : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        WriteHistory(History.Save());
         _stop.Cancel();
         _stop.Dispose();
     }
@@ -124,12 +167,22 @@ public sealed class ServerWatch : IDisposable
     {
         if (_disposed) return;
         List<MonitorEvent> changes = [];
+        // Bu bilgisayarın ağı yokken sunucuların durumu bilinmez; geçmişe kesinti yazılmaz.
+        var online = NetworkInterface.GetIsNetworkAvailable();
+        var (now, gap) = (DateTimeOffset.UtcNow, TimeSpan.FromSeconds(Math.Max(MinIntervalSeconds, _settings.MonitorIntervalSeconds) * 3 + 60));
         for (var i = 0; i < targets.Length; i++)
         {
             var (target, address) = targets[i];
             // Yoklama sürerken adresi değiştirilmiş hedefin sonucu eski adrese aittir. Silinen hedefi pano kendisi yok sayar.
             if (target.Address != address) continue;
             if (Board.Report(target, results[i]) is { } change) changes.Add(change);
+            if (online && Board.Entries.FirstOrDefault(e => ReferenceEquals(e.Target, target)) is { } entry) History.Add(entry, results[i], now, gap);
+        }
+        if (changes.Count > 0 || Environment.TickCount64 - _savedAt > SaveInterval.TotalMilliseconds)
+        {
+            _savedAt = Environment.TickCount64;
+            var json = History.Save();
+            _ = Task.Run(() => WriteHistory(json));
         }
         if (changes.Count > 0) Events?.Invoke(changes);
         Changed?.Invoke();

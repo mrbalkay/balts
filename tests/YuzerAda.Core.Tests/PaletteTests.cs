@@ -86,10 +86,21 @@ public class AppActionTests
             "tools:subnet|Alt ağ hesapla",
             "tools:wake|Bilgisayar uyandır (Wake-on-LAN)",
             "watch:check|Sunucuları şimdi denetle",
+            "tools:remote|Uzak bağlantılar (RDP, SSH)",
+            "tools:health|Sunucu sağlığı: disk, bellek, hizmet",
+            "shot:region|Ekran görüntüsü: bölge seç",
+            "shot:window|Ekran görüntüsü: etkin pencere",
+            "shot:screen|Ekran görüntüsü: tam ekran",
+            "shot:last|Ekran görüntüsü: son bölge",
+            "shot:all|Ekran görüntüsü: bütün ekranlar",
+            "tools:shots|Ekran görüntüsü ayarları",
             "agenda|Takvim: randevular",
             "world|Dünya saatleri",
             "rates|Döviz ve altın",
             "ip:copy|IP adresimi kopyala",
+            "settings:export|Ayarları yedekle…",
+            "settings:import|Ayarları yedekten geri yükle…",
+            "update|Güncellemeyi denetle",
             "look|Görünümü düzenle…",
             "hotkeys|Kısayol tuşlarını düzenle…",
         ];
@@ -97,7 +108,7 @@ public class AppActionTests
     }
 
     [Fact]
-    public void Ids_AreUnique() => Assert.Equal(35, AppActions.All.Select(a => a.Id).Distinct().Count());
+    public void Ids_AreUnique() => Assert.Equal(46, AppActions.All.Select(a => a.Id).Distinct().Count());
 
     [Fact]
     public void Find_ReturnsTheAction_OrNull()
@@ -109,14 +120,14 @@ public class AppActionTests
     }
 
     [Fact]
-    public void OnlyThePalette_HasADefaultHotkey() =>
+    public void OnlyThePaletteAndScreenshots_HaveDefaultHotkeys() =>
         Assert.Equal(
-            ["palette=Ctrl+Alt+Space"],   // ada kısayolu isteğe bağlıdır; başka programların tuşunu almasın
+            ["palette=Ctrl+Alt+Space", "shot:region=PrintScreen", "shot:window=Alt+PrintScreen", "shot:screen=Ctrl+PrintScreen", "shot:last=Shift+PrintScreen"],   // ada kısayolu isteğe bağlıdır; başka programların tuşunu almasın
             AppActions.All.Where(a => a.DefaultHotkey != "").Select(a => $"{a.Id}={a.DefaultHotkey}"));
 
     [Fact]
-    public void OnlyHotkeyEditor_IsNotBindable() =>
-        Assert.Equal(["hotkeys"], AppActions.All.Where(a => !a.Bindable).Select(a => a.Id));
+    public void HotkeyEditorBackupAndUpdate_AreNotBindable() =>
+        Assert.Equal(["settings:export", "settings:import", "update", "hotkeys"], AppActions.All.Where(a => !a.Bindable).Select(a => a.Id));
 
     [Fact]
     public void EveryAction_HasTwoToFiveKeywords() =>

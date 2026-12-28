@@ -207,7 +207,10 @@ public class HotkeyGestureTests
     [InlineData("F24")]
     [InlineData("Shift+F13")]
     [InlineData("Ctrl+F24")]
-    public void IsValid_NeedsCtrlAltOrWin_ExceptF13ToF24(string text) => Assert.True(Parse(text).IsValid);
+    [InlineData("PrintScreen")]
+    [InlineData("Shift+PrintScreen")]
+    [InlineData("Alt+PrintScreen")]
+    public void IsValid_NeedsCtrlAltOrWin_ExceptKeysThatTypeNothing(string text) => Assert.True(Parse(text).IsValid);
 
     [Theory]
     [InlineData("A")]
@@ -217,7 +220,6 @@ public class HotkeyGestureTests
     [InlineData("Shift+F12")]
     [InlineData("Shift+VK136")]
     [InlineData("Shift+Delete")]
-    [InlineData("PrintScreen")]
     public void IsValid_RejectsBareAndShiftOnlyKeys(string text) => Assert.False(Parse(text).IsValid);
 
     [Theory]
@@ -340,7 +342,7 @@ public class HotkeyGestureTests
 
     private static bool ExpectedValid(int modifiers, int key) =>
         key is >= 1 and <= 254 && !IsModifierKey(key)
-        && ((modifiers & 0b1011) != 0 || key is >= 0x7C and <= 0x87)
+        && ((modifiers & 0b1011) != 0 || key is >= 0x7C and <= 0x87 or 0x2C)
         && !ReservedByWindows.Contains((modifiers, key));
 
     private static IEnumerable<HotkeyGesture> EveryGesture()

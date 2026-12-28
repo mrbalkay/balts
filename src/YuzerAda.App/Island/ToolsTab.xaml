@@ -14,6 +14,9 @@
             <Button Style="{StaticResource Chip}" Content="Parola" ToolTip="Parola üretici" Click="OnSection" />
             <Button Style="{StaticResource Chip}" Content="Alt ağ" ToolTip="Alt ağ hesaplayıcı" Click="OnSection" />
             <Button Style="{StaticResource Chip}" Content="Uyandır" ToolTip="Kapalı bilgisayarı ağdan aç (Wake-on-LAN)" Click="OnSection" />
+            <Button Style="{StaticResource Chip}" Content="Bağlan" AutomationProperties.Name="Uzak bağlantılar" ToolTip="Uzak masaüstü ve SSH bağlantıları" Click="OnSection" />
+            <Button Style="{StaticResource Chip}" Content="Sağlık" AutomationProperties.Name="Sunucu sağlığı" ToolTip="Sunucuların diski, belleği ve durmuş hizmetleri" Click="OnSection" />
+            <Button Style="{StaticResource Chip}" Content="Ekran" AutomationProperties.Name="Ekran görüntüsü" ToolTip="Ekran görüntüsü al ve ayarla" Click="OnSection" />
         </WrapPanel>
         <Grid>
             <DockPanel x:Name="ServersView" LastChildFill="True">

@@ -9,6 +9,8 @@ public enum HotkeyModifiers { None = 0, Alt = 1, Control = 2, Shift = 4, Win = 8
 /// <summary>Genel kısayol: değiştirici tuşlar ve bir Windows sanal tuş kodu.</summary>
 public readonly record struct HotkeyGesture(HotkeyModifiers Modifiers, int Key)
 {
+    private const int PrintScreen = 0x2C;
+
     /// <summary>Windows'un kendine ayırdığı ya da kullanıcıyı kilitleyecek birleşimler.</summary>
     private static readonly HashSet<HotkeyGesture> Reserved =
     [
@@ -47,10 +49,10 @@ public readonly record struct HotkeyGesture(HotkeyModifiers Modifiers, int Key)
         KeyNames.Turkish(Key)
         ?? (keyName?.Invoke(Key) is { } name && !string.IsNullOrWhiteSpace(name) ? name : $"Tuş {Key.ToString(CultureInfo.InvariantCulture)}"));
 
-    /// <summary>Genel kısayol olarak kaydedilebilir mi? Tek başına ya da yalnızca Shift ile basılan tuşlar yazmayı bozar.</summary>
+    /// <summary>Genel kısayol olarak kaydedilebilir mi? Tek başına ya da yalnızca Shift ile basılan tuşlar yazmayı bozar; F13-F24 ve PrintScreen yazı yazmaz.</summary>
     public bool IsValid =>
         Key is >= 1 and <= 254 && !KeyNames.IsModifier(Key) && (Modifiers & ~KeyNames.AllModifiers) == 0
-        && ((Modifiers & ~HotkeyModifiers.Shift) != 0 || Key is >= 0x7C and <= 0x87)
+        && ((Modifiers & ~HotkeyModifiers.Shift) != 0 || Key is >= 0x7C and <= 0x87 or PrintScreen)
         && !Reserved.Contains(this);
 
     /// <summary>Kaydedilebilir ama sorun çıkarabilecek birleşim için uyarı; yoksa null.</summary>

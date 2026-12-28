@@ -1,0 +1,76 @@
+<Window x:Class="YuzerAda.App.Capture.EditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:YuzerAda.App.Capture"
+        Title="Ekran görüntüsü" MinWidth="760" MinHeight="360" WindowStartupLocation="CenterScreen" ShowInTaskbar="True"
+        Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="13" PreviewKeyDown="OnKey" UseLayoutRounding="True">
+    <Window.Background>
+        <SolidColorBrush Color="{DynamicResource PanelColor}" />
+    </Window.Background>
+    <Window.Resources>
+        <Style x:Key="Tool" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinWidth" Value="32" />
+            <Setter Property="Margin" Value="0,0,2,0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Back" Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Command" TargetType="Button" BasedOn="{StaticResource Tool}">
+            <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="10">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <StackPanel x:Name="Tools" Orientation="Horizontal" />
+            <Rectangle Width="1" Margin="6,4" Fill="{DynamicResource LineBrush}" />
+            <StackPanel x:Name="Colors" Orientation="Horizontal" VerticalAlignment="Center" />
+            <Slider x:Name="WidthSlider" Minimum="1" Maximum="14" Width="90" Margin="8,0" VerticalAlignment="Center" Focusable="False"
+                    IsSnapToTickEnabled="True" TickFrequency="1" ToolTip="Kalınlık ve yazı boyutu" AutomationProperties.Name="Kalınlık" ValueChanged="OnWidth" />
+            <Rectangle Width="1" Margin="6,4" Fill="{DynamicResource LineBrush}" />
+            <Button x:Name="UndoButton" Style="{StaticResource Tool}" FontFamily="Segoe MDL2 Assets" Content="&#xE7A7;" ToolTip="Geri al (Ctrl+Z)" AutomationProperties.Name="Geri al" Click="OnUndo" />
+            <Button x:Name="RedoButton" Style="{StaticResource Tool}" FontFamily="Segoe MDL2 Assets" Content="&#xE7A6;" ToolTip="Yinele (Ctrl+Y)" AutomationProperties.Name="Yinele" Click="OnRedo" />
+            <Button x:Name="DeleteButton" Style="{StaticResource Tool}" FontFamily="Segoe MDL2 Assets" Content="&#xE74D;" ToolTip="Seçili işareti sil (Delete)" AutomationProperties.Name="Seçili işareti sil" Click="OnDelete" />
+        </WrapPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource Command}" Content="Yazdır" ToolTip="Ctrl+P" Click="OnPrint" />
+                <Button Style="{StaticResource Command}" Content="Outlook'a ekle" ToolTip="Kaydeder ve ekli yeni e-posta açar" Click="OnMail" />
+                <Button Style="{StaticResource Command}" Content="Farklı kaydet…" ToolTip="Ctrl+Shift+S" Click="OnSaveAs" />
+                <Button Style="{StaticResource Command}" Content="Kaydet" ToolTip="Ekran görüntüsü klasörüne (Ctrl+S)" Click="OnSave" />
+                <Button Style="{StaticResource Command}" Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource PanelTextBrush}" Content="Kopyala" ToolTip="Panoya (Ctrl+C)" Click="OnCopy" />
+            </StackPanel>
+            <TextBlock x:Name="Status" Foreground="{DynamicResource MutedBrush}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <Border Background="{DynamicResource LineBrush}" CornerRadius="8">
+            <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="8"
+                          SizeChanged="OnRoomChanged" PreviewMouseWheel="OnWheel">
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <local:ShotCanvas x:Name="Canvas" Cursor="Cross" AutomationProperties.Name="Görüntü" />
+                    <TextBox x:Name="TextEntry" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" MinWidth="40" Padding="0" BorderThickness="1"
+                             FontFamily="Segoe UI" FontWeight="SemiBold" AcceptsReturn="False" AutomationProperties.Name="Görüntüye yazılacak metin"
+                             PreviewKeyDown="OnTextKey" LostKeyboardFocus="OnTextLeft" />
+                </Grid>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</Window>

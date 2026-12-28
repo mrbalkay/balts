@@ -65,6 +65,24 @@ if ($Part -eq 7) {
   $holder = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "hold-hotkey.ps1")
   Start-Sleep 5
 }
+if ($Part -eq 8) {
+  # Uzaktan yönetim: sunucuların yaptığı gibi açılır; aynı makineye hem yerel yoldan hem WinRM ile bağlanılır.
+  powershell -NoProfile -Command "Enable-PSRemoting -Force -SkipNetworkProfileCheck" | Out-Null
+  $settings.Tools = @{ EventAlerts = "Off"; MonitorIntervalSeconds = 10; HealthDiskPercent = 95
+    Monitors = @(@{ Name = "Yerel"; Address = "127.0.0.1" }, @{ Name = "Kapali"; Address = "127.0.0.1:9" })
+    HealthServers = @("localhost", $env:COMPUTERNAME, "yok-boyle-sunucu") }
+  # Uygulama kendi klasöründen çalışır; güncelleme yayını yereldedir ve dosyası bir bayt farklıdır.
+  $home8 = Join-Path $env:TEMP "ada8"; $feed = Join-Path $env:TEMP "yayin8"; New-Item -ItemType Directory -Force $home8, $feed | Out-Null
+  Copy-Item $Exe "$home8\YuzerAda.exe"; Copy-Item $Exe "$feed\YuzerAda.exe"; [IO.File]::AppendAllText("$feed\YuzerAda.exe", "x"); $Exe = "$home8\YuzerAda.exe"
+  $newHash = (Get-FileHash "$feed\YuzerAda.exe").Hash.ToLower()
+  @{ tag_name = "v99.0.0"; draft = $false; prerelease = $false; body = "Deneme yayını"; assets = @(@{ name = "YuzerAda.exe"; size = (Get-Item "$feed\YuzerAda.exe").Length
+    digest = "sha256:$newHash"; browser_download_url = "http://127.0.0.1:8799/YuzerAda.exe" }) } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM "$feed\latest.json"
+  $server = Start-Process python -PassThru -WindowStyle Hidden -RedirectStandardError "$feed\istek.txt" -ArgumentList "-m", "http.server", "8799", "--bind", "127.0.0.1", "--directory", $feed
+  $env:YUZERADA_UPDATE_TEST = "http://127.0.0.1:8799/latest.json"
+  # PrintScreen'i başka bir program (Greenshot gibi) tutsun.
+  $holder = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "hold-hotkey.ps1"), "-Mods", "0", "-Vk", "44"
+  Start-Sleep 5
+}
 $settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
 # Bildirim izni: gerçek kullanımda bunu kullanıcı Windows ayarlarından verir.
@@ -159,7 +177,7 @@ function QuietMode {
   powershell -NoProfile -Command '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "$([Windows.UI.Notifications.ToastNotificationManager]::GetDefault().NotificationMode)"'
 }
 Write-Host "bildirim kipi: $(QuietMode)"
-if ($Part -notin 3, 5, 6, 7 -and (QuietMode) -ne "Unrestricted") {
+if ($Part -notin 3, 5, 6, 7, 8 -and (QuietMode) -ne "Unrestricted") {
   Toast "Sessiz bildirim" "Rahatsız Etmeyin açık"
   $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }
   Check "Rahatsız Etmeyin açıkken gösterilmiyor" ($h -lt 230)
@@ -308,6 +326,7 @@ Shot "7-gezgin-yeniden"
 Check "Gezgin yeniden başlayınca widget'lar" ((Widgets) -eq 5 -and (OnTop "System"))
 Check "sonunda hâlâ açık" (-not $p.HasExited)
 
+Check "PrintScreen tuşları boşsa varsayılanlar kalıyor" (-not ((Get-Content -Raw (Join-Path $data "settings.json")) -match "shot:region"))
 }
 elseif ($Part -eq 2) {
 # Gerçek Chrome bildirimi: site izni ilkeyle verilir, sayfa bildirimi kendisi gönderir.
@@ -884,6 +903,111 @@ Check "biten tur sayılıyor" ($t -match "Bugün 3 tur · 51 dk" -and (Saved).Fo
 PressButton "Sıradaki"; PressButton "Sıradaki"; Start-Sleep 1
 Check "atlanan tur sayılmıyor" ((Saved).Focus.((Get-Date).ToString("yyyy-MM-dd")).Rounds -eq 3)
 PressButton "İptal"; Away
+}
+
+elseif ($Part -eq 8) {
+# Dördüncü paket: ekran görüntüsü, sunucu geçmişi, uzak bağlantılar, sunucu sağlığı, ayar yedeği, güncelleme.
+function Saved { Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json }
+function WaitText($seconds, $pattern) { foreach ($i in 1..$seconds) { $t = Texts; if ($t -match $pattern) { return $t }; Start-Sleep 1 }; $t }
+function Send($keys) { [System.Windows.Forms.SendKeys]::SendWait($keys); Start-Sleep -Milliseconds 700 }
+function Titles { @([Smoke.Win]::Titles($p.Id)) }
+function WaitTitle($seconds, $pattern) { foreach ($i in 1..$seconds) { if ((Titles) -match $pattern) { return $true }; Start-Sleep 1 }; $false }
+function Drag($x1, $y1, $x2, $y2) {
+  [Smoke.Win]::SetCursorPos($x1, $y1) | Out-Null; Start-Sleep -Milliseconds 300; [Smoke.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+  foreach ($i in 1..8) { [Smoke.Win]::SetCursorPos([int]($x1 + ($x2 - $x1) * $i / 8), [int]($y1 + ($y2 - $y1) * $i / 8)) | Out-Null; Start-Sleep -Milliseconds 40 }
+  [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 500 }
+# PowerShell 7'de panodan resim okunamaz; Windows Forms kullanılır.
+function ClipSize { $i = [System.Windows.Forms.Clipboard]::GetImage(); if ($i) { $r = "$($i.Width)x$($i.Height)"; $script:clipImage = $i; $r } }
+
+# PrintScreen dolu: bölge seçmeye boş bir tuş bulunmalı, ada tek satırla söylemeli.
+$t = Texts; Shot "40-kisayol"; $keys = (Saved).Tools.Hotkeys; Write-Host "bölge tuşu: $($keys.'shot:region')"
+Check "dolu PrintScreen yerine boş bir tuş saklanıyor" ($keys.'shot:region' -and $keys.'shot:region' -ne "PrintScreen")
+Check "boştaki ekran görüntüsü tuşlarına dokunulmuyor" ($null -eq $keys.'shot:screen' -and $null -eq $keys.'shot:last')
+Check "tuş değişikliği adada haber veriliyor" ($t -match "Ekran görüntüsü · bazı tuşlar başka programda")
+Click $mid 26; Start-Sleep 2; Check "habere tıklayınca kısayollar açılıyor" ((Titles) -contains "Kısayol tuşları"); $t = Texts; Shot "40b-kisayollar"
+Check "ekran görüntüsü kısayolları listede" ($t -match "Ekran görüntüsü")
+Key 0x12, 0x73; Away; Start-Sleep 1
+
+# Tam ekran: düzenleyici açılmalı; ok, gizleme ve yazı konur, kopyalanır.
+Key 0x11, 0x2C; Check "tam ekran tuşu düzenleyiciyi açıyor" (WaitTitle 10 "^Ekran görüntüsü · $($screen.Width) × $($screen.Height)$"); Start-Sleep 1; Shot "41a-duzenleyici"
+$cx = [int]($screen.Width / 2); $cy = [int]($screen.Height / 2)
+Drag ($cx - 150) ($cy - 80) ($cx + 60) ($cy + 20)
+PressButton "Gizle (karele)"; Drag ($cx + 80) ($cy - 90) ($cx + 220) ($cy - 20)
+PressButton "Numara"; Click ($cx - 200) $cy; Click ($cx - 200) ($cy + 50)
+PressButton "Yazı"; Click ($cx - 120) ($cy + 70); Send "Deneme yazisi{ENTER}"; Shot "41b-isaretler"
+PressButton "Seç ve taşı"; Drag ($cx - 200) $cy ($cx - 240) ($cy - 40); Shot "41c-tasima"
+[System.Windows.Forms.Clipboard]::Clear(); Send "^c"; $size = ClipSize; Write-Host "pano: $size"
+if ($clipImage) { $clipImage.Save((Join-Path $Out "41d-panodaki.png")) }
+Check "düzenlenen görüntü tam boyda kopyalanıyor" ($size -eq "$($screen.Width)x$($screen.Height)")
+Send "^z"; PressButton "Kırp"; Drag ($cx - 100) ($cy - 100) ($cx + 100) ($cy + 100); Shot "41e-kirpma"
+Check "kırpınca boyut küçülüyor" (-not ((Titles) -match "Ekran görüntüsü · $($screen.Width) × "))
+Send "^s"; $folder = Join-Path ([Environment]::GetFolderPath("MyPictures")) "Ekran Görüntüleri"; Start-Sleep 1
+Check "dosyaya kaydediliyor" (@(Get-ChildItem $folder -Filter *.png -ErrorAction SilentlyContinue).Count -eq 1)
+Send "{ESC}"; Start-Sleep 1; if ((Titles) -match "Ekran görüntüsü") { Send "{ESC}"; Start-Sleep 1 }
+Check "kaydedilince soru sormadan kapanıyor" (-not ((Titles) -match "Ekran görüntüsü"))
+
+# Bölge seçme (yeni tuşla), sonra aynı bölge.
+$vk = @{ Ctrl = 0x11; Alt = 0x12; Shift = 0x10; Win = 0x5B; PrintScreen = 0x2C }; $combo = [byte[]]@($keys.'shot:region' -split "\+" | ForEach-Object { if ($vk[$_]) { $vk[$_] } else { [byte][char]$_ } })
+Hover; Key $combo; $open = WaitTitle 5 "bölge seç"; [Smoke.Win]::SetCursorPos(400, 300) | Out-Null; Start-Sleep 1; Shot "42a-bolge"
+Check "bölge seçme ekranı açılıyor" $open
+Send "{ESC}"; Start-Sleep 1; Check "Esc vazgeçiriyor" (-not ((Titles) -match "bölge seç|Ekran görüntüsü"))
+Key $combo; WaitTitle 5 "bölge seç" | Out-Null; Drag 300 250 599 449
+Check "sürüklenen bölge piksel piksel alınıyor" (WaitTitle 5 "^Ekran görüntüsü · 300 × 200$"); Shot "42b-bolge-duzenleyici"
+Send "{ESC}"; Start-Sleep 1; Key 0x10, 0x2C
+Check "son bölge yeniden alınıyor" (WaitTitle 5 "^Ekran görüntüsü · 300 × 200$"); Send "{ESC}"; Start-Sleep 1
+
+# Pencere tıklayarak ve etkin pencere tuşuyla; ayar "Kopyala".
+Away; Hover; Tab 6; PressButton "Ekran görüntüsü"; Start-Sleep 1; $t = Texts; Shot "43a-ekran"
+Check "ekran bölümünde tuşlar yazıyor" ($t -match "Tam ekran" -and $t -match "Ctrl\+PrintScreen|Ctrl\+Print")
+PressButton "Kopyala"; Start-Sleep 1; Check "çekimden sonra ne olacağı saklanıyor" ((Saved).Shots.Target -eq "Clipboard"); Away
+$note = Start-Process notepad -PassThru; Start-Sleep 4; [System.Windows.Forms.Clipboard]::Clear(); Key 0x12, 0x2C; Start-Sleep 3; $size = ClipSize; Shot "43b-pencere"; Write-Host "etkin pencere: $size"
+if ($clipImage) { $clipImage.Save((Join-Path $Out "43c-pencere-pano.png")) }
+Check "etkin pencere kopyalanıyor" ($size -and $size -ne "$($screen.Width)x$($screen.Height)")
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
+
+# Sunucu sağlığı.
+Hover; Tab 6; PressButton "Sunucu sağlığı"; $t = WaitText 60 "$env:COMPUTERNAME\|[^|]*(%\d+|dolu)"; Start-Sleep 1; $t = Texts; Shot "44a-saglik"; Write-Host "sağlık: $([regex]::Match($t, 'Bu bilgisayar.{0,300}').Value)"
+Check "bu bilgisayarın diski okunuyor" ($t -match "Bu bilgisayar\|[^|]*\|?[^|]*%\d+")
+Check "sunucu WinRM ile okunuyor" ($t -match "$env:COMPUTERNAME\|[^|]*\|?[^|]*%\d+")
+Check "ulaşılamayan sunucu söyleniyor" ($t -match "yok-boyle-sunucu\|[^|%]+")
+PressButton "Bu bilgisayar"; $t = Texts; Shot "44b-ayrinti"; Check "tıklayınca diskler görünüyor" ($t -match "C:" -and $t -match "boş" -and $t -match "Bellek")
+
+# Uzak bağlantılar: SSH bir komut penceresinde açılmalı.
+PressButton "Uzak bağlantılar"; PressButton "Eklenecek bağlantı"; Send "Muhasebe = 10.0.0.5{ENTER}"
+PressButton "Eklenecek tür: SSH"; PressButton "Eklenecek bağlantı"; Send "Web = deneme@127.0.0.1{ENTER}"; $t = Texts; Shot "45a-baglan"
+Check "RDP ve SSH bağlantıları ekleniyor" (@((Saved).Tools.Remotes).Count -eq 2 -and $t -match "Muhasebe" -and $t -match "deneme@127.0.0.1")
+PressButton "Web"; Start-Sleep 2; $ssh = @(Get-CimInstance Win32_Process -Filter "Name='ssh.exe' or Name='cmd.exe'" | Where-Object CommandLine -match "deneme@127.0.0.1"); Shot "45b-ssh"
+Check "SSH komut penceresinde açılıyor" ($ssh.Count -ge 1); $ssh | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "muhasebe"; $t = Texts; Shot "45c-palet"; Check "bağlantı palette bulunuyor" ($t -match "Muhasebe"); Send "{ESC}"; Start-Sleep 1
+
+# Sunucu geçmişi.
+Away; Hover; Tab 6; PressButton "Sunucular"; Start-Sleep 1; Shot "46a-sunucular"; PressButton "Geçmiş: Kapali"; Start-Sleep 1; $t = Texts; Shot "46b-gecmis"
+Check "kapalı sunucunun geçmişi ve kesintisi görünüyor" ($t -match "%0" -and $t -match "Kesintiler \(1\)")
+PressButton "Sunuculara dön"; PressButton "Geçmiş: Yerel"; Start-Sleep 1; $t = Texts; Shot "46c-gecmis"
+Check "açık sunucu %100" ($t -match "%100" -and $t -match "Kayıtlı kesinti yok"); PressButton "Sunuculara dön"; Away
+
+# Ayar yedeği: yedek alınır, ayar değişir, geri yüklenir; uygulama kendini yeniden açar.
+$backup = Join-Path $env:TEMP "ada-yedek.json"; Remove-Item $backup -ErrorAction SilentlyContinue
+Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "ayarları yedekle"; Send "{ENTER}"; Start-Sleep 2; Send $backup; Shot "47a-yedek"; Send "{ENTER}"; Start-Sleep 2
+Check "ayarlar dosyaya yedekleniyor" ((Test-Path $backup) -and (Get-Content -Raw $backup) -match "Muhasebe")
+Hover; Tab 6; PressButton "Uzak bağlantılar"; PressButton "Bağlantıyı kaldır: Muhasebe"; Away
+Check "deney geçerli: bağlantı silindi" (@((Saved).Tools.Remotes).Count -eq 1)
+Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "yedekten"; Send "{ENTER}"; Start-Sleep 2; Send $backup; Send "{ENTER}"; Start-Sleep 2; Shot "47b-geri"; Send "{LEFT}{ENTER}"; Start-Sleep 12
+$again = @(Get-Process YuzerAda -ErrorAction SilentlyContinue); Write-Host "süreç: $($again.Id)"
+Check "geri yükleyince uygulama yeniden açılıyor" ($again.Count -eq 1 -and $again[0].Id -ne $p.Id)
+if ($again.Count) { $script:p = $again[0] }
+Check "yedekteki ayarlar geri geliyor" (@((Saved).Tools.Remotes).Count -eq 2 -and (Test-Path (Join-Path $data "settings.onceki.json")))
+Check "geçmiş yeniden açılışta korunuyor" ((Get-Content -Raw (Join-Path $data "gecmis.json")) -match "127.0.0.1:9")
+
+# Güncelleme: indir, denetle, yerine geç, yeniden aç.
+Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "güncelle"; Shot "48a-palet"; Send "{ENTER}"; Start-Sleep 4; Shot "48b-soru"
+Check "yeni sürüm soruluyor" ((Titles) -contains "Yüzer Ada güncellemesi"); Send "{ENTER}"
+foreach ($i in 1..40) { Start-Sleep 1; $again = @(Get-Process YuzerAda -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$home8\YuzerAda.exe" -and $_.Id -ne $p.Id }); if ($again.Count) { break } }
+if ($again.Count) { $script:p = $again[0] }; Start-Sleep 12; Shot "48c-guncellendi"
+Check "indirilen sürüm yerine geçiyor" ((Get-FileHash "$home8\YuzerAda.exe").Hash.ToLower() -eq $newHash)
+Check "güncellemeden sonra ada yeniden açılıyor" ($again.Count -eq 1 -and -not $p.HasExited -and (Island))
+Start-Sleep 5; Check "kurulum artıkları siliniyor" (-not (Test-Path "$home8\YuzerAda.exe.eski") -and -not (Test-Path (Join-Path $data "guncelleme")))
+Check "güncellemede ayarlar korunuyor" (@((Saved).Tools.Remotes).Count -eq 2)
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

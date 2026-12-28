@@ -1,11 +1,12 @@
 using YuzerAda.Core.Monitoring;
+using YuzerAda.Core.Remote;
 using YuzerAda.Core.Settings;
 using YuzerAda.Core.Tools;
 
 namespace YuzerAda.Core.Commands;
 
 /// <summary>Sıra, eşit sonuçların palette hangi türden başlayarak dizileceğini de belirler.</summary>
-public enum PaletteKind { Action, Command, App, Monitor, Note, Snippet, Wake }
+public enum PaletteKind { Action, Command, App, Monitor, Note, Snippet, Wake, Remote }
 
 /// <summary>Palette bir satır. Keywords: aramada başlığa ek olarak bakılan yazı.</summary>
 public sealed record PaletteItem(string Id, string Title, string Subtitle, PaletteKind Kind, string Keywords = "");
@@ -42,6 +43,9 @@ public static class PaletteCatalog
 
         foreach (var d in settings.Tools.WakeDevices)
             Add(new("wake:" + d.Mac, "Uyandır: " + d.Name, "Wake-on-LAN", PaletteKind.Wake, d.Mac));
+
+        foreach (var r in settings.Tools.Remotes)
+            Add(new(RemoteConnections.Id(r), r.Name, (r.Kind == RemoteKind.Rdp ? "Uzak masaüstü" : "SSH") + " · bağlan", PaletteKind.Remote, RemoteConnections.Address(r)));
 
         string[] notes = [settings.Notes, .. settings.MoreNotes];
         for (var page = 0; page < notes.Length; page++)

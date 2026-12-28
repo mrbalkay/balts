@@ -1,6 +1,8 @@
 using YuzerAda.Core.Expiry;
+using YuzerAda.Core.Health;
 using YuzerAda.Core.Monitoring;
 using YuzerAda.Core.Net;
+using YuzerAda.Core.Remote;
 using YuzerAda.Core.Tools;
 using YuzerAda.Core.Windows;
 
@@ -54,6 +56,18 @@ public sealed class ToolSettings
     /// <summary>Ağdan uyandırılacak cihazlar (Wake-on-LAN).</summary>
     public List<WakeDevice> WakeDevices { get; set; } = [];
 
+    /// <summary>Uzak masaüstü ve SSH bağlantıları.</summary>
+    public List<RemoteConnection> Remotes { get; set; } = [];
+
+    /// <summary>Diski, belleği ve hizmetleri uzaktan okunan Windows sunucuları.</summary>
+    public List<string> HealthServers { get; set; } = [];
+
+    /// <summary>Disk yüzde kaç dolunca haber verileceği.</summary>
+    public int HealthDiskPercent { get; set; } = 90;
+
+    /// <summary>Dolduğu haber verilmiş diskler (HealthBoard).</summary>
+    public List<string> HealthAlerts { get; set; } = [];
+
     public PasswordOptions Password { get; set; } = new();
 
     /// <summary>
@@ -82,6 +96,10 @@ public sealed class ToolSettings
             .Where(c => c is { Arguments: not null } && !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.Target)).Take(MaxCommands).ToList();
         Snippets = Core.Tools.Snippets.Clean(Snippets);
         WakeDevices = WakeOnLan.Clean(WakeDevices);
+        Remotes = RemoteConnections.Clean(Remotes);
+        HealthServers = Health.HealthServers.Clean(HealthServers);
+        HealthDiskPercent = Math.Clamp(HealthDiskPercent, 50, 99);
+        HealthAlerts = (HealthAlerts ?? []).Where(a => a is not null).Distinct().ToList();
         (Password ??= new PasswordOptions()).Normalize();
         Hotkeys = (Hotkeys ?? []).ToDictionary(p => p.Key, p => p.Value ?? "");
         Recent = (Recent ?? []).Where(id => !string.IsNullOrEmpty(id)).Distinct().Take(20).ToList();

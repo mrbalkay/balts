@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Interop;
+using YuzerAda.App.Capture;
 using YuzerAda.App.Interop;
 using YuzerAda.App.Island;
 using YuzerAda.App.Services;
@@ -34,6 +36,8 @@ public partial class App : Application
     private ExpiryWatch? _expiry;
     private WindowsWatch? _windows;
     private CalendarWatch? _calendar;
+    private HealthWatch? _health;
+    private UpdateService? _updates;
     private AppCommands? _commands;
     private BackgroundWatch? _watch;
     private TrayMenu? _tray;
@@ -44,6 +48,27 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Error("Beklenmeyen hata", (Exception)args.ExceptionObject);
 
         _singleInstance = new Mutex(true, @"Local\YuzerAda", out var isFirst);
+        // Güncelleme ve ayar geri yükleme uygulamayı yeniden açar; önceki kopyanın kapanması beklenir.
+        if (!isFirst && e.Args is [UpdateService.RestartArgument, ..] or [UpdateService.InstallArgument, ..])
+        {
+            try
+            {
+                isFirst = _singleInstance.WaitOne(TimeSpan.FromSeconds(30));
+            }
+            catch (AbandonedMutexException)
+            {
+                isFirst = true;
+            }
+        }
+        if (isFirst && e.Args is [UpdateService.InstallArgument, var target])
+        {
+            _singleInstance.ReleaseMutex();
+            _singleInstance.Dispose();
+            _singleInstance = null;
+            UpdateService.Replace(target);
+            Shutdown();
+            return;
+        }
         if (!isFirst)
         {
             Shutdown();
@@ -89,6 +114,9 @@ public partial class App : Application
         _servers = new ServerWatch(settings.Tools);
         _expiry = new ExpiryWatch(settings.Tools, _http, Save);
         _windows = new WindowsWatch(settings.Tools, Save);
+        _health = new HealthWatch(settings.Tools, Save);
+        var shots = new ScreenshotService(settings.Shots, _monitors, Save);
+        _updates = new UpdateService(settings.Updates, _http, Save);
         var pomodoro = new Pomodoro(timer);
         pomodoro.WorkFinished += work =>
         {
@@ -96,7 +124,7 @@ public partial class App : Application
             Save();
         };
         var context = new IslandContext(settings, SaveFromIsland, state, timer, pomodoro, media, _volume, _notifications, _clipboard, widgets,
-            _servers, _expiry, _windows, _calendar, _http);
+            _servers, _expiry, _windows, _calendar, _health, _http);
         var island = new IslandWindow(context, _monitors);
         media.Changed += info =>
         {
@@ -135,16 +163,23 @@ public partial class App : Application
         _expiry.Start();
         _windows.Alert += (source, title, detail) => island.ShowMessage(new IslandMessage(source, title, detail, Dismissed: () => island.OpenTools(ToolsSection.Windows)));
         _windows.Start();
+        _health.Alert += (title, detail) => island.ShowMessage(new IslandMessage("Sunucu sağlığı", title, detail, Dismissed: () => island.OpenTools(ToolsSection.Health)));
+        _health.Start();
+        (shots.HideIsland, shots.Island) = (island.SetHidden, () => island.NativeHandle);
+        shots.Message += island.ShowMessage;
         _calendar.IsIslandHidden = () => island.IsHiddenByFullscreen;
         _calendar.Reminder += (meeting, title, text) => island.ShowMessage(new IslandMessage("Takvim", title, text, Dismissed: () => OutlookService.Open(meeting)));
         _hotkeys = new GlobalHotkeys();
-        _commands = new AppCommands(context, island, _monitors, _hotkeys, Save);
+        _commands = new AppCommands(context, island, _monitors, _hotkeys, Save, shots, _updates);
+        _commands.RestoreRequested += Restore;
+        _commands.QuitRequested += Shutdown;
         _commands.Start();
-        _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island, _commands, _servers, _clipboard.Clear);
+        _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island, _commands, _servers, _updates, _clipboard.Clear);
         _commands.HotkeysChanged += _tray.RebuildWhenClosed;
         _commands.LookSaved += _tray.RebuildWhenClosed;
         _ = media.StartAsync();
         _outlook.Start();
+        _updates.Start();
         _ = _notifications.StartAsync();
     }
 
@@ -170,6 +205,27 @@ public partial class App : Application
         Save();
         _tray?.RebuildWhenClosed();
         _commands?.ApplyHotkeys(); // Silinen komutun kısayolu boşta kalmasın, eklenenin kayıtlı kısayolu çalışsın.
+    }
+
+    /// <summary>Ayarları yedektekilerle değiştirip uygulamayı yeniden açar. Şimdiki dosya yanında saklanır.</summary>
+    private void Restore(AppSettings restored)
+    {
+        Save();
+        try
+        {
+            var current = Path.Combine(Log.Folder, "settings.json");
+            File.Copy(current, Path.Combine(Log.Folder, "settings.onceki.json"), overwrite: true);
+            _store.Save(restored);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Yedek geri yüklenemedi", e);
+            MessageBox.Show($"Yedek geri yüklenemedi; ayarların değişmedi.\n\n{e.Message}", "Yüzer Ada", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        _settings = null; // Kapanırken eski ayarlar geri yüklenenin üzerine yazılmasın.
+        Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, ArgumentList = { UpdateService.RestartArgument } })?.Dispose();
+        Shutdown();
     }
 
     private void Save()
@@ -199,6 +255,8 @@ public partial class App : Application
         _hotkeys?.Dispose();
         _servers?.Dispose();
         _expiry?.Dispose();
+        _health?.Dispose();
+        _updates?.Dispose();
         _windows?.Dispose();
         _calendar?.Dispose();
         _clipboard?.Dispose();

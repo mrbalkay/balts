@@ -1,0 +1,25 @@
+<UserControl x:Class="YuzerAda.App.Island.RemoteView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources><ResourceDictionary Source="IslandStyles.xaml" /></UserControl.Resources>
+    <DockPanel LastChildFill="True">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,4,4" LastChildFill="True">
+            <Button x:Name="RdpChip" Style="{StaticResource Chip}" Content="RDP" AutomationProperties.Name="Eklenecek tür: uzak masaüstü" ToolTip="Yazılan sunucu uzak masaüstü olarak eklenir" Click="OnKind" />
+            <Button x:Name="SshChip" Style="{StaticResource Chip}" Content="SSH" AutomationProperties.Name="Eklenecek tür: SSH" ToolTip="Yazılan sunucu SSH olarak eklenir" Click="OnKind" />
+            <Border Style="{StaticResource BoxBack}">
+                <Grid>
+                    <TextBlock x:Name="Hint" Style="{StaticResource BoxHint}" FontSize="11.5" />
+                    <TextBox x:Name="Input" Style="{StaticResource Box}" MaxLength="300" AutomationProperties.Name="Eklenecek bağlantı"
+                             ToolTip="Yaz ve Enter'a bas" KeyDown="OnKey" TextChanged="OnTextChanged" PreviewMouseDown="OnBoxPress" />
+                </Grid>
+            </Border>
+        </DockPanel>
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Top" FontSize="11.5" TextWrapping="Wrap" Margin="2,0,4,4" Visibility="Collapsed" />
+        <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel x:Name="Rows" />
+            </ScrollViewer>
+            <TextBlock x:Name="EmptyText" TextWrapping="Wrap" FontSize="12" Opacity="0.7" Margin="2,4,4,0"
+                       Text="Sık bağlandığın sunucuları ekle; satıra, komut paletine ya da atadığın kısayola basınca bağlanır. Parola burada tutulmaz: uzak masaüstünde Windows sorar ve istersen hatırlar." />
+        </Grid>
+    </DockPanel>
+</UserControl>

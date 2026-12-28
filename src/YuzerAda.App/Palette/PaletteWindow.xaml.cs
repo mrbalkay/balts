@@ -173,6 +173,7 @@ public partial class PaletteWindow : Window
         PaletteKind.App => "\uE71D",
         PaletteKind.Monitor => "\uE968",
         PaletteKind.Snippet => "\uE8C8",
+        PaletteKind.Remote => "\uE8AF",
         PaletteKind.Wake => "\uE7E8",
         _ => "\uE70B",
     };

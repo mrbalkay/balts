@@ -9,7 +9,18 @@ namespace YuzerAda.App.Island;
 /// <summary>Ada sekmelerinin kullandığı ortak servisler.</summary>
 public sealed record IslandContext(AppSettings Settings, Action Save, IslandState State, CountdownTimer Timer, Pomodoro Pomodoro,
     MediaService Media, VolumeService Volume, NotificationService Notifications, ClipboardService Clipboard, WidgetManager Widgets,
-    ServerWatch Servers, ExpiryWatch Expiry, WindowsWatch Windows, CalendarWatch Calendar, HttpClient Http);
+    ServerWatch Servers, ExpiryWatch Expiry, WindowsWatch Windows, CalendarWatch Calendar, HealthWatch Health, HttpClient Http)
+{
+    public AppLinks Links { get; } = new();
+}
+
+/// <summary>Sekmelerden uygulamanın eylemlerine geri bağ; AppCommands adadan sonra kurulduğu için sonradan doldurulur.</summary>
+public sealed class AppLinks
+{
+    public Action<string> Run { get; set; } = _ => { };
+
+    public Func<string, string> HotkeyText { get; set; } = _ => "";
+}
 
 /// <summary>İçine yazı yazılabilen sekme. Ada normalde klavyeyi almaz; sekme isteyince alır.</summary>
 public interface ITypingTab

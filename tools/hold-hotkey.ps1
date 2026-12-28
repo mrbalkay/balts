@@ -1,4 +1,5 @@
-﻿# Duman testi: Ctrl+Alt+Boşluk'u başka bir program gibi tutar.
+﻿# Duman testi: bir tuşu (varsayılan Ctrl+Alt+Boşluk) başka bir program gibi tutar.
+param([uint32]$Mods = 3, [uint32]$Vk = 0x20)
 Add-Type -Namespace Hold -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool RegisterHotKey(System.IntPtr h, int id, uint mods, uint key);'
-[Hold.Win]::RegisterHotKey([IntPtr]::Zero, 1, 3, 0x20)
+[Hold.Win]::RegisterHotKey([IntPtr]::Zero, 1, $Mods, $Vk)
 Start-Sleep 600

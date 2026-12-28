@@ -1,4 +1,6 @@
 using System.Windows;
+using Microsoft.Win32;
+using YuzerAda.App.Capture;
 using YuzerAda.App.Hotkeys;
 using YuzerAda.App.Island;
 using YuzerAda.App.Look;
@@ -7,9 +9,11 @@ using YuzerAda.App.Themes;
 using YuzerAda.Core.Commands;
 using YuzerAda.Core.Hotkeys;
 using YuzerAda.Core.Island;
+using YuzerAda.Core.Remote;
 using YuzerAda.Core.Settings;
 using YuzerAda.Core.Todo;
 using YuzerAda.Core.Tools;
+using YuzerAda.Core.Updates;
 
 namespace YuzerAda.App.Services;
 
@@ -26,14 +30,20 @@ public sealed class AppCommands
     private readonly MonitorService _monitors;
     private readonly GlobalHotkeys _hotkeys;
     private readonly Action _save;
+    private readonly ScreenshotService _shots;
+    private readonly UpdateService _updates;
     private PaletteWindow? _palette;
     private HotkeysWindow? _hotkeysWindow;
     private LookWindow? _lookWindow;
     private List<HotkeyRow> _shown = [];
 
-    public AppCommands(IslandContext ctx, IslandWindow island, MonitorService monitors, GlobalHotkeys hotkeys, Action save)
+    public AppCommands(IslandContext ctx, IslandWindow island, MonitorService monitors, GlobalHotkeys hotkeys, Action save, ScreenshotService shots, UpdateService updates)
     {
         (_ctx, _island, _monitors, _hotkeys, _save) = (ctx, island, monitors, hotkeys, save);
+        (_shots, _updates) = (shots, updates);
+        (ctx.Links.Run, ctx.Links.HotkeyText) = (Run, HotkeyText);
+        shots.Said += Say;
+        updates.Found += update => _island.ShowMessage(new IslandMessage("Güncelleme", $"Sürüm {update.Version} hazır", "kurmak için tıkla", Sticky: true, Dismissed: () => AskInstall(update)));
         hotkeys.Pressed += Run;
         island.LookRequested += ShowLook;
     }
@@ -45,16 +55,23 @@ public sealed class AppCommands
     /// <summary>Kısayollar penceresinde bir tuş değişti.</summary>
     public event Action? HotkeysChanged;
 
+    /// <summary>Uygulama kapanıp yeniden açılmalı. Değer verilirse ayarların yerine o konur.</summary>
+    public event Action<AppSettings>? RestoreRequested;
+
+    /// <summary>Yeni sürüm kendini kurmak için uygulamanın kapanmasını bekliyor.</summary>
+    public event Action? QuitRequested;
+
     /// <summary>Görünüm penceresindeki değişiklikler kaydedildi.</summary>
     public event Action? LookSaved;
 
-    /// <summary>Kısayol atanabilen her şey: eylemler, hızlı komutlar, hazır metinler, uyandırılacak cihazlar, uygulama kısayolları.</summary>
+    /// <summary>Kısayol atanabilen her şey: eylemler, hızlı komutlar, hazır metinler, uyandırılacak cihazlar, uzak bağlantılar, uygulama kısayolları.</summary>
     private List<HotkeyRow> Bindable() =>
     [
         .. AppActions.All.Where(a => a.Bindable).Select(a => new HotkeyRow(a.Id, a.Title, a.DefaultHotkey)),
         .. Commands.Select(c => new HotkeyRow(PaletteCatalog.CommandId(c), c.Name, ""))
             .Concat(Settings.Tools.Snippets.Select(s => new HotkeyRow(PaletteCatalog.SnippetId(s), s.Name, "")))
             .Concat(Settings.Tools.WakeDevices.Select(d => new HotkeyRow("wake:" + d.Mac, d.Name, "")))
+            .Concat(Settings.Tools.Remotes.Select(r => new HotkeyRow(RemoteConnections.Id(r), $"{(r.Kind == RemoteKind.Rdp ? "RDP" : "SSH")}: {r.Name}", "")))
             .Concat(Settings.Apps.Select(a => new HotkeyRow("app:" + a.Target, a.Name, "")))
             .DistinctBy(r => r.Id),
     ];
@@ -93,15 +110,35 @@ public sealed class AppCommands
                 _island.ShowMessage(new IslandMessage("Kısayol", PaletteHotkey, "Komut paletinin yeni tuşu · değiştirmek için tıkla", Sticky: true, Dismissed: ShowHotkeys));
             }
         }
+        failed = FreeShotKeys(rows, failed);
         var taken = rows.Where(r => failed.Contains(r.Id)).Select(r => r.Title).ToList();
         if (taken.Count > 0)
             _island.ShowMessage(new IslandMessage("Kısayol", "Tuş başka programda", string.Join(", ", taken) + " · değiştirmek için tıkla", Dismissed: ShowHotkeys));
     }
 
+    /// <summary>
+    /// PrintScreen tuşları başka bir programdaysa (Greenshot, ShareX) bölge seçmeye boş bir tuş bulunur, kalanlar tuşsuz bırakılır.
+    /// Kullanıcının kendi seçtiği tuşlara dokunulmaz.
+    /// </summary>
+    private IReadOnlyList<string> FreeShotKeys(List<HotkeyRow> rows, IReadOnlyList<string> failed)
+    {
+        const string region = "shot:region";
+        var stored = Settings.Tools.Hotkeys;
+        var taken = failed.Where(id => id.StartsWith("shot:", StringComparison.Ordinal) && !stored.ContainsKey(id)).ToList();
+        if (taken.Count == 0) return failed;
+        var known = rows.Select(r => (r.Id, r.Default)).ToList();
+        foreach (var id in taken)
+            HotkeyMap.Assign(stored, id, id == region ? HotkeyMap.FirstFree(stored, known, id, AppActions.ShotAlternatives, _hotkeys.CanRegister) : null, AppActions.Find(id)!.DefaultHotkey);
+        _save();
+        var key = HotkeyText(region);
+        _island.ShowMessage(new IslandMessage("Kısayol", key.Length > 0 ? key : "ekran görüntüsü tuşu yok", "Ekran görüntüsü · bazı tuşlar başka programda · değiştirmek için tıkla", Sticky: true, Dismissed: ShowHotkeys));
+        return Apply(rows);
+    }
+
     private IReadOnlyList<string> Apply(IEnumerable<HotkeyRow> rows) =>
         _hotkeys.Apply(HotkeyMap.Effective(Settings.Tools.Hotkeys, rows.Select(r => (r.Id, r.Default))));
 
-    private string HotkeyText(string id) =>
+    public string HotkeyText(string id) =>
         HotkeyMap.Resolve(Settings.Tools.Hotkeys, id, AppActions.Find(id)?.DefaultHotkey ?? "")?.Display(GlobalHotkeys.KeyName) ?? "";
 
     public string PaletteHotkey => HotkeyText("palette");
@@ -137,6 +174,17 @@ public sealed class AppCommands
             case "tools:password": _island.OpenTools(ToolsSection.Password); break;
             case "tools:subnet": _island.OpenTools(ToolsSection.Subnet); break;
             case "tools:wake": _island.OpenTools(ToolsSection.Wake); break;
+            case "tools:remote": _island.OpenTools(ToolsSection.Remote); break;
+            case "tools:health": _island.OpenTools(ToolsSection.Health); break;
+            case "tools:shots": _island.OpenTools(ToolsSection.Shots); break;
+            case "shot:region": _shots.Take(ShotKind.Region); break;
+            case "shot:window": _shots.Take(ShotKind.Window); break;
+            case "shot:screen": _shots.Take(ShotKind.Screen); break;
+            case "shot:last": _shots.Take(ShotKind.Last); break;
+            case "shot:all": _shots.Take(ShotKind.All); break;
+            case "settings:export": ExportSettings(); break;
+            case "settings:import": ImportSettings(); break;
+            case "update": CheckUpdate(); break;
             case "agenda": OpenWidget(WidgetKind.Agenda, "Takvim"); break;
             case "world": OpenWidget(WidgetKind.World, "Dünya saatleri"); break;
             case "rates": OpenWidget(WidgetKind.Rates, "Döviz ve altın"); break;
@@ -159,10 +207,82 @@ public sealed class AppCommands
             else AppLauncher.OpenApp(target);
         }
         else if (id.StartsWith("wake:", StringComparison.Ordinal)) Wake(id["wake:".Length..]);
+        else if (Settings.Tools.Remotes.Find(r => RemoteConnections.Id(r) == id) is { } remote)
+            RunCommand(RemoteConnections.Command(remote));
         else if (Settings.Tools.Snippets.Find(s => PaletteCatalog.SnippetId(s) == id) is { } snippet)
             Say(ClipboardService.TryCopy(Snippets.Expand(snippet.Text, DateTime.Now)) ? $"{snippet.Name} kopyalandı" : "Pano kullanımda");
         else if (Commands.FirstOrDefault(c => PaletteCatalog.CommandId(c) == id) is { } command)
             RunCommand(command);
+    }
+
+    private void ExportSettings()
+    {
+        var dialog = new SaveFileDialog { Title = "Ayarları yedekle", FileName = $"Yüzer Ada ayarları {DateTime.Now:yyyy-MM-dd}.json", Filter = "Yüzer Ada ayarları (*.json)|*.json" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            SettingsStore.Write(dialog.FileName, Settings);
+            Say("Ayarlar yedeklendi");
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Ayarlar yedeklenemedi", e);
+            MessageBox.Show($"Yedek yazılamadı.\n\n{e.Message}", "Yüzer Ada", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ImportSettings()
+    {
+        var dialog = new OpenFileDialog { Title = "Ayar yedeğini seç", Filter = "Yüzer Ada ayarları (*.json)|*.json" };
+        if (dialog.ShowDialog() != true) return;
+        AppSettings? restored = null;
+        try
+        {
+            restored = SettingsStore.Read(dialog.FileName);
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Yedek okunamadı", e);
+        }
+        if (restored is null)
+        {
+            MessageBox.Show("Bu dosya okunamadı ya da bir Yüzer Ada ayar yedeği değil. Ayarların değişmedi.", "Yüzer Ada", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (MessageBox.Show("Şimdiki ayarların, notların ve listelerin yedektekilerle değiştirilecek ve Yüzer Ada yeniden açılacak.\n\nŞimdiki hâli settings.onceki.json adıyla saklanır. Devam edilsin mi?", "Yedekten geri yükle",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes) RestoreRequested?.Invoke(restored);
+    }
+
+    private async void CheckUpdate()
+    {
+        try
+        {
+            Say("Güncelleme denetleniyor…");
+            var reached = await _updates.CheckAsync();
+            _island.RemoveSticky("Güncelleme"); // Sorusu şimdi soruluyor; aynı haber ayrıca durmasın.
+            if (_updates.Available is { } update) AskInstall(update);
+            else Say(reached ? $"Güncel: sürüm {UpdateService.Current}" : "GitHub'a ulaşılamadı");
+        }
+        catch (Exception e)
+        {
+            Log.Error("Güncelleme denetlenemedi", e);
+        }
+    }
+
+    private async void AskInstall(UpdateInfo update)
+    {
+        try
+        {
+            var text = $"Yüzer Ada {update.Version} kurulsun mu? Şimdiki sürüm {UpdateService.Current}.\n\n{(update.Notes.Length > 0 ? update.Notes + "\n\n" : "")}{update.Size / 1024 / 1024} MB indirilecek, sonra ada kapanıp yeniden açılacak. Ayarların korunur.";
+            if (MessageBox.Show(text, "Yüzer Ada güncellemesi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            Say("Güncelleme indiriliyor…");
+            if (await _updates.InstallAsync(update) is { } error) MessageBox.Show(error, "Yüzer Ada güncellemesi", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else QuitRequested?.Invoke();
+        }
+        catch (Exception e)
+        {
+            Log.Error("Güncelleme kurulamadı", e);
+        }
     }
 
     private void OpenWidget(WidgetKind kind, string name)
@@ -340,7 +460,7 @@ public sealed class AppCommands
         var bindable = _shown = Bindable();
         var actions = AppActions.All.Count(a => a.Bindable);
         List<HotkeyRow> rows = [new("", "Ada ve araçlar", ""), .. bindable.Take(actions)];
-        foreach (var (prefix, title) in new[] { ("cmd:", "Hızlı komutlar"), ("text:", "Hazır metinler"), ("wake:", "Ağdan uyandır"), ("app:", "Uygulamalar") })
+        foreach (var (prefix, title) in new[] { ("cmd:", "Hızlı komutlar"), ("text:", "Hazır metinler"), ("wake:", "Ağdan uyandır"), ("remote:", "Uzak bağlantılar"), ("app:", "Uygulamalar") })
         {
             var group = bindable.Skip(actions).Where(r => r.Id.StartsWith(prefix, StringComparison.Ordinal)).ToList();
             if (group.Count > 0) rows.AddRange([new("", title, ""), .. group]);

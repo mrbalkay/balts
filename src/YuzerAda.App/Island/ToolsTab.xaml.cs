@@ -13,11 +13,12 @@ using YuzerAda.Core.Commands;
 using YuzerAda.Core.Display;
 using YuzerAda.Core.Monitoring;
 using YuzerAda.Core.Net;
+using YuzerAda.Core.Remote;
 using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Island;
 
-public enum ToolsSection { Servers, Expiry, Windows, Network, Commands, Processes, Snippets, Password, Subnet, Wake }
+public enum ToolsSection { Servers, Expiry, Windows, Network, Commands, Processes, Snippets, Password, Subnet, Wake, Remote, Health, Shots }
 
 /// <summary>BT araçları: sunucu izleme, süre takibi, Windows hizmetleri ve olayları, ağ sorguları, hızlı komutlar, süreçler ve küçük yardımcılar.</summary>
 public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
@@ -82,7 +83,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     // Yükseklik sabittir; haber verilecek bir değişim olmaz.
     public event Action? IslandHeightChanged { add { } remove { } }
 
-    public double IslandHeight => 354;
+    public double IslandHeight => 388;
 
     /// <summary>Bir ağ aracı çalışıyor. Sekme kapanınca araç iptal edilir; ada isterse o sırada açık kalabilir.</summary>
     public bool IsBusy => _run is not null;
@@ -125,8 +126,23 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
             case ToolsSection.Password: return new PasswordView(_ctx);
             case ToolsSection.Subnet: { var view = new SubnetView(); view.TypingRequested += Type; return view; }
             case ToolsSection.Wake: { var view = new WakeView(_ctx); view.TypingRequested += Type; return view; }
+            case ToolsSection.Remote: { var view = new RemoteView(_ctx); view.TypingRequested += Type; return view; }
+            case ToolsSection.Health: { var view = new HealthView(_ctx); view.TypingRequested += Type; return view; }
+            case ToolsSection.Shots: { var view = new ShotsView(_ctx); view.DialogOpened += Type; return view; }
             default: return null;
         }
+    }
+
+    /// <summary>Sunucu listesinin yerinde seçilen sunucunun geçmişini gösterir.</summary>
+    private void ShowHistory(string name, string address)
+    {
+        TypingEnded?.Invoke();
+        var view = new HistoryView(_ctx, name, address);
+        view.Closed += () => Show(ToolsSection.Servers);
+        view.DialogOpened += () => TypingRequested?.Invoke();
+        ServersView.Visibility = Visibility.Collapsed;
+        (Host.Content, _hosted) = (view, null);
+        Host.Visibility = Visibility.Visible;
     }
 
     /// <summary>Ağ bölümüne geçer, hedefi kutuya yazar ve aracı çalıştırır.</summary>
@@ -235,9 +251,13 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         remove.Click += (_, _) => RemoveServer(address);
         DockPanel.SetDock(remove, Dock.Right);
 
+        var history = ToolRow.Button(this, "\uE9D2", "Geçmiş: erişim yüzdesi ve kesintiler", $"Geçmiş: {name}", () => ShowHistory(name, address));
+        history.FontSize = 11;
+        DockPanel.SetDock(history, Dock.Right);
+
         var status = new TextBlock
         {
-            FontSize = 11.5, MaxWidth = 170, Margin = new Thickness(8, 0, 2, 0),
+            FontSize = 11.5, MaxWidth = 150, Margin = new Thickness(8, 0, 2, 0),
             TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
         };
         DockPanel.SetDock(status, Dock.Right);
@@ -258,7 +278,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         var view = new Border
         {
             Style = (Style)FindResource("Row"), Padding = new Thickness(10, 3, 3, 3), ToolTip = $"{name}\n{address}\nTıkla: web arayüzünü aç · Sağ tık: diğer seçenekler", Tag = address,
-            Child = new DockPanel { Children = { remove, status, dot, label } },
+            Child = new DockPanel { Children = { remove, history, status, dot, label } },
         };
         view.MouseLeftButtonUp += (_, e) =>
         {
@@ -285,11 +305,31 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
             menu.Items.Add(item);
         }
         Add("Aramadan tarayıcıda aç", WebConsole.OpenDirectly);
+        Add("Uzak masaüstü ile bağlan", address => Connect(address, RemoteKind.Rdp));
+        Add("SSH ile bağlan", address => Connect(address, RemoteKind.Ssh));
         Add("Adresi kopyala", address =>
         {
             if (Copy(address)) Note("Kopyalandı");
         });
         return menu;
+    }
+
+    private async void Connect(string address, RemoteKind kind)
+    {
+        if (RemoteConnections.FromMonitor(address, kind) is not { } remote)
+        {
+            Note("Bu adrese bağlanılamaz");
+            return;
+        }
+        try
+        {
+            Note(await Task.Run(() => CommandRunner.Run(RemoteConnections.Command(remote))) ?? $"{remote.Host}: bağlanılıyor");
+        }
+        catch (Exception e)
+        {
+            Log.Error("Uzak bağlantı açılamadı", e);
+            Note("Bağlantı açılamadı");
+        }
     }
 
     private async void OpenWeb(string name, string address)

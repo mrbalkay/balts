@@ -32,8 +32,34 @@ public sealed class SettingsStore(string path)
         }
     }
 
+    /// <summary>Kullanıcının seçtiği yedeği okur. Bu uygulamanın ayar dosyası değilse null döner.</summary>
+    public static AppSettings? Read(string backup)
+    {
+        try
+        {
+            var text = File.ReadAllText(backup);
+            using (var document = JsonDocument.Parse(text))
+            {
+                // Başka bir JSON dosyası boş ayar gibi okunup her şeyi silerdi.
+                if (document.RootElement.ValueKind != JsonValueKind.Object
+                    || !new[] { nameof(AppSettings.Island), nameof(AppSettings.Tools), nameof(AppSettings.Widgets) }.All(name => document.RootElement.TryGetProperty(name, out _))) return null;
+            }
+            return JsonSerializer.Deserialize<AppSettings>(text, Options)?.Normalize();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Yarım dosya kalmasın diye önce geçici dosyaya yazar.</summary>
     public void Save(AppSettings settings)
+    {
+        Write(path, settings);
+    }
+
+    /// <summary>Ayarların tamamını başka bir dosyaya yazar.</summary>
+    public static void Write(string path, AppSettings settings)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var temp = path + ".tmp";

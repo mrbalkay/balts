@@ -1,8 +1,10 @@
+using YuzerAda.Core.Capture;
 using YuzerAda.Core.Clocks;
 using YuzerAda.Core.Commands;
 using YuzerAda.Core.Island;
 using YuzerAda.Core.Markets;
 using YuzerAda.Core.Todo;
+using YuzerAda.Core.Updates;
 
 namespace YuzerAda.Core.Settings;
 
@@ -42,6 +44,8 @@ public sealed class AppSettings
     public List<WidgetSettings> Widgets { get; set; } = [];
     public ToolSettings Tools { get; set; } = new();
     public LookSettings Look { get; set; } = new();
+    public ShotSettings Shots { get; set; } = new();
+    public UpdateSettings Updates { get; set; } = new();
 
     /// <summary>Dünya saatleri widget'ındaki şehirler (WorldClock.All içindeki adlar).</summary>
     public List<string> Cities { get; set; } = [.. WorldClock.Defaults];
@@ -75,6 +79,8 @@ public sealed class AppSettings
         }
         PaletteCatalog.Prune(this);
         (Look ??= new LookSettings()).Normalize();
+        (Shots ??= new ShotSettings()).Normalize();
+        Updates ??= new UpdateSettings();
         Cities = (Cities ?? [.. WorldClock.Defaults]).Where(c => c is not null && WorldClock.Find(c) is not null).Distinct().Take(WorldClock.Limit).ToList();
         Currencies = (Currencies ?? [.. Markets.Currencies.Defaults]).Where(c => c is not null && Markets.Currencies.Find(c) is not null).Distinct().ToList();
         Focus = FocusLog.Clean(Focus);

@@ -24,6 +24,7 @@ public sealed class TrayMenu : IDisposable
     private readonly IslandWindow _island;
     private readonly AppCommands _commands;
     private readonly ServerWatch _servers;
+    private readonly UpdateService _updates;
     private readonly Action _clearClipboard;
     private readonly Icon _image;
     private readonly TaskbarIcon _icon;
@@ -31,11 +32,11 @@ public sealed class TrayMenu : IDisposable
     private readonly DispatcherTimer _retry = new() { Interval = TimeSpan.FromSeconds(5) };
 
     public TrayMenu(AppSettings settings, Action save, WidgetManager widgets, MonitorService monitors,
-        NotificationService notifications, IslandWindow island, AppCommands commands, ServerWatch servers, Action clearClipboard)
+        NotificationService notifications, IslandWindow island, AppCommands commands, ServerWatch servers, UpdateService updates, Action clearClipboard)
     {
         (_settings, _save, _widgets, _monitors) = (settings, save, widgets, monitors);
-        (_notifications, _island, _commands, _servers, _clearClipboard) =
-            (notifications, island, commands, servers, clearClipboard);
+        (_notifications, _island, _commands, _servers, _updates, _clearClipboard) =
+            (notifications, island, commands, servers, updates, clearClipboard);
         using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/icon.ico")).Stream)
             _image = new Icon(stream);
         Rebuild();
@@ -45,6 +46,7 @@ public sealed class TrayMenu : IDisposable
         _monitors.Changed += RebuildWhenClosed;
         _notifications.Changed += RebuildWhenClosed;
         _widgets.Changed += RebuildWhenClosed;
+        _updates.Changed += RebuildWhenClosed;
     }
 
     /// <summary>Oturum açılışında görev çubuğu henüz hazır olmayabilir; hazır olana kadar yeniden dener.</summary>
@@ -68,6 +70,7 @@ public sealed class TrayMenu : IDisposable
         _retry.Stop();
         _monitors.Changed -= RebuildWhenClosed;
         _notifications.Changed -= RebuildWhenClosed;
+        _updates.Changed -= RebuildWhenClosed;
         _icon.Dispose();
         _image.Dispose();
     }
@@ -99,6 +102,7 @@ public sealed class TrayMenu : IDisposable
         _menu.Items.Add(new Separator());
 
         _menu.Items.Add(IslandGroup());
+        _menu.Items.Add(ShotGroup());
         _menu.Items.Add(NotificationGroup());
         _menu.Items.Add(ToolsGroup());
         // Menü kapanırken odağı geri verir; pencere ondan sonra açılsın ki klavyeyi alabilsin.
@@ -123,6 +127,11 @@ public sealed class TrayMenu : IDisposable
             }))]));
         var startup = _startup.IsEnabled;
         _menu.Items.Add(Item("Windows ile başlat", startup, () => _startup.IsEnabled = !startup));
+        MenuItem Run(string header, string id) => Item(header, false, () => _menu.Dispatcher.BeginInvoke(() => _commands.Run(id), DispatcherPriority.Background));
+        _menu.Items.Add(Group("Ayar yedeği", Run("Ayarları yedekle…", "settings:export"), Run("Yedekten geri yükle…", "settings:import")));
+        _menu.Items.Add(Group(_updates.Available is { } update ? $"Güncelleme: {update.Version} hazır" : "Güncelleme",
+            Run(_updates.Available is null ? "Şimdi denetle" : "Kur…", "update"),
+            Item("Yeni sürümü günde bir kez denetle", _settings.Updates.Check, () => _settings.Updates.Check = !_settings.Updates.Check)));
         _menu.Items.Add(new Separator());
 
         var exit = new MenuItem { Header = "Çıkış" };
@@ -158,6 +167,17 @@ public sealed class TrayMenu : IDisposable
             if (!i.ClipboardHistory) _clearClipboard();
         }));
         return group;
+    }
+
+    private MenuItem ShotGroup()
+    {
+        MenuItem Shot(string name, string id)
+        {
+            var key = _commands.HotkeyText(id);
+            return Item(key.Length > 0 ? $"{name}  ({key})" : name, false, () => _menu.Dispatcher.BeginInvoke(() => _commands.Run(id), DispatcherPriority.Background));
+        }
+        return Group("Ekran görüntüsü", Shot("Bölge ya da pencere seç", "shot:region"), Shot("Tam ekran", "shot:screen"), Shot("Son bölge", "shot:last"), Shot("Bütün ekranlar", "shot:all"),
+            Shot("Ayarlar…", "tools:shots"));
     }
 
     private MenuItem ToolsGroup()

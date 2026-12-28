@@ -264,6 +264,11 @@ public partial class IslandWindow : Window
         Refresh();
     }
 
+    /// <summary>Ekran görüntüsü alınırken ada görünmez olur; yeri ve durumu değişmez.</summary>
+    public void SetHidden(bool hidden) => Opacity = hidden ? 0 : 1;
+
+    public nint NativeHandle => WindowHandle;
+
     /// <summary>Kısayol tuşu: açıksa kapatır, kapalıysa bir süre açık tutar.</summary>
     public void Toggle()
     {
