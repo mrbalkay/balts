@@ -12,7 +12,7 @@ public static class AppActions
 
     public static IReadOnlyList<AppAction> All { get; } =
     [
-        new("island", "Adayı aç / kapat", "göster gizle island toggle", "Ctrl+Shift+Space"),
+        new("island", "Adayı aç / kapat", "göster gizle island toggle"),
         new("palette", "Komut paleti", "ara arama palette search", "Ctrl+Alt+Space"),
         new("pomodoro", "Pomodoro'yu başlat / durdur", "çalışma mola odak focus"),
         new("timer:1", "Geri sayım: 1 dk", TimerKeywords),

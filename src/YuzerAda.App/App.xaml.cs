@@ -26,7 +26,9 @@ public partial class App : Application
     private OutlookService? _outlook;
     private NotificationService? _notifications;
     private ClipboardService? _clipboard;
-    private HotkeyService? _hotkey;
+    private GlobalHotkeys? _hotkeys;
+    private ServerWatch? _servers;
+    private AppCommands? _commands;
     private BackgroundWatch? _watch;
     private TrayMenu? _tray;
 
@@ -77,8 +79,10 @@ public partial class App : Application
         _notifications = new NotificationService(settings.Notifications, _outlook = new OutlookService(), Save);
         _clipboard = new ClipboardService(settings.Island);
         var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System));
-        var island = new IslandWindow(
-            new IslandContext(settings, SaveFromIsland, state, timer, new Pomodoro(timer), media, _volume, _notifications, _clipboard, widgets), _monitors);
+        _servers = new ServerWatch(settings.Tools);
+        var context = new IslandContext(settings, SaveFromIsland, state, timer, new Pomodoro(timer), media, _volume, _notifications, _clipboard, widgets,
+            _servers, _http);
+        var island = new IslandWindow(context, _monitors);
         media.Changed += info =>
         {
             state.Media = info;
@@ -100,10 +104,14 @@ public partial class App : Application
         _watch = new BackgroundWatch(settings, Save);
         _watch.Alert += island.ShowAlert;
         _watch.Reminder += island.ShowMessage;
-        _hotkey = new HotkeyService();
-        _hotkey.Pressed += island.Toggle;
-        if (settings.Island.Hotkey && !_hotkey.Set(true)) Log.Error("Kısayol açılamadı", new InvalidOperationException("Ctrl+Shift+Boşluk kullanımda"));
-        _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island, _hotkey.Set, _clipboard.Clear);
+        // Sunucu düşünce de düzelince de ada haber verir; Rahatsız Etmeyin bunu susturmaz.
+        _servers.Event += e => island.ShowMessage(new IslandMessage("Sunucu izleme", e.Title, e.Detail));
+        _servers.Start();
+        _hotkeys = new GlobalHotkeys();
+        _commands = new AppCommands(context, island, _monitors, _hotkeys, Save);
+        if (_commands.ApplyHotkeys() is { Count: > 0 } taken)
+            island.ShowMessage(new IslandMessage("Yüzer Ada", "Kısayol alınamadı", string.Join(", ", taken) + ": başka bir program kullanıyor"));
+        _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island, _commands, _servers, _clipboard.Clear);
         _ = media.StartAsync();
         _outlook.Start();
         _ = _notifications.StartAsync();
@@ -129,6 +137,7 @@ public partial class App : Application
     {
         Save();
         _tray?.RebuildWhenClosed();
+        _commands?.ApplyHotkeys(); // Silinen komutun kısayolu boşta kalmasın, eklenenin kayıtlı kısayolu çalışsın.
     }
 
     private void Save()
@@ -155,7 +164,8 @@ public partial class App : Application
         Save();
         _tray?.Dispose();
         _watch?.Dispose();
-        _hotkey?.Dispose();
+        _hotkeys?.Dispose();
+        _servers?.Dispose();
         _clipboard?.Dispose();
         _notifications?.Dispose();
         _outlook?.Dispose();

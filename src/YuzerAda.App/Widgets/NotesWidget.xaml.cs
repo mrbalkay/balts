@@ -13,7 +13,7 @@ public partial class NotesWidget : UserControl
     private int _page;
     private bool _loading;
 
-    public NotesWidget(AppSettings settings, Action save)
+    public NotesWidget(AppSettings settings, Action save, WidgetManager widgets)
     {
         (_settings, _save) = (settings, save);
         InitializeComponent();
@@ -27,7 +27,14 @@ public partial class NotesWidget : UserControl
             _pending.Stop();
             _pending.Start();
         };
-        Unloaded += (_, _) => Flush();
+        // Not dışarıdan eklenince kutudaki eski metin üzerine yazılmasın.
+        void Reload() => ShowPage(_page);
+        Loaded += (_, _) => widgets.DataChanged += Reload;
+        Unloaded += (_, _) =>
+        {
+            widgets.DataChanged -= Reload;
+            Flush();
+        };
         ShowPage(0);
     }
 

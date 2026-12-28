@@ -13,15 +13,23 @@ public partial class TodoWidget : UserControl
     private readonly AppSettings _settings;
     private readonly Action _save;
 
-    public TodoWidget(AppSettings settings, Action save)
+    public TodoWidget(AppSettings settings, Action save, WidgetManager widgets)
     {
         (_settings, _save) = (settings, save);
         InitializeComponent();
         // "bugün/yarın" ve gecikme rengi zamanla değişir.
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         timer.Tick += (_, _) => Render();
-        Loaded += (_, _) => timer.Start();
-        Unloaded += (_, _) => timer.Stop();
+        Loaded += (_, _) =>
+        {
+            timer.Start();
+            widgets.DataChanged += Render;
+        };
+        Unloaded += (_, _) =>
+        {
+            timer.Stop();
+            widgets.DataChanged -= Render;
+        };
         Render();
     }
 

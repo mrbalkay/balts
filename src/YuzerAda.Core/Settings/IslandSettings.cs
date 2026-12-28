@@ -9,6 +9,7 @@ public sealed class IslandSettings
     public double Y { get; set; }
     public AutoHideMode AutoHide { get; set; } = AutoHideMode.Never;
     public bool ShowDate { get; set; }
+    /// <summary>Eski sürümlerin "Ctrl+Shift+Boşluk ile aç" seçeneği; açılışta kısayol listesine taşınır.</summary>
     public bool Hotkey { get; set; }
     /// <summary>Pomodoro döngüsünün dakikaları.</summary>
     public int PomodoroWork { get; set; } = 25;

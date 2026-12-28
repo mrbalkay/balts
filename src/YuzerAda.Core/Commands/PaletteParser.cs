@@ -66,6 +66,16 @@ public static partial class PaletteParser
         return new PaletteInput.Search(trimmed);
     }
 
+    /// <summary>Yalnızca ön ek yazılmışken ("not:", "ping") ardından ne yazılacağını söyler; yoksa boştur.</summary>
+    public static string Hint(string? text) => PaletteSearch.Fold((text ?? "").Trim()) switch
+    {
+        "not:" or "n:" => "Notu yaz, Enter ile ekle",
+        "yap:" or "gorev:" => "Yapılacağı yaz: “yarın 14:30 toplantı”",
+        "port" => "Adresi yaz: port sunucu:80,443",
+        var word when Tool(word) is not null => $"Adresi yaz: {word} sunucu",
+        _ => "",
+    };
+
     /// <summary>Sonuçların üstündeki özel satırın başlığı; arama için boştur.</summary>
     public static string Describe(PaletteInput input) => input switch
     {

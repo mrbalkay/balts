@@ -11,19 +11,20 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 ## Kullanım
 
 - **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir; ses, pil ve Caps Lock değişiminde kısa uyarı verir.
-  Üzerine gelince altı sekme açılır:
+  Üzerine gelince yedi sekme açılır:
   - **Ana:** albüm kapağı, şarkı çubuğu, ses, 1/3/5/15/25/45 dakikalık geri sayım; sürerken +1/+3/+5 ile süre eklenir. Süre dolunca kısa bir çan sesi çalar.
     Döngü düğmesi **Pomodoro**'yu açar: çalışma ve mola dakikalarını seçip Başlat'a basın; biri bitince diğeri
     kendiliğinden başlar ve siz iptal edene kadar döner. Molada süre yeşil, çalışmada turuncu görünür.
   - **Bildirimler:** son bildirimler. Tıklayınca uygulama açılır, × siler.
   - **Raf:** dosyaları adaya bırakın, sonra istediğiniz yere geri sürükleyin. Dosyalar taşınmaz.
   - **Pano:** kopyaladığınız son 30 metin. Tıklayınca yeniden kopyalanır.
+  - **Araçlar:** BT yöneticileri için üç bölüm (aşağıda).
   - **Uygulamalar:** "+ Ekle" ile Başlat menüsünden seçin veya kısayolu bu sekmeye sürükleyin. "Düzenle" kaldırır.
   - **Widget'lar:** Masaüstünde olmayan bütün widget'lar burada açılır; notlar ve yapılacaklar burada da yazılır.
     Adanın dışına sürüklenen widget masaüstüne çıkar, adanın üstüne sürüklenen geri girer. Tepsi menüsünden hepsi birden alınabilir.
 - **Gizlenme:** tepsi menüsü → **Ada**. Ada her zaman görünebilir, pencere ekranı kaplayınca gizlenebilir veya
   hep gizli durup yalnızca bir olay olunca çıkabilir. Gizliyken üstte ince bir çizgi kalır; fareyi üst kenara
-  götürünce ada açılır. Aynı menüde Ctrl+Shift+Boşluk kısayolu ve tarih gösterimi vardır. Tam ekranda ada hep gizlenir.
+  götürünce ada açılır. Aynı menüde tarih gösterimi vardır; adayı tuşla açmak için Kısayol tuşları penceresinden bir tuş atayın. Tam ekranda ada hep gizlenir.
 - **Adayı taşımak:** Adayı tutup istediğiniz yere, başka ekrana da sürükleyin. Üst ortaya yaklaşınca oturur; tepsi menüsü → Ada → "Adayı üst ortaya al" geri getirir.
 - **E-posta:** Ada, açık olan klasik Outlook'a kendisi bağlanır; Windows bildirimi veya izni gerekmez. Gelen Kutusu'na
   düşen e-posta tek satırda görünür, tıklayınca Outlook'ta açılır. Başka klasöre taşınanlar gösterilmez. Rahatsız
@@ -37,8 +38,25 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
   bulanıklık efekti yok), bu yüzden bellek kullanımını artırmaz.
 - **Yapılacaklar:** "yarın 14:30 toplantı", "20 dk sonra çay", "cuma rapor" gibi yazıp Enter'a basın. Saati olan
   işler zamanı gelince adada çıkar ve siz tıklayana kadar durur.
+- **Araçlar sekmesi:**
+  - **Sunucular:** İzlenecek adresi yazıp Enter'a basın: `192.168.1.1` (ping), `sunucu:3389` (port),
+    `https://site.com` (web). Ad vermek için `Yazıcı = 192.168.1.50` yazın. Adresler arka planda 30 saniyede bir
+    yoklanır (sıklık tepsi menüsünden değişir). Art arda iki yoklama yanıtsız kalırsa ada haber verir, dar adada
+    kırmızı sayı durur; sunucu dönünce yine haber verir. En çok 30 adres izlenir.
+  - **Ağ:** Ping, DNS, port denetimi (`sunucu:80,443`; port yazılmazsa sık kullanılanlar), yol izleme, bu
+    bilgisayarın IP bilgisi ve dış IP. Sonuç tek tıkla kopyalanır.
+  - **Komutlar:** Hizmetler, Olay Görüntüleyicisi, Görev Yöneticisi, Aygıt Yöneticisi gibi 22 yönetim aracı hazır
+    gelir. **+ Ekle** ile kendi programınızı, betiğinizi ya da RDP dosyanızı ekleyin; "Yönetici olarak çalıştır"
+    seçilirse Windows onay sorar.
+- **Komut paleti (Ctrl+Alt+Boşluk):** Ekranın ortasında bir arama kutusu açar. Yazdıkça komutlar, uygulama
+  kısayolları, izlenen sunucular ve ada eylemleri süzülür ("gor yon" → Görev Yöneticisi); Enter çalıştırır.
+  Doğrudan komut da yazılır: `25 dk` geri sayım başlatır, `not: …` not ekler, `yap: yarın 14:30 toplantı`
+  yapılacak ekler, `ping sunucu`, `dns site.com`, `port sunucu:443`, `tracert sunucu` sonucu Araçlar sekmesinde gösterir.
+- **Kısayol tuşları:** Tepsi → Araçlar → **Kısayol tuşları…** penceresinde her eyleme, hızlı komuta ve uygulama
+  kısayoluna tuş atanır: satıra tıklayıp tuşlara basın. Başka bir programın kullandığı tuş atanmaz, nedeni
+  yazılır. Türkçe klavyede Ctrl+Alt, AltGr ile aynıdır; `@ € ~` gibi karakterleri veren tuşlarda pencere uyarır.
 - **Tepsi simgesi (sağ tık):** Bütün seçenekler buradadır: widget'lar, boyut, saydamlık, tema, ada, bildirimler,
-  ekran, Windows ile başlatma.
+  araçlar, ekran, Windows ile başlatma.
 
 ## Veriler
 
@@ -46,7 +64,9 @@ Ayarlar, notlar, yapılacaklar ve raftaki dosyaların yolları `%LocalAppData%\Y
 `error.log` dosyasına yazılır. Outlook'tan yalnızca gönderen, konu ve tarih okunur. Bildirim ve e-posta içerikleri diske yazılmaz ve bir yere gönderilmez;
 yalnızca bildirim gönderen uygulamaların adı ayarlarda tutulur.
 Pano geçmişi yalnızca bellektedir, uygulama kapanınca silinir; parola yöneticilerinin gizli işaretlediği metinler alınmaz.
-İnternete yalnızca hava durumu widget'ı çıkar; aranan şehir adı ve
+İzlenen adreslere yalnızca yoklama gider (ping, bağlantı denemesi ya da sayfa isteği); içerik okunmaz, sertifika
+denetlenmez. "Dış IP" düğmesine bastığınızda [ipify](https://www.ipify.org)'a tek bir istek gider.
+Bunların dışında internete yalnızca hava durumu widget'ı çıkar; aranan şehir adı ve
 koordinatları [Open-Meteo](https://open-meteo.com)'ya gönderilir. Open-Meteo'nun ücretsiz sürümü ticari
 olmayan kullanım içindir (veriler CC BY 4.0).
 

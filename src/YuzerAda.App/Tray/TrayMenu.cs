@@ -21,7 +21,8 @@ public sealed class TrayMenu : IDisposable
     private readonly NotificationService _notifications;
     private readonly StartupService _startup = new();
     private readonly IslandWindow _island;
-    private readonly Func<bool, bool> _setHotkey;
+    private readonly AppCommands _commands;
+    private readonly ServerWatch _servers;
     private readonly Action _clearClipboard;
     private readonly Icon _image;
     private readonly TaskbarIcon _icon;
@@ -29,11 +30,11 @@ public sealed class TrayMenu : IDisposable
     private readonly DispatcherTimer _retry = new() { Interval = TimeSpan.FromSeconds(5) };
 
     public TrayMenu(AppSettings settings, Action save, WidgetManager widgets, MonitorService monitors,
-        NotificationService notifications, IslandWindow island, Func<bool, bool> setHotkey, Action clearClipboard)
+        NotificationService notifications, IslandWindow island, AppCommands commands, ServerWatch servers, Action clearClipboard)
     {
         (_settings, _save, _widgets, _monitors) = (settings, save, widgets, monitors);
-        (_notifications, _island, _setHotkey, _clearClipboard) =
-            (notifications, island, setHotkey, clearClipboard);
+        (_notifications, _island, _commands, _servers, _clearClipboard) =
+            (notifications, island, commands, servers, clearClipboard);
         using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/icon.ico")).Stream)
             _image = new Icon(stream);
         Rebuild();
@@ -98,6 +99,7 @@ public sealed class TrayMenu : IDisposable
 
         _menu.Items.Add(IslandGroup());
         _menu.Items.Add(NotificationGroup());
+        _menu.Items.Add(ToolsGroup());
         _menu.Items.Add(Group("Tema",
             Item("Koyu", _settings.Theme == AppTheme.Dark, () => SetTheme(AppTheme.Dark)),
             Item("Açık", _settings.Theme == AppTheme.Light, () => SetTheme(AppTheme.Light))));
@@ -140,13 +142,6 @@ public sealed class TrayMenu : IDisposable
             _island.Reposition();
         }));
         group.Items.Add(Item("Saatin yanında tarih", i.ShowDate, () => i.ShowDate = !i.ShowDate));
-        group.Items.Add(Item("Ctrl+Shift+Boşluk ile aç", i.Hotkey, () =>
-        {
-            i.Hotkey = !i.Hotkey;
-            if (_setHotkey(i.Hotkey)) return;
-            i.Hotkey = false;
-            _island.ShowMessage(new IslandMessage("Yüzer Ada", "Kısayol açılamadı", "Başka bir uygulama Ctrl+Shift+Boşluk kullanıyor"));
-        }));
         group.Items.Add(Item("Süre dolunca çan sesi çal", i.TimerMelody, () =>
         {
             i.TimerMelody = !i.TimerMelody;
@@ -159,6 +154,25 @@ public sealed class TrayMenu : IDisposable
             i.ClipboardHistory = !i.ClipboardHistory;
             if (!i.ClipboardHistory) _clearClipboard();
         }));
+        return group;
+    }
+
+    private MenuItem ToolsGroup()
+    {
+        var tools = _settings.Tools;
+        // Menü kapanırken odağı geri verir; pencere ondan sonra açılsın ki klavyeyi alabilsin.
+        MenuItem Open(string header, Action action) => Item(header, false, () => _menu.Dispatcher.BeginInvoke(action, DispatcherPriority.Background));
+        var hotkey = _commands.PaletteHotkey;
+        var group = Group("Araçlar",
+            Open(hotkey.Length > 0 ? $"Komut paleti  ({hotkey})" : "Komut paleti", () => _commands.Run("palette")),
+            Open("Kısayol tuşları…", _commands.ShowHotkeys),
+            Open("Sunucu izleme", () => _island.OpenTools(ToolsSection.Servers)));
+        group.Items.Add(Group("İzleme sıklığı", [.. new (string Name, int Seconds)[] { ("15 saniye", 15), ("30 saniye", 30), ("1 dakika", 60), ("5 dakika", 300) }
+            .Select(o => Item(o.Name, tools.MonitorIntervalSeconds == o.Seconds, () =>
+            {
+                tools.MonitorIntervalSeconds = o.Seconds;
+                _servers.Sync();
+            }))]));
         return group;
     }
 

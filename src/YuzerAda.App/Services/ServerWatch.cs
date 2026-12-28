@@ -1,0 +1,240 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net.Http;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Windows.Threading;
+using YuzerAda.Core.Monitoring;
+using YuzerAda.Core.Settings;
+
+namespace YuzerAda.App.Services;
+
+/// <summary>
+/// Kullanıcının izlediği sunucuları arka planda yoklar. Yoklamalar iş parçacığı havuzunda yapılır;
+/// pano (eşzamanlı kullanıma göre yazılmadı) ve olaylar yalnızca arayüz iş parçacığındadır.
+/// </summary>
+public sealed class ServerWatch : IDisposable
+{
+    private const int MaxParallel = 8;
+    private const int MinIntervalSeconds = 10;
+    private static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(3); // Uygulama açılırken ağ beklenmesin.
+    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
+
+    private readonly ToolSettings _settings;
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly SemaphoreSlim _wake = new(0);
+    // Aynı beklenmeyen hata her turda yeniden yazılıp günlüğü doldurmasın.
+    private readonly ConcurrentDictionary<(string Address, Type Error), bool> _logged = new();
+    private bool _started;
+    private bool _disposed;
+
+    public ServerWatch(ToolSettings settings)
+    {
+        _settings = settings;
+        Board.Sync(settings.Monitors);
+    }
+
+    /// <summary>Yalnızca arayüz iş parçacığından okunur.</summary>
+    public MonitorBoard Board { get; } = new(TimeProvider.System);
+
+    /// <summary>Liste eşlendi veya bir turun sonuçları işlendi.</summary>
+    public event Action? Changed;
+
+    /// <summary>Bir adres yanıt vermez oldu ya da geri geldi.</summary>
+    public event Action<MonitorEvent>? Event;
+
+    public void Start()
+    {
+        if (_started || _disposed) return;
+        _started = true;
+        var stop = _stop.Token;
+        _ = Task.Run(() => RunAsync(stop));
+    }
+
+    /// <summary>İzleme listesi veya aralık değişince çağrılır.</summary>
+    public void Sync()
+    {
+        if (_disposed) return;
+        Board.Sync(_settings.Monitors);
+        Changed?.Invoke();
+        Wake();
+    }
+
+    public void CheckNow() => Wake();
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+
+    /// <summary>Yalnızca arayüz iş parçacığı uyandırır; sayaç 1'i geçmediği için art arda istekler tek tura iner.</summary>
+    private void Wake()
+    {
+        if (!_disposed && _wake.CurrentCount == 0) _wake.Release();
+    }
+
+    private async Task RunAsync(CancellationToken stop)
+    {
+        try
+        {
+            await _wake.WaitAsync(FirstDelay, stop);
+            while (true)
+            {
+                var wait = RetryDelay;
+                try
+                {
+                    var (targets, interval) = await _dispatcher.InvokeAsync(Snapshot, DispatcherPriority.Normal, stop);
+                    // Liste boşken döngü hiç uyanmaz; Sync veya CheckNow uyandırır.
+                    wait = targets.Length == 0 ? Timeout.InfiniteTimeSpan : interval;
+                    if (targets.Length > 0)
+                    {
+                        var results = new ProbeResult[targets.Length];
+                        var options = new ParallelOptions { MaxDegreeOfParallelism = MaxParallel, CancellationToken = stop };
+                        await Parallel.ForEachAsync(Enumerable.Range(0, targets.Length), options,
+                            async (i, ct) => results[i] = await ProbeAsync(targets[i].Address, ct));
+                        await _dispatcher.InvokeAsync(() => Publish(targets, results), DispatcherPriority.Normal, stop);
+                    }
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // Bir dinleyicinin hatası izlemeyi durdurmasın; sonraki tur yine denenir.
+                    Log.Error("Sunucu yoklama turu yarıda kaldı", e);
+                }
+                await _wake.WaitAsync(wait, stop);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Dispose edildi ya da uygulama kapanıyor.
+        }
+    }
+
+    /// <summary>Adres ayrıca alınır: hedef yerinde düzenlenebilir, yoklama ise başka iş parçacığında sürer.</summary>
+    private ((MonitorTarget Target, string Address)[] Targets, TimeSpan Interval) Snapshot() =>
+        ([.. Board.Entries.Select(e => (e.Target, e.Target.Address))],
+            TimeSpan.FromSeconds(Math.Max(MinIntervalSeconds, _settings.MonitorIntervalSeconds)));
+
+    private void Publish((MonitorTarget Target, string Address)[] targets, ProbeResult[] results)
+    {
+        for (var i = 0; i < targets.Length; i++)
+        {
+            if (_disposed) return;
+            var (target, address) = targets[i];
+            // Yoklama sürerken adresi değiştirilmiş hedefin sonucu eski adrese aittir. Silinen hedefi pano kendisi yok sayar.
+            if (target.Address != address) continue;
+            if (Board.Report(target, results[i]) is { } change) Event?.Invoke(change);
+        }
+        if (!_disposed) Changed?.Invoke();
+    }
+
+    private async Task<ProbeResult> ProbeAsync(string address, CancellationToken stop)
+    {
+        if (!EndpointParser.TryParse(address, out var endpoint)) return new(false, TimeSpan.Zero, "adres anlaşılamadı");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        timeout.CancelAfter(ProbeTimeout);
+        var watch = Stopwatch.StartNew();
+        string? error;
+        try
+        {
+            error = endpoint.Kind switch
+            {
+                ProbeKind.Ping => await PingAsync(endpoint.Host, timeout.Token),
+                ProbeKind.Tcp => await ConnectAsync(endpoint.Host, endpoint.Port, timeout.Token),
+                _ => await GetAsync(endpoint.Url!, timeout.Token),
+            };
+        }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+        {
+            error = "zaman aşımı";
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            error = Describe(e);
+            if (error is null)
+            {
+                error = "yanıt yok";
+                if (_logged.TryAdd((address, e.GetType()), true)) Log.Error($"Yoklanamadı: {address}", e);
+            }
+        }
+        return new(error is null, watch.Elapsed, error);
+    }
+
+    /// <summary>Hata nedenini döndürür; yanıt geldiyse null.</summary>
+    private static async Task<string?> PingAsync(string host, CancellationToken ct)
+    {
+        using var ping = new Ping();
+        var reply = await ping.SendPingAsync(host, ProbeTimeout, cancellationToken: ct);
+        return reply.Status switch
+        {
+            IPStatus.Success => null,
+            IPStatus.TimedOut => "zaman aşımı",
+            IPStatus.DestinationHostUnreachable or IPStatus.DestinationNetworkUnreachable or IPStatus.DestinationUnreachable => "ulaşılamıyor",
+            _ => "yanıt yok",
+        };
+    }
+
+    private static async Task<string?> ConnectAsync(string host, int port, CancellationToken ct)
+    {
+        using var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+        await socket.ConnectAsync(host, port, ct);
+        return null;
+    }
+
+    private static async Task<string?> GetAsync(Uri url, CancellationToken ct)
+    {
+        // Gövde okunmaz: soru yalnızca "yanıt veriyor mu"dur.
+        using var response = await HttpProbe.Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        var code = (int)response.StatusCode;
+        // Oturum isteyen sayfa (401, 403) da hizmetin ayakta olduğunu gösterir.
+        return code is (>= 200 and < 400) or 401 or 403 ? null : $"HTTP {code}";
+    }
+
+    /// <summary>Ağ hatasının kısa nedeni; ağla ilgisi olmayan (beklenmeyen) hata için null.</summary>
+    private static string? Describe(Exception e)
+    {
+        if (e is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError }) return "TLS hatası";
+        if (e is HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError }) return "ad çözülemedi";
+        for (var inner = e; inner is not null; inner = inner.InnerException)
+        {
+            if (inner is not SocketException socket) continue;
+            return socket.SocketErrorCode switch
+            {
+                SocketError.ConnectionRefused => "bağlantı reddedildi",
+                SocketError.TimedOut => "zaman aşımı",
+                SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain => "ad çözülemedi",
+                SocketError.HostUnreachable or SocketError.NetworkUnreachable or SocketError.NetworkDown => "ulaşılamıyor",
+                _ => "bağlanılamadı",
+            };
+        }
+        return e switch
+        {
+            HttpRequestException { HttpRequestError: HttpRequestError.InvalidResponse or HttpRequestError.ResponseEnded or HttpRequestError.HttpProtocolError } => "geçersiz yanıt",
+            HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError } => "vekil sunucu ulaşamadı",
+            HttpRequestException or PingException => "yanıt yok",
+            _ => null,
+        };
+    }
+
+    /// <summary>İlk HTTP yoklamasına kadar oluşturulmaz; yalnızca yoklama içindir.</summary>
+    private static class HttpProbe
+    {
+        public static readonly HttpClient Client = new(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            // Her sertifika bilerek kabul edilir: bu aracın çalıştığı iç ağlarda kendinden imzalı ya da süresi geçmiş
+            // sertifika olağandır. Yoklama kimlik bilgisi veya veri göndermez, yalnızca "yanıt veriyor mu" diye sorar;
+            // sertifika sorunu kesinti gibi görünmemelidir. Bu istemci başka hiçbir iş için kullanılmamalıdır.
+            SslOptions = { RemoteCertificateValidationCallback = (_, _, _, _) => true },
+        })
+        {
+            Timeout = Timeout.InfiniteTimeSpan, // Süreyi her yoklamanın kendi iptal belirteci sınırlar.
+        };
+    }
+}

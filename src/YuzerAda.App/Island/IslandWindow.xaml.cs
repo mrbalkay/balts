@@ -8,6 +8,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using YuzerAda.App.Interop;
 using YuzerAda.App.Services;
+using YuzerAda.Core.Commands;
 using YuzerAda.Core.Display;
 using YuzerAda.Core.Island;
 using YuzerAda.Core.Layout;
@@ -23,6 +24,7 @@ public partial class IslandWindow : Window
     private const int NotificationsIndex = 1;
     private const int ShelfIndex = 2;
     private const int AppsIndex = 4;
+    private const int ToolsIndex = 6;
     private const double MessageHeight = 40;
     private const double HiddenOffset = -48;
     private const double HeaderHeight = 48;
@@ -44,6 +46,7 @@ public partial class IslandWindow : Window
     private readonly FullscreenService _fullscreen = new();
     private readonly DispatcherTimer _tick;
     private readonly UserControl[] _tabs;
+    private readonly ToolsTab _toolsTab;
     private Point? _pressedAt;
     private bool _isMoving;
     private bool _isTyping;
@@ -67,7 +70,8 @@ public partial class IslandWindow : Window
     {
         (_ctx, _state, _timer, _monitors) = (ctx, ctx.State, ctx.Timer, monitors);
         InitializeComponent();
-        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx), new WidgetsTab(ctx.Widgets, IsPointerOverPill)];
+        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx), new WidgetsTab(ctx.Widgets, IsPointerOverPill),
+            _toolsTab = new ToolsTab(ctx, ctx.Servers, ctx.Http)];
         foreach (var tab in _tabs)
         {
             if (tab is ITypingTab typing) typing.TypingRequested += StartTyping;
@@ -81,6 +85,7 @@ public partial class IslandWindow : Window
         _tick.Tick += (_, _) => Refresh();
         _monitors.Changed += Reposition;
         ctx.Notifications.EntriesChanged += Refresh;
+        ctx.Servers.Changed += Refresh;
         Loaded += (_, _) =>
         {
             Refresh();
@@ -91,12 +96,16 @@ public partial class IslandWindow : Window
             _tick.Stop();
             _monitors.Changed -= Reposition;
             ctx.Notifications.EntriesChanged -= Refresh;
+            ctx.Servers.Changed -= Refresh;
         };
     }
 
     private nint WindowHandle => new WindowInteropHelper(this).Handle;
 
     private bool IsPinned => Environment.TickCount64 < _pinnedUntil;
+
+    /// <summary>Ping veya yol izleme sürerken ada kapanmaz; kapanırsa araç yarıda kesilir.</summary>
+    private bool IsToolRunning => _tab == ToolsIndex && _toolsTab.IsBusy;
 
     private bool IsDraggedOver => Environment.TickCount64 - _lastDragOver < 500;
 
@@ -198,6 +207,19 @@ public partial class IslandWindow : Window
         Refresh();
     }
 
+    public void OpenTools(ToolsSection section)
+    {
+        _toolsTab.Show(section);
+        Open(ToolsIndex);
+    }
+
+    /// <summary>Komut paletine yazılan "ping sunucu" gibi komutları Araçlar sekmesinde çalıştırır.</summary>
+    public void RunNet(NetTool tool, string target)
+    {
+        Open(ToolsIndex);
+        _toolsTab.RunNet(tool, target);
+    }
+
     public void Refresh()
     {
         if (_timer.TryConsumeFinished())
@@ -211,7 +233,7 @@ public partial class IslandWindow : Window
         }
 
         CheckWindowsBelow();
-        if (_isWide && !Pill.IsMouseOver && !IsPinned && !IsDraggedOver && !(_isTyping && IsActive))
+        if (_isWide && !Pill.IsMouseOver && !IsPinned && !IsDraggedOver && !(_isTyping && IsActive) && !IsToolRunning)
         {
             SetWide(false);
             if (_timerSeen) _state.DismissTimerFinished();
@@ -290,6 +312,10 @@ public partial class IslandWindow : Window
         var unread = _ctx.Notifications.UnreadCount;
         Badge.Visibility = When(unread > 0 && mode != IslandMode.Alert);
         BadgeText.Text = unread > 99 ? "99+" : unread.ToString();
+        var down = _ctx.Servers.Board.DownCount;
+        DownBadge.Visibility = When(down > 0 && mode != IslandMode.Alert);
+        DownText.Text = down.ToString();
+        System.Windows.Automation.AutomationProperties.SetName(DownText, $"Yanıt vermeyen sunucu: {down}");
 
         switch (mode)
         {
@@ -357,7 +383,8 @@ public partial class IslandWindow : Window
         // Düğmeye tıklamak da pencereyi etkin yapabilir; yalnızca yazı yazıldıysa geri alınacak bir şey vardır.
         if (!_isTyping) return;
         _isTyping = false;
-        Keyboard.ClearFocus();
+        // Odak uygulamanın başka bir penceresindeyse (komut ekleme penceresi) ona dokunma.
+        if (IsKeyboardFocusWithin) Keyboard.ClearFocus();
         NativeMethods.AddExStyle(WindowHandle, NativeMethods.WS_EX_NOACTIVATE);
         // Yazılan pencereye geri dön; kullanıcı başka yere tıkladıysa ada zaten etkin değildir.
         if (IsActive && _previousWindow != 0) NativeMethods.SetForegroundWindow(_previousWindow);

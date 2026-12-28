@@ -1,0 +1,54 @@
+<Window x:Class="YuzerAda.App.Island.CommandEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Hızlı komut ekle" Width="380" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen" Topmost="True" Foreground="{DynamicResource TextBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
+    <Window.Background>
+        <SolidColorBrush Color="{DynamicResource PanelColor}" />
+    </Window.Background>
+    <Window.Resources>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="2,0,0,3" />
+        </Style>
+        <Style x:Key="Field" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+    </Window.Resources>
+    <StackPanel Margin="14,12,14,12">
+        <TextBlock Style="{StaticResource Label}" Text="Ad" />
+        <Border Style="{StaticResource Field}">
+            <TextBox x:Name="NameBox" Style="{StaticResource FlatBox}" MaxLength="60" AutomationProperties.Name="Komut adı" TextChanged="OnEdited" />
+        </Border>
+        <TextBlock Style="{StaticResource Label}" Text="Program veya dosya" />
+        <Border Style="{StaticResource Field}">
+            <!-- Sekme tuşu yazılış sırasıyla gezer: önce kutu, sonra düğme. -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="TargetBox" Style="{StaticResource FlatBox}" MaxLength="1000" AutomationProperties.Name="Program yolu"
+                         ToolTip="Örnek: mstsc.exe, C:\Araçlar\yedek.bat, \\sunucu\paylaşım" TextChanged="OnEdited" />
+                <Button Grid.Column="1" Style="{StaticResource LinkButton}" Padding="8,1" Margin="6,-2,-4,-2" Content="Gözat…" Click="OnBrowse" />
+            </Grid>
+        </Border>
+        <TextBlock Style="{StaticResource Label}" Text="Parametreler (isteğe bağlı)" />
+        <Border Style="{StaticResource Field}">
+            <TextBox x:Name="ArgumentsBox" Style="{StaticResource FlatBox}" MaxLength="1000" AutomationProperties.Name="Parametreler" />
+        </Border>
+        <CheckBox x:Name="AdminBox" Content="Yönetici olarak çalıştır" Foreground="{DynamicResource TextBrush}" Margin="2,0,0,0"
+                  ToolTip="Windows her çalıştırmada onay ister" />
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource WarnBrush}" FontSize="12" TextWrapping="Wrap" MinHeight="17" Margin="2,8,0,0" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+            <Button Style="{StaticResource LinkButton}" Padding="12,6" Margin="0,0,4,0" FontWeight="SemiBold"
+                    Foreground="{DynamicResource AccentBrush}" Content="Ekle" IsDefault="True" Click="OnAdd" />
+            <Button Style="{StaticResource LinkButton}" Padding="12,6" Content="Vazgeç" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+    </StackPanel>
+</Window>

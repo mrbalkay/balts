@@ -70,6 +70,21 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Load_IslandHotkeyFromOldVersion_BecomesABinding()
+    {
+        Write("{ \"Island\": { \"Hotkey\": true } }");
+
+        var s = Store.Load();
+
+        // Eski sürümde açılmış Ctrl+Shift+Boşluk, yeni kısayol listesine taşınır; sonradan kaldırılırsa geri gelmez.
+        Assert.Equal("Ctrl+Shift+Space", s.Tools.Hotkeys["island"]);
+        Assert.False(s.Island.Hotkey);
+    }
+
+    [Fact]
+    public void Load_IslandHotkeyNeverTurnedOn_StaysUnbound() => Assert.DoesNotContain("island", Store.Load().Tools.Hotkeys.Keys);
+
+    [Fact]
     public void Load_OldFileWithoutTools_GetsEmptyTools()
     {
         Write("{ \"Tools\": null }");

@@ -98,9 +98,9 @@ public class AppActionTests
     }
 
     [Fact]
-    public void OnlyIslandAndPalette_HaveDefaultHotkeys() =>
+    public void OnlyThePalette_HasADefaultHotkey() =>
         Assert.Equal(
-            ["island=Ctrl+Shift+Space", "palette=Ctrl+Alt+Space"],
+            ["palette=Ctrl+Alt+Space"],   // ada kısayolu isteğe bağlıdır; başka programların tuşunu almasın
             AppActions.All.Where(a => a.DefaultHotkey != "").Select(a => $"{a.Id}={a.DefaultHotkey}"));
 
     [Fact]
@@ -972,4 +972,28 @@ public class PaletteParserTests
         Assert.Equal(new PaletteInput.Net(NetTool.Dns, "önbelleğini"), PaletteParser.Parse("dns önbelleğini"));
         Assert.Equal("DNS önbelleğini temizle", PaletteSearch.Find(catalog, "dns önbelleğini", [])[0].Title);
     }
+}
+
+public class PaletteHintTests
+{
+    [Theory]
+    [InlineData("not:", "Notu yaz, Enter ile ekle")]
+    [InlineData("NOT: ", "Notu yaz, Enter ile ekle")]
+    [InlineData("n:", "Notu yaz, Enter ile ekle")]
+    [InlineData("yap:", "Yapılacağı yaz: “yarın 14:30 toplantı”")]
+    [InlineData("Görev: ", "Yapılacağı yaz: “yarın 14:30 toplantı”")]
+    [InlineData("ping", "Adresi yaz: ping sunucu")]
+    [InlineData("tracert ", "Adresi yaz: tracert sunucu")]
+    [InlineData("port", "Adresi yaz: port sunucu:80,443")]
+    [InlineData("dns", "Adresi yaz: dns sunucu")]
+    public void Hint_TellsWhatToTypeAfterAPrefix(string text, string hint) => Assert.Equal(hint, PaletteParser.Hint(text));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not")]            // "Not Defteri" araması olabilir
+    [InlineData("not: süt al")]    // artık yazılmış; özel satır görünür
+    [InlineData("ping sunucu")]
+    [InlineData("hizmetler")]
+    public void Hint_IsEmptyOtherwise(string? text) => Assert.Equal("", PaletteParser.Hint(text));
 }

@@ -50,6 +50,13 @@
                     <Border x:Name="Badge" Background="{StaticResource IslandAccent}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" Margin="8,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="BadgeText" FontSize="10" FontWeight="Bold" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
+                    <!-- Yanıt vermeyen sunucu sayısı; düzelene kadar durur. -->
+                    <Border x:Name="DownBadge" Background="#FF6B6B" CornerRadius="8" Height="16" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Yanıt vermeyen sunucu var">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="9" Foreground="Black" Margin="0,0,3,0" />
+                            <TextBlock x:Name="DownText" FontSize="10" FontWeight="Bold" Foreground="Black" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- Tek satır: gönderen, konu, uygulama. Genişliği içeriğe göre kodda belirlenir. -->
@@ -64,12 +71,13 @@
                     <DockPanel Margin="18,12,18,16" LastChildFill="True">
                         <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,12" Background="Transparent" Cursor="SizeAll" ToolTip="Adayı taşımak için sürükle">
                             <StackPanel x:Name="TabBar" Orientation="Horizontal">
-                                <Button Style="{StaticResource IconButton}" Width="34" Margin="0,0,4,0" Content="&#xE80F;" ToolTip="Ana" Click="OnTab" />
-                                <Button Style="{StaticResource IconButton}" Width="34" Margin="0,0,4,0" Content="&#xEA8F;" ToolTip="Bildirimler" Click="OnTab" />
-                                <Button Style="{StaticResource IconButton}" Width="34" Margin="0,0,4,0" Content="&#xE838;" ToolTip="Raf" Click="OnTab" DragEnter="OnTabDragEnter" />
-                                <Button Style="{StaticResource IconButton}" Width="34" Margin="0,0,4,0" Content="&#xE77F;" ToolTip="Pano" Click="OnTab" />
-                                <Button Style="{StaticResource IconButton}" Width="34" Margin="0,0,4,0" Content="&#xE71D;" ToolTip="Uygulamalar" Click="OnTab" DragEnter="OnTabDragEnter" />
-                                <Button Style="{StaticResource IconButton}" Width="34" Margin="0,0,4,0" Content="&#xECA5;" ToolTip="Widget'lar" Click="OnTab" />
+                                <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE80F;" ToolTip="Ana" Click="OnTab" />
+                                <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xEA8F;" ToolTip="Bildirimler" Click="OnTab" />
+                                <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE838;" ToolTip="Raf" Click="OnTab" DragEnter="OnTabDragEnter" />
+                                <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE77F;" ToolTip="Pano" Click="OnTab" />
+                                <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE71D;" ToolTip="Uygulamalar" Click="OnTab" DragEnter="OnTabDragEnter" />
+                                <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xECA5;" ToolTip="Widget'lar" Click="OnTab" />
+                                <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE90F;" ToolTip="Araçlar" Click="OnTab" />
                             </StackPanel>
                             <TextBlock x:Name="WideClock" DockPanel.Dock="Right" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                             <TextBlock x:Name="WideDate" DockPanel.Dock="Right" Opacity="0.7" FontSize="12" VerticalAlignment="Center" Margin="0,2,10,0" />

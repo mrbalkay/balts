@@ -40,11 +40,22 @@ public static string[] Titles(uint pid) {
 [Smoke.Win]::SetProcessDPIAware() | Out-Null
 $data = Join-Path $env:LOCALAPPDATA "YuzerAda"
 New-Item -ItemType Directory -Force $data | Out-Null
-@{ Theme = "Dark"; Opacity = 0.9; Notes = "Süt al`nİlaçları unutma: çğıöşü"
+$settings = @{ Theme = "Dark"; Opacity = 0.9; Notes = "Süt al`nİlaçları unutma: çğıöşü"
    City = "İstanbul, Türkiye"; Latitude = 41.01; Longitude = 28.97
    Shelf = @("C:\Windows\notepad.exe", "C:\yok\kayip.txt"); MoreNotes = @("İkinci sayfa"); Island = @{ PomodoroWork = 1; PomodoroBreak = 2 }; Apps = @(@{ Name = "Not Defteri"; Target = "C:\Windows\notepad.exe" })
    Widgets = @("Clock", "System", "Weather", "Notes", "Todo" | ForEach-Object { @{ Kind = $_; Visible = $true } })
-} | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
+}
+if ($Part -eq 4) {
+  # Araçlar denemesi: yerelde bir web sunucusu izlenir; ping, kapı ve site olarak üç ayrı yoldan.
+  $site = Join-Path $env:TEMP "yuzerada-site"; New-Item -ItemType Directory -Force $site | Out-Null
+  function StartSite { Start-Process python -PassThru -WindowStyle Hidden -ArgumentList "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", $site }
+  $web = StartSite; Start-Sleep 2
+  $settings.Tools = @{ MonitorIntervalSeconds = 10
+    Monitors = @(@{ Name = "Yerel"; Address = "127.0.0.1" }, @{ Name = "Site"; Address = "http://127.0.0.1:8765/" }, @{ Name = "Kapi"; Address = "127.0.0.1:8765" })
+    Commands = @(@{ Name = "Deneme Defteri"; Target = "C:\Windows\notepad.exe"; Arguments = ""; Admin = $false })
+    Hotkeys = @{ "tab:tools" = "Ctrl+Alt+T" } }
+}
+$settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
 # Bildirim izni: gerçek kullanımda bunu kullanıcı Windows ayarlarından verir.
 $consent = "HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener"
@@ -110,7 +121,7 @@ function PressButton($name) {
   $q = $b.Current.BoundingRectangle; Click ([int]($q.X + $q.Width / 2)) ([int]($q.Y + $q.Height / 2))
 }
 function MaxWidth($quarters) { $h = 0; foreach ($i in 1..$quarters) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }; $h }
-function Tab($i) { Click ($mid - 175 + 38 * $i) 33; Start-Sleep -Milliseconds 600 }
+function Tab($i) { Click ($mid - 176 + 35 * $i) 33; Start-Sleep -Milliseconds 600 }
 function Away { [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1 }
 # Widget gerçekten en üstte görünen pencere mi? (Duvar kâğıdının altında kalan da "görünür" sayılır.)
 function OnTop($kind) {
@@ -488,6 +499,117 @@ Set-ItemProperty $consent Value Allow; Set-ItemProperty "$consent\NonPackaged" V
 Away; $seen = ""; foreach ($i in 1..30) { Start-Sleep -Milliseconds 400; if ((PillWidth) -gt 270) { Start-Sleep -Milliseconds 400; $seen = Texts; break } }
 Check "izin verilince haber veriyor" ($seen -match "Bildirimler açık")
 Stop-Process -Id $fake.Id
+}
+elseif ($Part -eq 4) {
+function Saved { Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json }
+function Hover { [Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1 }
+# Yazı kutusunun içeriği (ekran okuyucuların okuduğu değer).
+function Value($name) {
+  $c = New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ProcessIdProperty), $p.Id), (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $name)
+  $e = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst("Descendants", $c)
+  if (-not $e) { return "" }
+  $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+}
+function Ask($text) { PressButton "Sorgulanacak adres"; [System.Windows.Forms.SendKeys]::SendWait("^a$text"); Start-Sleep -Milliseconds 500 }
+# Mesaj gelene kadar bekler ve o andaki yazıları döndürür.
+function WaitMessage($seconds) { foreach ($i in 1..($seconds * 4)) { Start-Sleep -Milliseconds 250; if ((PillWidth) -gt 270) { Start-Sleep -Milliseconds 300; return Texts } }; "" }
+function Palette { Key 0x11, 0x12, 0x20; Start-Sleep 2 }
+function PaletteOpen { @([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada Komut Paleti" }
+
+# Sunucu izleme: üçü de erişilebilir görünmeli.
+Start-Sleep 6; Hover; Tab 6; Start-Sleep 1; $t = Texts; Shot "16a-sunucular"
+Check "Araçlar sekmesi açılıyor" ($t -match "Sunucular" -and $t -match "Komutlar")
+Check "izlenen sunucular erişilebilir" ($t -match "3 adres · hepsi erişilebilir" -and $t -match "Erişilebilir")
+Away
+Check "sorun yokken adada uyarı yok" ((PillWidth) -lt 230 -and (Texts) -notmatch "Yanıt vermeyen sunucu")
+
+# Sunucu kapanınca ada haber vermeli, dar adada uyarı kalmalı; açılınca yine haber vermeli.
+Stop-Process -Id $web.Id
+$seen = WaitMessage 40; Shot "16b-dustu"
+Check "sunucu düşünce ada haber veriyor" ($seen -match "yanıt vermiyor")
+Start-Sleep 14; $t = Texts; Shot "16c-uyari"
+Check "düşen sunucu sayısı adada duruyor" ((PillWidth) -lt 230 -and $t -match "Yanıt vermeyen sunucu: 2")
+Hover; Tab 6; Start-Sleep 1; $t = Texts; Shot "16d-dusen-liste"
+Check "listede düşenler görünüyor" ($t -match "3 adresten 2 tanesi yanıt vermiyor" -and $t -match "Yanıt vermiyor")
+Away
+$web = StartSite
+$seen = WaitMessage 40
+Check "sunucu dönünce ada haber veriyor" ($seen -match "yeniden erişilebilir")
+Start-Sleep 12
+
+# Listeye adres ekle, kaldır.
+Hover; Tab 6
+PressButton "İzlenecek adres"; [System.Windows.Forms.SendKeys]::SendWait("Yazici = 127.0.0.1:9{ENTER}"); Start-Sleep 2
+Shot "16e-eklendi"
+$m = @((Saved).Tools.Monitors); Write-Host "izlenen: $($m.Name -join ', ')"
+Check "adres adıyla ekleniyor" ($m.Count -eq 4 -and $m[3].Name -eq "Yazici" -and $m[3].Address -eq "127.0.0.1:9")
+PressButton "İzlenecek adres"; [System.Windows.Forms.SendKeys]::SendWait("ftp://olmaz{ENTER}"); Start-Sleep 1
+Check "bozuk adres eklenmiyor" ((Texts) -match "Adres anlaşılamadı" -and @((Saved).Tools.Monitors).Count -eq 4)
+PressButton "Kaldır: Yazici"; Start-Sleep 1
+Check "adres kaldırılıyor" (@((Saved).Tools.Monitors).Count -eq 3)
+
+# Ağ araçları.
+PressButton "Ağ araçları"; Start-Sleep 1
+Ask "127.0.0.1{ENTER}"; Start-Sleep 5; $v = Value "Sonuç"; Shot "17a-ping"; Write-Host "ping: $($v -replace "`r?`n", ' / ')"
+Check "ping sonucu yazıyor" ($v -match "4 gönderildi, 4 alındı, %0 kayıp")
+Ask "127.0.0.1:8765,59999"; PressButton "Port"; Start-Sleep 5; $v = Value "Sonuç"; Shot "17b-port"; Write-Host "port: $($v -replace "`r?`n", ' / ')"
+Check "açık ve kapalı kapı ayırt ediliyor" ($v -match "8765: açık" -and $v -match "59999: kapalı")
+Ask "localhost"; PressButton "DNS"; Start-Sleep 4; $v = Value "Sonuç"; Write-Host "dns: $($v -replace "`r?`n", ' / ')"
+Check "DNS sorgusu adres veriyor" ($v -match "127\.0\.0\.1|::1")
+Ask "127.0.0.1"; PressButton "Yol"; Start-Sleep 5; $v = Value "Sonuç"; Shot "17c-yol"; Write-Host "yol: $($v -replace "`r?`n", ' / ')"
+Check "yol izleme hedefe varıyor" ($v -match " 1  127\.0\.0\.1")
+PressButton "IP bilgim"; Start-Sleep 2; $v = Value "Sonuç"; Shot "17d-ip"
+Check "IP bilgisi bilgisayar adını gösteriyor" ($v -match "Bilgisayar: $env:COMPUTERNAME")
+Ask "bu adres olmaz"; PressButton "Ping"; Start-Sleep 1
+Check "bozuk adres uyarı veriyor" ((Value "Sonuç") -match "Adres anlaşılamadı")
+
+# Hızlı komutlar.
+PressButton "Komutlar"; Start-Sleep 1; $t = Texts; Shot "18a-komutlar"
+Check "hazır ve eklenen komutlar listeleniyor" ($t -match "Hizmetler" -and $t -match "Olay Görüntüleyicisi" -and $t -match "Deneme Defteri")
+PressButton "Deneme Defteri"; Start-Sleep 4
+Check "hızlı komut programı açıyor" ([bool](Get-Process notepad -ErrorAction SilentlyContinue))
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Away; Start-Sleep 2
+
+# Komut paleti: Ctrl+Alt+Boşluk ile açılır, yazılır, Enter çalıştırır.
+Palette; Shot "19a-palet"
+Check "kısayol komut paletini açıyor" (PaletteOpen)
+[System.Windows.Forms.SendKeys]::SendWait("deneme def"); Start-Sleep 1; $t = Texts; Shot "19b-palet-arama"
+Check "palet yazılanı buluyor" ($t -match "Deneme Defteri")
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 4
+Check "palet komutu çalıştırıp kapanıyor" ([bool](Get-Process notepad -ErrorAction SilentlyContinue) -and -not (PaletteOpen))
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
+Palette; Palette
+Check "kısayola ikinci basış paleti kapatıyor" (-not (PaletteOpen))
+Palette; [System.Windows.Forms.SendKeys]::SendWait("gor yon"); Start-Sleep 1; $t = Texts; Shot "19c-palet-turkce"
+Check "palet Türkçe harfsiz yazılanı buluyor" ($t -match "Görev Yöneticisi")
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1
+Check "Esc paleti kapatıyor" (-not (PaletteOpen))
+Palette; [System.Windows.Forms.SendKeys]::SendWait("not: paletten gelen not{ENTER}"); Start-Sleep 2
+Check "paletten not ekleniyor" ((Saved).Notes -match "paletten gelen not" -and (Saved).Notes -match "unutma")
+Palette; [System.Windows.Forms.SendKeys]::SendWait("2 dk"); Start-Sleep 1; $t = Texts; Shot "19d-palet-sure"
+Check "palet süreyi tanıyor" ($t -match "Geri sayım başlat: 2 dk")
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 2; $t = Texts; Shot "19e-sayac"
+Check "paletten geri sayım başlıyor" ($t -match '(^|\|)0?1:5\d(\||$)')
+Palette; [System.Windows.Forms.SendKeys]::SendWait("ping 127.0.0.1{ENTER}"); Start-Sleep 4; $v = Value "Sonuç"; Shot "19f-palet-ping"
+Check "paletten ping Araçlar sekmesinde çalışıyor" ($v -match "4 gönderildi, 4 alındı")
+Away; Start-Sleep 8
+
+# Kısayol tuşları: kayıtlı kısayol sekmeyi açar; yenisi pencereden atanır ve hemen çalışır.
+Key 0x11, 0x12, 0x54; Start-Sleep 2; $t = Texts; Shot "20a-kisayol-sekme"
+Check "kayıtlı kısayol Araçlar sekmesini açıyor" ((PillWidth) -gt 270 -and $t -match "Sunucular")
+Start-Sleep 8
+Palette; [System.Windows.Forms.SendKeys]::SendWait("kisayol tus{ENTER}"); Start-Sleep 3; Shot "20b-kisayol-penceresi"
+Check "kısayol penceresi açılıyor" (@([Smoke.Win]::Titles($p.Id)) -contains "Kısayol tuşları")
+PressButton "Pomodoro'yu başlat / durdur kısayolu"; Start-Sleep 1; Shot "20c-kayit"
+Key 0x11, 0x12, 0x50; Start-Sleep 2; Shot "20d-atandi"
+Write-Host "kayıt: $((Saved).Tools.Hotkeys | ConvertTo-Json -Compress)"
+Check "basılan tuşlar kısayol olarak kaydediliyor" ((Saved).Tools.Hotkeys.pomodoro -eq "Ctrl+Alt+P")
+PressButton "Kapat"; Start-Sleep 2
+Key 0x11, 0x12, 0x50; Start-Sleep 2; Hover; Tab 0; $t = Texts; Shot "20e-pomodoro"
+Check "yeni kısayol Pomodoro'yu başlatıyor" ($t -match "1\. tur")
+Away
+Stop-Process -Id $web.Id
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

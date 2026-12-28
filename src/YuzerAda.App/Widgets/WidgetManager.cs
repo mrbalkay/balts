@@ -21,6 +21,11 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
     /// <summary>Bir widget adadan masaüstüne veya masaüstünden adaya geçti.</summary>
     public event Action? Changed;
 
+    /// <summary>Notlar veya yapılacaklar widget'ın dışından değişti (komut paleti); açık olanlar yeniden okusun.</summary>
+    public event Action? DataChanged;
+
+    public void NotifyDataChanged() => DataChanged?.Invoke();
+
     /// <summary>Sürüklenen widget adanın üstünde mi?</summary>
     public Func<bool> IsOverIsland { get; set; } = () => false;
 
@@ -100,8 +105,8 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
         WidgetKind.Clock => new ClockWidget(),
         WidgetKind.System => new SystemWidget(),
         WidgetKind.Weather => new WeatherWidget(settings, save, weather),
-        WidgetKind.Notes => new NotesWidget(settings, save),
-        WidgetKind.Todo => new TodoWidget(settings, save),
+        WidgetKind.Notes => new NotesWidget(settings, save, this),
+        WidgetKind.Todo => new TodoWidget(settings, save, this),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 }
