@@ -42,6 +42,7 @@ public partial class IslandWindow : Window
     private readonly DispatcherTimer _tick;
     private readonly UserControl[] _tabs;
     private readonly WidgetsTab _widgetsTab;
+    private bool _isTyping;
     private nint _previousWindow;
     private MonitorInfo? _monitor;
     private WindowCover _cover;
@@ -155,7 +156,7 @@ public partial class IslandWindow : Window
         }
 
         CheckWindowsBelow();
-        if (_isWide && !Pill.IsMouseOver && !IsPinned && !IsDraggedOver && !IsActive)
+        if (_isWide && !Pill.IsMouseOver && !IsPinned && !IsDraggedOver && !(_isTyping && IsActive))
         {
             SetWide(false);
             if (_timerSeen) _state.DismissTimerFinished();
@@ -287,14 +288,18 @@ public partial class IslandWindow : Window
     /// <summary>Ada normalde klavyeyi almaz; yazı yazılırken alır ve başka yere tıklanana veya Esc'e kadar açık kalır.</summary>
     private void StartTyping()
     {
-        if (IsActive) return;
-        _previousWindow = NativeMethods.GetForegroundWindow();
+        if (_isTyping && IsActive) return;
+        _isTyping = true;
+        if (!IsActive) _previousWindow = NativeMethods.GetForegroundWindow();
         NativeMethods.RemoveExStyle(WindowHandle, NativeMethods.WS_EX_NOACTIVATE);
         Activate();
     }
 
     private void StopTyping()
     {
+        // Düğmeye tıklamak da pencereyi etkin yapabilir; yalnızca yazı yazıldıysa geri alınacak bir şey vardır.
+        if (!_isTyping) return;
+        _isTyping = false;
         Keyboard.ClearFocus();
         NativeMethods.AddExStyle(WindowHandle, NativeMethods.WS_EX_NOACTIVATE);
         // Yazılan pencereye geri dön; kullanıcı başka yere tıkladıysa ada zaten etkin değildir.

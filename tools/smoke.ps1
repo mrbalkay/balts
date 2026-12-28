@@ -13,6 +13,7 @@ Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(System.IntPtr c, string t);
+[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out RECT r);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(uint a, uint b, ref RECT r, uint f);
 public static int WorkTop() { var r = new RECT(); SystemParametersInfo(0x30, 0, ref r, 0); return r.T; }
@@ -184,10 +185,13 @@ Away
 Shot "2-genis"
 Click ($mid - 154) 204
 Shot "3-zamanlayici-genis"
-Check "zamanlayıcı başladı" ((Texts) -match "[45]:\d\d")
 Away
-Shot "4-zamanlayici-dar"
+Start-Sleep 1; Shot "4-zamanlayici-dar"
 $w = PillWidth; Write-Host "dar genişlik: $w"
+# Dar adada iki süre yazar: saat ve geri sayım. Geri sayım saniyede bir değişir.
+$t1 = [regex]::Matches((Texts), "\d+:\d\d") | ForEach-Object Value; Start-Sleep 2; $t2 = [regex]::Matches((Texts), "\d+:\d\d") | ForEach-Object Value
+Write-Host "dar ada: $t1 -> $t2"
+Check "zamanlayıcı başladı" (@($t1).Count -ge 2 -and "$t1" -ne "$t2")
 Check "ada içeriği kadar dar" ($w -gt 30 -and $w -lt 130)
 
 # Üst kenara 60 piksellik bir araç çubuğu kaydet (üstteki görev çubuğu gibi): ada altına inmeli, sonra dönmeli.
@@ -381,6 +385,9 @@ function Drag($x1, $y1, $x2, $y2) {
 }
 function Drop { [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
 function Own($kind) { (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Widgets | Where-Object Kind -eq $kind }
+# CI makinesinin disk belleği uyarısı widget'ların üstünü kapatabiliyor.
+foreach ($i in 1..3) { foreach ($title in "System Properties", "Performance Options") {
+  $w = [Smoke.Win]::FindWindow([IntPtr]::Zero, $title); if ($w -ne [IntPtr]::Zero) { [Smoke.Win]::PostMessage($w, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null } }; Start-Sleep 1 }
 $n = Own "Notes"
 Drag ([int]$n.X + 40) ([int]$n.Y + 16) $mid 20
 Shot "13a-adaya-birak"
