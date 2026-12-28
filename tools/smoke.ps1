@@ -10,7 +10,7 @@ Add-Type -Namespace Smoke -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(System.IntPtr h, int id, uint mods, uint key);
 [DllImport("user32.dll")] public static extern bool UnregisterHotKey(System.IntPtr h, int id);
-public static string TryKey(uint mods, uint key) { var ok = RegisterHotKey(System.IntPtr.Zero, 77, mods, key); var e = Marshal.GetLastWin32Error(); if (ok) UnregisterHotKey(System.IntPtr.Zero, 77); return ok ? "boş" : "dolu " + e; }
+public static string TryKey(System.IntPtr h, uint mods, uint key) { var ok = RegisterHotKey(h, 77, mods, key); var e = Marshal.GetLastWin32Error(); if (ok) UnregisterHotKey(h, 77); return ok ? "boş" : "dolu " + e; }
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, System.UIntPtr extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
@@ -85,7 +85,7 @@ if ($Part -eq 8) {
   # PrintScreen'i başka bir program (Greenshot gibi) tutsun.
   $holder = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "hold-hotkey.ps1"), "-Mods", "0", "-Vk", "44", "-Ready", "$feed\tutuldu.txt"
   foreach ($i in 1..40) { if (Test-Path "$feed\tutuldu.txt") { break }; Start-Sleep 1 }; Start-Sleep 1; $held = Get-Content "$feed\tutuldu.txt"; Start-Sleep 1
-  $bare = [Smoke.Win]::TryKey(0x4000, 0x2C); Write-Host "PrintScreen tutuldu: $held; yalın: $bare, yinelemesiz olmadan: $([Smoke.Win]::TryKey(0, 0x2C)), Shift: $([Smoke.Win]::TryKey(0x4004, 0x2C)), Ctrl: $([Smoke.Win]::TryKey(0x4002, 0x2C))"
+  $probe = (New-Object System.Windows.Forms.Form).Handle; $bare = [Smoke.Win]::TryKey($probe, 0x4000, 0x2C); Write-Host "PrintScreen tutuldu: $held; yalın: $bare, yinelemesiz olmadan: $([Smoke.Win]::TryKey($probe, 0, 0x2C)), Shift: $([Smoke.Win]::TryKey($probe, 0x4004, 0x2C)), Ctrl: $([Smoke.Win]::TryKey($probe, 0x4002, 0x2C))"
 }
 $settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
@@ -174,7 +174,7 @@ Check "açık kalıyor" (-not $p.HasExited)
 Check "ada görünüyor" (Island)
 Check "beş widget görünüyor" ((Widgets) -eq 5)
 Shot "1-ilk"
-Check "eski bildirim gösterilmiyor" ((PillWidth) -lt 230)
+if ($Part -ne 8) { Check "eski bildirim gösterilmiyor" ((PillWidth) -lt 230) } # 8. bölümde kısayol haberi durur.
 
 # CI makinesinde Rahatsız Etmeyin açık gelir: önce gösterilmediğini, kapatınca gösterildiğini denetle.
 function QuietMode {

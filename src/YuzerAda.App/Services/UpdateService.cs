@@ -25,7 +25,6 @@ public sealed class UpdateService : IDisposable
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly CancellationTokenSource _stop = new();
     private readonly string _feed = Feed, _source = Source;
-    private Version? _told; // Bu oturumda haber verilen sürüm.
     private bool _busy;
 
     public UpdateService(UpdateSettings settings, HttpClient http, Action save)
@@ -46,7 +45,7 @@ public sealed class UpdateService : IDisposable
     /// <summary>Kurulabilecek yeni sürüm; yoksa null.</summary>
     public UpdateInfo? Available { get; private set; }
 
-    /// <summary>Daha önce haber verilmemiş bir sürüm bulundu.</summary>
+    /// <summary>Yeni bir sürüm bulundu. Kullanıcı habere tıklayana kadar her denetimde yinelenir.</summary>
     public event Action<UpdateInfo>? Found;
 
     public event Action? Changed;
@@ -84,11 +83,7 @@ public sealed class UpdateService : IDisposable
             if (!response.IsSuccessStatusCode) return false;
             Available = UpdateInfo.Read(await response.Content.ReadAsStringAsync(_stop.Token), Current, _source);
             Changed?.Invoke();
-            if (Available is { } update && _settings.Announced != update.Version.ToString() && _told != update.Version)
-            {
-                _told = update.Version;
-                Found?.Invoke(update);
-            }
+            if (Available is { } update && _settings.Announced != update.Version.ToString()) Found?.Invoke(update);
             return true;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)

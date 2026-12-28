@@ -42,7 +42,7 @@ public sealed class AppCommands
         (_ctx, _island, _monitors, _hotkeys, _save) = (ctx, island, monitors, hotkeys, save);
         (_shots, _updates) = (shots, updates);
         (ctx.Links.Run, ctx.Links.HotkeyText) = (Run, HotkeyText);
-        updates.Found += update => _island.ShowMessage(new IslandMessage("Güncelleme", $"Sürüm {update.Version} hazır", "kurmak için tıkla", Sticky: true, Dismissed: () =>
+        updates.Found += update => _island.ShowMessage(new IslandMessage("Güncelleme", $"Sürüm {update.Version} hazır", "kurmak için tıkla", Dismissed: () =>
         {
             updates.Seen(update);
             AskInstall(update);
@@ -263,7 +263,6 @@ public sealed class AppCommands
         {
             Say("Güncelleme denetleniyor…");
             var reached = await _updates.CheckAsync();
-            _island.RemoveSticky("Güncelleme"); // Sorusu şimdi soruluyor; aynı haber ayrıca durmasın.
             if (_updates.Available is { } update)
             {
                 _updates.Seen(update);
