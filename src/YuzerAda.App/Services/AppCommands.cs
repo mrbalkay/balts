@@ -44,6 +44,9 @@ public sealed class AppCommands
     /// <summary>Kısayollar penceresinde bir tuş değişti.</summary>
     public event Action? HotkeysChanged;
 
+    /// <summary>Görünüm penceresindeki değişiklikler kaydedildi.</summary>
+    public event Action? LookSaved;
+
     /// <summary>Kısayol atanabilen her şey: eylemler, hızlı komutlar, uygulama kısayolları.</summary>
     private List<HotkeyRow> Bindable() =>
     [
@@ -258,7 +261,11 @@ public sealed class AppCommands
             ThemeManager.Apply(Settings);
             _island.ApplyLook();
             _island.Preview();
-        }, _save);
+        }, () =>
+        {
+            _save();
+            LookSaved?.Invoke();
+        });
         window.Closed += (_, _) =>
         {
             if (_lookWindow == window) _lookWindow = null;

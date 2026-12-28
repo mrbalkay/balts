@@ -104,8 +104,8 @@ public sealed class TrayMenu : IDisposable
         // Menü kapanırken odağı geri verir; pencere ondan sonra açılsın ki klavyeyi alabilsin.
         _menu.Items.Add(Item("Görünümü düzenle…", false, () => _menu.Dispatcher.BeginInvoke(_commands.ShowLook, DispatcherPriority.Background)));
         _menu.Items.Add(Group("Tema",
-            Item("Koyu", _settings.Theme == AppTheme.Dark, () => SetTheme(AppTheme.Dark)),
-            Item("Açık", _settings.Theme == AppTheme.Light, () => SetTheme(AppTheme.Light))));
+            Item("Koyu", _settings.Look.Colors.Widget is null && _settings.Theme == AppTheme.Dark, () => SetTheme(AppTheme.Dark)),
+            Item("Açık", _settings.Look.Colors.Widget is null && _settings.Theme == AppTheme.Light, () => SetTheme(AppTheme.Light))));
         _menu.Items.Add(Group("Widget saydamlığı", [.. new[] { 0.6, 0.75, 0.9, 1.0 }.Select(o =>
             Item($"%{o * 100:0}", Math.Abs(_settings.Opacity - o) < 0.01, () =>
             {

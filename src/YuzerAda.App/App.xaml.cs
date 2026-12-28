@@ -136,6 +136,7 @@ public partial class App : Application
             island.ShowMessage(new IslandMessage("Yüzer Ada", "Kısayol alınamadı", string.Join(", ", taken) + ": başka bir program kullanıyor"));
         _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island, _commands, _servers, _clipboard.Clear);
         _commands.HotkeysChanged += _tray.RebuildWhenClosed;
+        _commands.LookSaved += _tray.RebuildWhenClosed;
         _ = media.StartAsync();
         _outlook.Start();
         _ = _notifications.StartAsync();

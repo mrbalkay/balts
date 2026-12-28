@@ -85,6 +85,12 @@ public partial class LookWindow : Window
             .. Fonts.SystemFontFamilies.Select(f => new FontChoice(f.FamilyNames.TryGetValue(language, out var name) ? name : f.Source, f.Source, f))
                 .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase),
         ];
+        // Listenin kendi içinde kayması pencereyi de listeye kaydırmasın.
+        FontList.RequestBringIntoView += (_, e) =>
+        {
+            if (!FontList.IsKeyboardFocusWithin) e.Handled = true;
+        };
+        ShowPresets();
         ShowAll();
     }
 
@@ -107,7 +113,6 @@ public partial class LookWindow : Window
         TintBox.IsChecked = _look.Colors.TintWidgets;
         FontBox.Clear();
         ShowFonts();
-        ShowPresets();
         ShowTabs();
         _loading = false;
     }
@@ -199,7 +204,7 @@ public partial class LookWindow : Window
         AutomationProperties.SetName(current, $"{title}: rengi karıştır");
         var hex = new TextBox { Style = (Style)FindResource("FlatBox"), Width = 62, MaxLength = 7, ToolTip = "Renk kodu, örn. #1F6FD6" };
         AutomationProperties.SetName(hex, $"{title} renk kodu");
-        var frame = new Border { Style = (Style)FindResource("BoxFrame"), Child = hex, Margin = new Thickness(4, 0, 0, 0) };
+        var frame = new Border { Style = (Style)FindResource("BoxFrame"), Child = hex, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(frame, Dock.Right);
         DockPanel.SetDock(current, Dock.Right);
         line.Children.Add(frame);
@@ -213,7 +218,13 @@ public partial class LookWindow : Window
         {
             slider.ValueChanged += (_, _) =>
             {
-                if (!_loading) Choose(row, Rgb.FromHsv(hue.Value, saturation.Value / 100, brightness.Value / 100).ToString(), keepMixer: true);
+                if (_loading) return;
+                // Siyahta ton, gride doygunluk görünmez; ilk harekette görünür bir renkten başlanır.
+                _loading = true;
+                if (slider != brightness && brightness.Value == 0) brightness.Value = 35;
+                if (slider == hue && saturation.Value == 0) saturation.Value = 60;
+                _loading = false;
+                Choose(row, Rgb.FromHsv(hue.Value, saturation.Value / 100, brightness.Value / 100).ToString(), keepMixer: true);
             };
         }
 
@@ -221,7 +232,11 @@ public partial class LookWindow : Window
         {
             var none = new Button { Style = (Style)FindResource("LinkButton"), Content = empty, Padding = new Thickness(6, 2, 6, 3), Margin = new Thickness(-6, 0, 4, 0), ToolTip = "Seçili temanın rengini kullan" };
             AutomationProperties.SetName(none, $"{title}: temanın rengi");
-            none.Click += (_, _) => Choose(row, null);
+            none.Click += (_, _) =>
+            {
+                Choose(row, null);
+                mixer.Visibility = Visibility.Collapsed;
+            };
             swatches.Children.Add(none);
         }
         foreach (var choice in choices)
@@ -233,7 +248,12 @@ public partial class LookWindow : Window
         }
         line.Children.Add(swatches);
 
-        current.Click += (_, _) => mixer.Visibility = mixer.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        current.Click += (_, _) =>
+        {
+            mixer.Visibility = mixer.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            // Renk seçilmemişse temanın renginden başlanır.
+            if (get() is null && TryFindResource("PanelColor") is Color theme) ShowMix(row, new Rgb(theme.R, theme.G, theme.B));
+        };
         hex.TextChanged += (_, _) =>
         {
             // Yarım yazılmış kod uygulanmaz; "#123" üç haneli kod sayılıp yazmayı bölmesin diye altı hane beklenir.
@@ -269,15 +289,22 @@ public partial class LookWindow : Window
         Changed();
     }
 
-    private static void Show(ColorRow row, bool keepText = false, bool keepMixer = false)
+    private void Show(ColorRow row, bool keepText = false, bool keepMixer = false)
     {
         if (Rgb.Parse(row.Get()) is { } color) row.Current.Background = ThemeManager.Brush(color);
         else row.Current.SetResourceReference(BackgroundProperty, "PanelBrush");
         if (!keepText) ShowText(row);
         // Karıştırırken kaydırıcılar geri yazılmaz: siyahta tonun, gride doygunluğun karşılığı yoktur ve sıfırlanırlardı.
-        if (keepMixer) return;
-        var (h, s, v) = (Rgb.Parse(row.Get()) ?? Rgb.Black).ToHsv();
+        if (!keepMixer) ShowMix(row, Rgb.Parse(row.Get()) ?? Rgb.Black);
+    }
+
+    private void ShowMix(ColorRow row, Rgb color)
+    {
+        var loading = _loading;
+        _loading = true;
+        var (h, s, v) = color.ToHsv();
         (row.Hue.Value, row.Saturation.Value, row.Brightness.Value) = (h, s * 100, v * 100);
+        _loading = loading;
     }
 
     private static void ShowText(ColorRow row) => row.Hex.Text = row.Get() ?? "";
@@ -372,6 +399,7 @@ public partial class LookWindow : Window
             var name = TabNames.First(t => t.Tab == tab.Tab).Name;
             var isHome = tab.Tab == IslandTab.Home;
             var box = new CheckBox { Content = name, IsChecked = tab.Visible, IsEnabled = !isHome, ToolTip = isHome ? "Ana sekme gizlenemez" : null, VerticalAlignment = VerticalAlignment.Center };
+            ToolTipService.SetShowOnDisabled(box, true);
             AutomationProperties.SetName(box, $"Sekme: {name}");
             OnToggle(box, isVisible => tab.Visible = isVisible);
             var down = MoveButton(tab.Tab, name, 1, i < _look.Tabs.Count - 1);
@@ -392,8 +420,14 @@ public partial class LookWindow : Window
         button.Click += (_, _) =>
         {
             if (!_look.Move(tab, by)) return;
+            var hadFocus = button.IsKeyboardFocused;
             ShowTabs();
             Changed();
+            if (!hadFocus) return;
+            // Satırlar yeniden kuruldu; klavyeyle taşıyan aynı düğmeden sürdürsün. Satırda önce geriye, sonra öne düğmesi durur.
+            var row = (DockPanel)TabRows.Children[_look.Tabs.FindIndex(t => t.Tab == tab)];
+            var (same, other) = by > 0 ? (row.Children[0], row.Children[1]) : (row.Children[1], row.Children[0]);
+            (same.IsEnabled ? same : other).Focus();
         };
         return button;
     }

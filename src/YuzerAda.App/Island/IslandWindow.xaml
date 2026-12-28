@@ -76,9 +76,9 @@
 
                 <Grid x:Name="Wide" Width="420" HorizontalAlignment="Center" Visibility="Collapsed">
                     <DockPanel Margin="18,12,18,16" LastChildFill="True">
-                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,12" Background="Transparent" Cursor="SizeAll" ToolTip="Adayı taşımak için sürükle, görünümünü değiştirmek için sağ tıkla">
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,12" Background="Transparent" Cursor="SizeAll" ToolTip="Adayı taşımak için sürükle, görünümünü değiştirmek için sağ tıkla" ContextMenuOpening="OnStripMenuOpening">
                             <DockPanel.ContextMenu>
-                                <ContextMenu>
+                                <ContextMenu Closed="OnStripMenuClosed">
                                     <MenuItem Header="Görünümü düzenle…" Click="OnEditLook" />
                                 </ContextMenu>
                             </DockPanel.ContextMenu>

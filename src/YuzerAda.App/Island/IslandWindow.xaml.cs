@@ -223,6 +223,12 @@ public partial class IslandWindow : Window
 
     private void OnEditLook(object sender, RoutedEventArgs e) => LookRequested?.Invoke();
 
+    /// <summary>Menü adanın dışına taşar; fare menüye geçince ada kapanmasın, dışarı tıklanınca menü kapansın.</summary>
+    private void OnStripMenuOpening(object sender, ContextMenuEventArgs e) => StartTyping();
+
+    // Seçilen iş önce yapılır; açtığı pencerenin odağı geri alınmasın.
+    private void OnStripMenuClosed(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(StopTyping, DispatcherPriority.Background);
+
     /// <summary>Büyüklük, köşeler ve sekmeler. Renkler ve yazı tipi kaynaklardan kendiliğinden değişir.</summary>
     public void ApplyLook()
     {
@@ -491,7 +497,7 @@ public partial class IslandWindow : Window
     /// <summary>Masaüstündeki widget sürüklenirken çağrılır; adanın üstündeyse bırakılabileceğini söyler.</summary>
     private bool OnWidgetDragged()
     {
-        if (!IsVisible || _isWide || !IsPointerNear(12)) return false;
+        if (!IsVisible || _isWide || !IsShown(WidgetsIndex) || !IsPointerNear(12)) return false;
         ShowAlert(new IslandAlert("drop", "Adaya bırak", null));
         return true;
     }
@@ -648,14 +654,17 @@ public partial class IslandWindow : Window
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        var files = e.Data.GetDataPresent(DataFormats.FileDrop);
+        // Adayı bu sürükleme açtıysa dosya rafa gider; açık adada kullanıcının geçtiği sekme kalır.
+        var stays = _isWide && _tab is (ShelfIndex or AppsIndex);
+        var target = IsShown(ShelfIndex) ? ShelfIndex : IsShown(AppsIndex) ? AppsIndex : -1;
+        var files = e.Data.GetDataPresent(DataFormats.FileDrop) && (stays || target >= 0);
         e.Effects = files ? DragDropEffects.Copy & e.AllowedEffects : DragDropEffects.None;
         if (files && e.Effects == DragDropEffects.None) e.Effects = DragDropEffects.Link & e.AllowedEffects;
         e.Handled = true;
         if (!files) return;
         _lastDragOver = Environment.TickCount64;
         SetWide(true);
-        if (_tab is not (ShelfIndex or AppsIndex)) SelectTab(ShelfIndex);
+        if (!stays) SelectTab(target);
         Refresh();
     }
 

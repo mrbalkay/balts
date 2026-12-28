@@ -154,14 +154,17 @@ if ($Part -notin 3, 5, 6 -and (QuietMode) -ne "Unrestricted") {
   $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }
   Check "Rahatsız Etmeyin açıkken gösterilmiyor" ($h -lt 230)
 
-  # Win+N bildirim merkezini, Rahatsız Etmeyin düğmesi seçili olarak açar.
-  foreach ($k in @(@(0x5B, 0), @(0x4E, 0), @(0x4E, 2), @(0x5B, 2))) { [Smoke.Win]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }
-  Start-Sleep 3
-  Shot "1a-bildirim-merkezi"
-  foreach ($k in @(0, 2)) { [Smoke.Win]::keybd_event(0x20, 0, $k, [UIntPtr]::Zero) }
-  Start-Sleep 1
-  foreach ($k in @(0, 2)) { [Smoke.Win]::keybd_event(0x1B, 0, $k, [UIntPtr]::Zero) }
-  Start-Sleep 2
+  # Win+N bildirim merkezini, Rahatsız Etmeyin düğmesi seçili olarak açar. Yavaş makinede tuş erken gidebilir; yeniden denenir.
+  foreach ($try in 1..3) {
+    foreach ($k in @(@(0x5B, 0), @(0x4E, 0), @(0x4E, 2), @(0x5B, 2))) { [Smoke.Win]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }
+    Start-Sleep (1 + 2 * $try)
+    Shot "1a-bildirim-merkezi"
+    foreach ($k in @(0, 2)) { [Smoke.Win]::keybd_event(0x20, 0, $k, [UIntPtr]::Zero) }
+    Start-Sleep 1
+    foreach ($k in @(0, 2)) { [Smoke.Win]::keybd_event(0x1B, 0, $k, [UIntPtr]::Zero) }
+    Start-Sleep 2
+    if ((QuietMode) -eq "Unrestricted") { break }
+  }
   Check "deney geçerli: Rahatsız Etmeyin kapandı" ((QuietMode) -eq "Unrestricted")
 }
 
@@ -755,7 +758,7 @@ Do-Invoke "Görünüm: Lacivert"; Start-Sleep 1; Shot "25c-lacivert"
 Do-Text "Ada zemini renk kodu" "#5A1030"; Start-Sleep 1; $c = Pixel ($mid - 205) 60; Write-Host "ada rengi: $c"
 Check "renk kodu yazılınca ada değişiyor" ($c -eq "#5A1030")
 Do-Text "Vurgu renk kodu" "#FF9E6D"
-Do-Text "Yazı tipi ara" "georgia"; Do-Select "Georgia"; Start-Sleep 2; Shot "25d-georgia"
+Do-Text "Yazı tipi araması" "georgia"; Do-Select "Georgia"; Start-Sleep 2; Shot "25d-georgia"
 Check "yazı tipi seçiliyor" ((Saved).Look.Font -eq "Georgia")
 Do-Slide "Ada: Boyut" 130; Start-Sleep 2; $c = Pixel ($mid - 268) 75; Shot "25e-buyuk"; Write-Host "büyük ada: $c"
 Check "ada büyüyor" ($c -eq "#5A1030" -and (Saved).Look.IslandScale -eq 1.3)

@@ -61,6 +61,7 @@ internal static class ThemeManager
         var panel = new LinearGradientBrush(top, bottom, new Point(0, 0), new Point(0.35, 1)) { Opacity = settings.Opacity };
         panel.Freeze();
         look["PanelBrush"] = panel;
+        look["PanelTextBrush"] = Brush(back); // Vurgu renginin üstündeki yazı; saydamlıktan etkilenmez.
 
         var accent = (Rgb.Parse(colors.Accent) ?? Rgb.White).ReadableOn(back);
         if (colors.Accent != new LookColors().Accent) look["AccentBrush"] = Brush(accent);
