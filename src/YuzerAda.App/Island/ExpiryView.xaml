@@ -15,7 +15,7 @@
                          ToolTip="Yaz ve Enter'a bas" KeyDown="OnKey" TextChanged="OnTextChanged" PreviewMouseDown="OnBoxPress" />
             </Grid>
         </Border>
-        <TextBlock x:Name="ErrorText" DockPanel.Dock="Top" Foreground="#FFB454" FontSize="11.5" TextWrapping="Wrap" Margin="2,0,4,4" Visibility="Collapsed" />
+        <TextBlock x:Name="ErrorText" DockPanel.Dock="Top" Foreground="{DynamicResource IslandWarn}" FontSize="11.5" TextWrapping="Wrap" Margin="2,0,4,4" Visibility="Collapsed" />
         <Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                 <StackPanel x:Name="Rows" />

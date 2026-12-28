@@ -38,6 +38,7 @@ public static class AppActions
         new("watch:check", "Sunucuları şimdi denetle", "yokla yenile kontrol check"),
         new("agenda", "Takvim: randevular", "toplantı outlook calendar meeting"),
         new("ip:copy", "IP adresimi kopyala", "adres pano address"),
+        new("look", "Görünümü düzenle…", "renk yazı font tema"),
         new("hotkeys", "Kısayol tuşlarını düzenle…", "klavye hotkey shortcut", Bindable: false),
     ];
 

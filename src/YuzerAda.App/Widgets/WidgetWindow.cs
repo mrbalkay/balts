@@ -45,7 +45,7 @@ public sealed class WidgetWindow : Window
         ShowActivated = false;
         WindowStartupLocation = WindowStartupLocation.Manual;
         UseLayoutRounding = true;
-        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+        SetResourceReference(FontFamilyProperty, "UiFont");
         FontSize = 13;
         SetResourceReference(ForegroundProperty, "TextBrush");
 

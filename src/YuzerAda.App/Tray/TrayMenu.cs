@@ -101,6 +101,8 @@ public sealed class TrayMenu : IDisposable
         _menu.Items.Add(IslandGroup());
         _menu.Items.Add(NotificationGroup());
         _menu.Items.Add(ToolsGroup());
+        // Menü kapanırken odağı geri verir; pencere ondan sonra açılsın ki klavyeyi alabilsin.
+        _menu.Items.Add(Item("Görünümü düzenle…", false, () => _menu.Dispatcher.BeginInvoke(_commands.ShowLook, DispatcherPriority.Background)));
         _menu.Items.Add(Group("Tema",
             Item("Koyu", _settings.Theme == AppTheme.Dark, () => SetTheme(AppTheme.Dark)),
             Item("Açık", _settings.Theme == AppTheme.Light, () => SetTheme(AppTheme.Light))));
@@ -203,7 +205,10 @@ public sealed class TrayMenu : IDisposable
     private void SetTheme(AppTheme theme)
     {
         _settings.Theme = theme;
+        // Seçilmiş kart rengi temanın önüne geçer; tema seçilince o renk bırakılır, yoksa seçim bir şey değiştirmezdi.
+        _settings.Look.Colors = _settings.Look.Colors with { Widget = null };
         ThemeManager.Apply(_settings);
+        _commands.RefreshLook();
     }
 
     private MenuItem Item(string header, bool isChecked, Action action)

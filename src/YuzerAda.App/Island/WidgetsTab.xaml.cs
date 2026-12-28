@@ -97,7 +97,6 @@ public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         {
             Height = 34, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 0, 6, 0), Margin = new Thickness(0, 0, 0, 4),
             Cursor = Cursors.Hand,
-            Background = new SolidColorBrush(Color.FromArgb(kind == _selected ? (byte)0x66 : (byte)0x1A, 255, 255, 255)),
             ToolTip = outside ? "Masaüstünde. Tıkla, adaya gelsin." : "Tıkla: burada aç. Dışarı sürükle: masaüstüne koy.",
             Child = new TextBlock
             {
@@ -105,6 +104,7 @@ public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
                 VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
             },
         };
+        chip.SetResourceReference(Border.BackgroundProperty, kind == _selected ? "IslandSelected" : "IslandFill");
         chip.MouseLeftButtonDown += (_, e) => Press(kind, e);
         return chip;
     }

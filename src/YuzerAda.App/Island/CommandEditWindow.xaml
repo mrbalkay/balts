@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Hızlı komut ekle" Width="380" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterScreen" Topmost="True" Foreground="{DynamicResource TextBrush}"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
+        FontFamily="{DynamicResource UiFont}" FontSize="13">
     <Window.Background>
         <SolidColorBrush Color="{DynamicResource PanelColor}" />
     </Window.Background>

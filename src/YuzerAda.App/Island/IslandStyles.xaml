@@ -1,17 +1,14 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <FontFamily x:Key="Icons">Segoe MDL2 Assets</FontFamily>
-    <SolidColorBrush x:Key="IslandAccent" Color="#7AA2FF" />
-    <SolidColorBrush x:Key="IslandTimer" Color="#FFB454" />
-    <SolidColorBrush x:Key="IslandBreak" Color="#78E6AA" />
     <Style x:Key="Icon" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource Icons}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style x:Key="PillButton" TargetType="Button">
-        <Setter Property="Foreground" Value="White" />
-        <Setter Property="Background" Value="#26FFFFFF" />
+        <Setter Property="Foreground" Value="{DynamicResource IslandText}" />
+        <Setter Property="Background" Value="{DynamicResource IslandButton}" />
         <Setter Property="Height" Value="28" />
         <Setter Property="MinWidth" Value="28" />
         <Setter Property="Margin" Value="0,0,6,0" />
@@ -25,7 +22,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="#4DFFFFFF" />
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource IslandHover}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -42,7 +39,7 @@
     </Style>
     <!-- Küçük artır/azalt düğmesi; basılı tutunca hızlanarak yineler. -->
     <Style x:Key="Step" TargetType="RepeatButton">
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Foreground" Value="{DynamicResource IslandText}" />
         <Setter Property="Width" Value="22" />
         <Setter Property="Height" Value="22" />
         <Setter Property="FontSize" Value="14" />
@@ -53,12 +50,12 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
-                    <Border x:Name="Back" Background="#26FFFFFF" CornerRadius="11">
+                    <Border x:Name="Back" Background="{DynamicResource IslandButton}" CornerRadius="11">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="#4DFFFFFF" />
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource IslandHover}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -66,14 +63,14 @@
         </Setter>
     </Style>
     <Style x:Key="Row" TargetType="Border">
-        <Setter Property="Background" Value="#14FFFFFF" />
+        <Setter Property="Background" Value="{DynamicResource IslandFill}" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="10,5,4,5" />
         <Setter Property="Margin" Value="0,0,4,4" />
         <Setter Property="Cursor" Value="Hand" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#2BFFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource IslandButton}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -81,19 +78,19 @@
         <Setter Property="Padding" Value="11,0" />
         <Setter Property="FontSize" Value="12" />
     </Style>
-    <!-- Ada her temada siyahtır; FlatBox'ın tema renkleri burada beyaza sabitlenir. -->
+    <!-- Adanın rengi temadan ayrıdır; FlatBox'ın tema renkleri burada adanınkiyle değişir. -->
     <Style x:Key="Box" TargetType="TextBox" BasedOn="{StaticResource FlatBox}">
-        <Setter Property="Foreground" Value="White" />
-        <Setter Property="CaretBrush" Value="White" />
+        <Setter Property="Foreground" Value="{DynamicResource IslandText}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource IslandText}" />
         <Setter Property="FontSize" Value="12" />
     </Style>
     <Style x:Key="BoxBack" TargetType="Border">
-        <Setter Property="Background" Value="#14FFFFFF" />
+        <Setter Property="Background" Value="{DynamicResource IslandFill}" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="8,5" />
         <Style.Triggers>
             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                <Setter Property="Background" Value="#26FFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource IslandButton}" />
             </Trigger>
         </Style.Triggers>
     </Style>

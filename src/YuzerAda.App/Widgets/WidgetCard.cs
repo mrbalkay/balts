@@ -32,6 +32,8 @@ internal static class WidgetCard
 
         var card = new Border { CornerRadius = radius, Child = new Grid { Children = { glow, content, edge } } };
         card.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
+        // Adanın içindeyken adanın yazı rengini almasın.
+        card.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextBrush");
         return card;
     }
 

@@ -118,7 +118,7 @@ public partial class WindowsView : UserControl
     private void Say(string text, bool isError)
     {
         StatusText.Text = text;
-        StatusText.Foreground = isError ? ToolRow.Warn : ToolRow.Muted;
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, isError ? ToolRow.Warn : ToolRow.Muted);
         StatusText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

@@ -54,7 +54,7 @@
             <local:Sparkline x:Name="CpuChart" Margin="0,20,0,0" Stroke="{DynamicResource SystemBrush}" />
             <TextBlock Text="İşlemci" VerticalAlignment="Top" Foreground="{DynamicResource MutedBrush}" />
             <TextBlock x:Name="CpuText" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,0,0" FontSize="20" FontWeight="SemiBold"
-                       FontFamily="Segoe UI Variable Display, Segoe UI" />
+                       FontFamily="{DynamicResource UiDisplayFont}" />
         </Grid>
     </DockPanel>
 </UserControl>

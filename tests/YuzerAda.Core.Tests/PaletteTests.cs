@@ -83,13 +83,14 @@ public class AppActionTests
             "watch:check|Sunucuları şimdi denetle",
             "agenda|Takvim: randevular",
             "ip:copy|IP adresimi kopyala",
+            "look|Görünümü düzenle…",
             "hotkeys|Kısayol tuşlarını düzenle…",
         ];
         Assert.Equal(expected, AppActions.All.Select(a => $"{a.Id}|{a.Title}"));
     }
 
     [Fact]
-    public void Ids_AreUnique() => Assert.Equal(27, AppActions.All.Select(a => a.Id).Distinct().Count());
+    public void Ids_AreUnique() => Assert.Equal(28, AppActions.All.Select(a => a.Id).Distinct().Count());
 
     [Fact]
     public void Find_ReturnsTheAction_OrNull()

@@ -149,7 +149,7 @@ function QuietMode {
   powershell -NoProfile -Command '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "$([Windows.UI.Notifications.ToastNotificationManager]::GetDefault().NotificationMode)"'
 }
 Write-Host "bildirim kipi: $(QuietMode)"
-if ($Part -notin 3, 5 -and (QuietMode) -ne "Unrestricted") {
+if ($Part -notin 3, 5, 6 -and (QuietMode) -ne "Unrestricted") {
   Toast "Sessiz bildirim" "Rahatsız Etmeyin açık"
   $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }
   Check "Rahatsız Etmeyin açıkken gösterilmiyor" ($h -lt 230)
@@ -723,6 +723,65 @@ Start-Sleep 7; Hover; Tab 6; PressButton "Windows hizmetleri"; $t = WaitText 5 "
 Check "olay listede görünüyor" ($t -match "Olay günlüğündeki son sorunlar" -and $t -match "Diskte bozuk bölüm bulundu")
 Away
 Stop-Process -Id $fake.Id
+}
+elseif ($Part -eq 6) {
+# Görünüm: renk, yazı tipi, boyut ve sekmeler ekrandaki pikselden ve ayar dosyasından denetlenir.
+function Saved { Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json }
+function El($name) {
+  $c = New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ProcessIdProperty), $p.Id), (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $name)
+  $e = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst("Descendants", $c)
+  if (-not $e) { Write-Host "öğe yok: $name" }; $e
+}
+function Do-Invoke($name) { $e = El $name; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }; Start-Sleep -Milliseconds 700 }
+function Do-Toggle($name) { $e = El $name; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle() }; Start-Sleep -Milliseconds 700 }
+function Do-Text($name, $text) { $e = El $name; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($text) }; Start-Sleep -Milliseconds 700 }
+function Do-Slide($name, $value) { $e = El $name; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($value) }; Start-Sleep -Milliseconds 700 }
+function Do-Select($name) { $e = El $name; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }; Start-Sleep -Milliseconds 700 }
+function Pixel($x, $y) {
+  $bmp = New-Object System.Drawing.Bitmap 1, 1
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size); $c = $bmp.GetPixel(0, 0)
+  $g.Dispose(); $bmp.Dispose(); "#{0:X2}{1:X2}{2:X2}" -f $c.R, $c.G, $c.B
+}
+function LookOpen { @([Smoke.Win]::Titles($p.Id)) -contains "Görünüm" }
+
+Key 0x11, 0x12, 0x20; Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait("görünüm"); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 3
+Shot "25a-gorunum"
+Check "görünüm penceresi paletten açılıyor" (LookOpen)
+Check "görünüm açılınca ada örnek olsun diye açılıyor" ((Pixel ($mid - 205) 60) -eq "#000000")
+PressButton "Görünüm: Kâğıt"; Start-Sleep 2; $c = Pixel ($mid - 205) 60; Shot "25b-kagit"; Write-Host "ada rengi: $c"
+Check "hazır görünüm adaya uygulanıyor" ($c -eq "#F6F3EC")
+Check "görünüm kaydediliyor" ((Saved).Look.Colors.Island -eq "#F6F3EC" -and (Saved).Look.Colors.Widget -eq "#FBF9F4")
+Do-Invoke "Görünüm: Lacivert"; Start-Sleep 1; Shot "25c-lacivert"
+Do-Text "Ada zemini renk kodu" "#5A1030"; Start-Sleep 1; $c = Pixel ($mid - 205) 60; Write-Host "ada rengi: $c"
+Check "renk kodu yazılınca ada değişiyor" ($c -eq "#5A1030")
+Do-Text "Vurgu renk kodu" "#FF9E6D"
+Do-Text "Yazı tipi ara" "georgia"; Do-Select "Georgia"; Start-Sleep 2; Shot "25d-georgia"
+Check "yazı tipi seçiliyor" ((Saved).Look.Font -eq "Georgia")
+Do-Slide "Ada: Boyut" 130; Start-Sleep 2; $c = Pixel ($mid - 268) 75; Shot "25e-buyuk"; Write-Host "büyük ada: $c"
+Check "ada büyüyor" ($c -eq "#5A1030" -and (Saved).Look.IslandScale -eq 1.3)
+Do-Toggle "Sekme: Raf"; Do-Invoke "Araçlar: öne al"; Start-Sleep 1; $t = Texts; Shot "25f-sekmeler"
+Check "gizlenen sekme adadan kalkıyor" ($t -notmatch "Raf sekmesi" -and $t -match "Pano sekmesi")
+Check "sekmenin yeri değişiyor" ($t.IndexOf("Araçlar sekmesi") -gt 0 -and $t.IndexOf("Araçlar sekmesi") -lt $t.IndexOf("Widget'lar sekmesi"))
+Do-Text "Görünümün adı" "Ofis"; Do-Invoke "Kaydet"; Start-Sleep 1
+Check "kendi görünümü adıyla saklanıyor" (@((Saved).Look.Saved)[0].Name -eq "Ofis" -and @((Saved).Look.Saved)[0].Colors.Island -eq "#5A1030")
+(El "Görünümün adı").SetFocus(); [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1
+Check "Esc pencereyi kapatıyor" (-not (LookOpen))
+Away; Start-Sleep 9; $c = Pixel $mid 13; Shot "25g-dar"; Write-Host "dar ada: $c"
+Check "dar ada seçilen renkte" ($c -eq "#5A1030")
+
+# Uygulama yeniden açılınca görünüm yerinde olmalı.
+Stop-Process -Id $p.Id; Start-Sleep 2; $script:p = Start-Process $Exe -PassThru; Start-Sleep 12; Away; Start-Sleep 3
+$c = Pixel $mid 13; Shot "25h-yeniden"; Write-Host "yeniden açılışta: $c"
+Check "görünüm yeniden açılışta korunuyor" ($c -eq "#5A1030")
+
+# Adanın üst şeridindeki sağ tık menüsü ve varsayılana dönüş.
+Hover; Start-Sleep 1; [Smoke.Win]::SetCursorPos($mid + 60, 44) | Out-Null; Start-Sleep -Milliseconds 500
+[Smoke.Win]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [Smoke.Win]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1; Shot "25i-menu"
+PressButton "Görünümü düzenle…"; Start-Sleep 2
+Check "görünüm adanın sağ tık menüsünden açılıyor" (LookOpen)
+Do-Invoke "Varsayılana dön"; Start-Sleep 2; $c = Pixel ($mid - 205) 60; $t = Texts; Shot "25j-varsayilan"
+Check "varsayılana dönülüyor" ($c -eq "#000000" -and $t -match "Raf sekmesi" -and (Saved).Look.Font -eq "" -and (Saved).Look.IslandScale -eq 1)
+Check "saklanan görünüm varsayılana dönünce kalıyor" ($t -match "Görünüm: Ofis")
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

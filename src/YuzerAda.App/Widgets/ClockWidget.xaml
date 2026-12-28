@@ -2,7 +2,7 @@
              Width="240" Height="312" local:WidgetCard.Glow="ClockGlow">
     <DockPanel Margin="18,12,18,14">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,-4,0,0">
-            <TextBlock x:Name="Time" FontSize="46" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI" Typography.NumeralAlignment="Tabular" />
+            <TextBlock x:Name="Time" FontSize="46" FontWeight="SemiBold" FontFamily="{DynamicResource UiDisplayFont}" Typography.NumeralAlignment="Tabular" />
             <TextBlock x:Name="Seconds" FontSize="17" FontWeight="SemiBold" Margin="5,0,0,10" VerticalAlignment="Bottom"
                        Foreground="{DynamicResource ClockBrush}" Typography.NumeralAlignment="Tabular" />
         </StackPanel>

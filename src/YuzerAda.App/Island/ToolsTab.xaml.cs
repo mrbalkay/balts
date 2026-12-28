@@ -28,12 +28,6 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private const string DoneGlyph = "\uE73E";
     private const long FlashMilliseconds = 2500;
 
-    private static readonly Brush SelectedBrush = Fixed(0x66, 0xFF, 0xFF, 0xFF);
-    private static readonly Brush MutedBrush = Fixed(0xB3, 0xFF, 0xFF, 0xFF);
-    private static readonly Brush IdleBrush = Fixed(0x80, 0xFF, 0xFF, 0xFF);
-    private static readonly Brush UpBrush = Fixed(0xFF, 0x5E, 0xE0, 0xB0);
-    private static readonly Brush DownBrush = Fixed(0xFF, 0xFF, 0x6B, 0x6B);
-    private static readonly Brush WarnBrush = Fixed(0xFF, 0xFF, 0xB4, 0x54);
 
     // Son açılan bölüm yalnızca oturum boyunca hatırlanır; ayarlara yazılacak kadar önemli değildir.
     private static ToolsSection _section;
@@ -108,7 +102,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         for (var i = 0; i < Sections.Children.Count; i++)
         {
             var chip = (Button)Sections.Children[i];
-            if (i == (int)section) chip.Background = SelectedBrush;
+            if (i == (int)section) chip.SetResourceReference(BackgroundProperty, "IslandSelected");
             else chip.ClearValue(BackgroundProperty);
         }
         if (section == ToolsSection.Servers) RenderServers();
@@ -150,13 +144,6 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     }
 
     private static Visibility When(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
-
-    private static SolidColorBrush Fixed(byte a, byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
-        brush.Freeze();
-        return brush;
-    }
 
     /// <summary>Pano başka bir programın elindeyken Windows hata verir; kopyalama sessizce atlanır.</summary>
     private static bool Copy(string text)
@@ -233,13 +220,13 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         var state = row.Entry.Status;
         var text = MonitorText.Status(row.Entry, now);
         if (row.Status.Text != text) row.Status.ToolTip = row.Status.Text = text; // Uzun neden satıra sığmayabilir.
-        row.Status.Foreground = state == MonitorStatus.Down ? DownBrush : MutedBrush;
-        row.Dot.Fill = state switch
+        row.Status.SetResourceReference(TextBlock.ForegroundProperty, state == MonitorStatus.Down ? ToolRow.Bad : ToolRow.Muted);
+        row.Dot.SetResourceReference(Shape.FillProperty, state switch
         {
-            MonitorStatus.Up => UpBrush,
-            MonitorStatus.Down => DownBrush,
-            _ => IdleBrush,
-        };
+            MonitorStatus.Up => ToolRow.Good,
+            MonitorStatus.Down => ToolRow.Bad,
+            _ => ToolRow.Idle,
+        });
     }
 
     private ServerRow Row(MonitorEntry entry)
@@ -268,7 +255,11 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         var label = new TextBlock { FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         label.Inlines.Add(new Run(name) { FontWeight = FontWeights.SemiBold });
         if (!string.Equals(name, address, StringComparison.OrdinalIgnoreCase))
-            label.Inlines.Add(new Run("  " + address) { FontSize = 11, Foreground = MutedBrush });
+        {
+            var detail = new Run("  " + address) { FontSize = 11 };
+            detail.SetResourceReference(TextElement.ForegroundProperty, ToolRow.Muted);
+            label.Inlines.Add(detail);
+        }
 
         var view = new Border
         {
@@ -586,7 +577,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private void ShowCommandStatus(string text, bool isError)
     {
         CommandStatus.ToolTip = CommandStatus.Text = text;
-        CommandStatus.Foreground = isError ? WarnBrush : MutedBrush;
+        CommandStatus.SetResourceReference(TextBlock.ForegroundProperty, isError ? ToolRow.Warn : ToolRow.Muted);
         CommandStatus.Visibility = When(text.Length > 0);
     }
 

@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Media;
 using System.Windows.Shapes;
 
 namespace YuzerAda.App.Island;
@@ -10,14 +9,15 @@ namespace YuzerAda.App.Island;
 /// <summary>Araçlar listelerindeki tek satır: durum noktası, ad, soluk ayrıntı, durum yazısı ve düğmeler.</summary>
 internal sealed class ToolRow
 {
-    public static readonly Brush Muted = Fixed(0xB3, 0xFF, 0xFF, 0xFF);
-    public static readonly Brush Idle = Fixed(0x80, 0xFF, 0xFF, 0xFF);
-    public static readonly Brush Good = Fixed(0xFF, 0x5E, 0xE0, 0xB0);
-    public static readonly Brush Bad = Fixed(0xFF, 0xFF, 0x6B, 0x6B);
-    public static readonly Brush Warn = Fixed(0xFF, 0xFF, 0xB4, 0x54);
+    // Adanın renkleriyle değişen kaynakların adları (ThemeManager).
+    public const string Muted = "IslandMuted";
+    public const string Idle = "IslandIdle";
+    public const string Good = "IslandGood";
+    public const string Bad = "IslandBad";
+    public const string Warn = "IslandWarn";
 
     /// <param name="host">Stiller bunun kaynaklarından alınır.</param>
-    public ToolRow(FrameworkElement host, string name, string detail, string status, Brush dot, bool colorStatus, double statusWidth, params Button[] buttons)
+    public ToolRow(FrameworkElement host, string name, string detail, string status, string dot, bool colorStatus, double statusWidth, params Button[] buttons)
     {
         var panel = new DockPanel();
         foreach (var button in buttons)
@@ -27,19 +27,26 @@ internal sealed class ToolRow
         }
         var text = new TextBlock
         {
-            Text = status, FontSize = 11.5, MaxWidth = statusWidth, Margin = new Thickness(8, 0, 2, 0), Foreground = colorStatus ? dot : Muted,
+            Text = status, FontSize = 11.5, MaxWidth = statusWidth, Margin = new Thickness(8, 0, 2, 0),
             TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
         };
+        text.SetResourceReference(TextBlock.ForegroundProperty, colorStatus ? dot : Muted);
         DockPanel.SetDock(text, Dock.Right);
         panel.Children.Add(text);
-        var circle = new Ellipse { Width = 8, Height = 8, Fill = dot, Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        var circle = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        circle.SetResourceReference(Shape.FillProperty, dot);
         DockPanel.SetDock(circle, Dock.Left);
         panel.Children.Add(circle);
 
         // Ad ve ayrıntı tek yazıdır: yer daralınca önce ayrıntı kısalır.
         var label = new TextBlock { FontSize = 12.5, MinHeight = 22, Padding = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         label.Inlines.Add(new Run(name) { FontWeight = FontWeights.SemiBold });
-        if (detail.Length > 0) label.Inlines.Add(new Run("  " + detail) { FontSize = 11, Foreground = Muted });
+        if (detail.Length > 0)
+        {
+            var run = new Run("  " + detail) { FontSize = 11 };
+            run.SetResourceReference(TextElement.ForegroundProperty, Muted);
+            label.Inlines.Add(run);
+        }
         panel.Children.Add(label);
         View = new Border { Style = (Style)host.FindResource("Row"), Padding = new Thickness(10, 3, 3, 3), Child = panel };
     }
@@ -52,12 +59,5 @@ internal sealed class ToolRow
         AutomationProperties.SetName(button, name);
         button.Click += (_, _) => click();
         return button;
-    }
-
-    private static SolidColorBrush Fixed(byte a, byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
-        brush.Freeze();
-        return brush;
     }
 }

@@ -7,7 +7,7 @@
             <RowDefinition Height="28" />
         </Grid.RowDefinitions>
         <DockPanel LastChildFill="True">
-            <Border Width="64" Height="64" CornerRadius="12" Background="#1FFFFFFF" Margin="0,0,14,0">
+            <Border Width="64" Height="64" CornerRadius="12" Background="{DynamicResource IslandFill}" Margin="0,0,14,0">
                 <Grid>
                     <TextBlock x:Name="ArtIcon" Style="{StaticResource Icon}" Text="&#xE8D6;" FontSize="24" Opacity="0.5" HorizontalAlignment="Center" />
                     <Border x:Name="Art" CornerRadius="12" />
@@ -31,14 +31,14 @@
         <!-- Şarkı çubuğu yokken yerinde sıradaki randevu durur. -->
         <Border x:Name="MeetingRow" Grid.Row="1" Style="{StaticResource Row}" Margin="0" VerticalAlignment="Center" ToolTip="Tıkla: Outlook'ta aç" MouseLeftButtonDown="OnMeetingPress" MouseLeftButtonUp="OnMeeting">
             <DockPanel LastChildFill="True">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="13" Foreground="#6FE3F2" Margin="0,0,9,0" />
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="13" Foreground="{DynamicResource IslandAgenda}" Margin="0,0,9,0" />
                 <TextBlock x:Name="MeetingWhen" DockPanel.Dock="Right" FontSize="12" Opacity="0.7" Margin="10,0,8,0" VerticalAlignment="Center" />
                 <TextBlock x:Name="MeetingTitle" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             </DockPanel>
         </Border>
         <DockPanel Grid.Row="2" LastChildFill="True">
-            <TextBlock x:Name="TimerIcon" Style="{StaticResource Icon}" Text="&#xE916;" Foreground="{StaticResource IslandTimer}" Margin="0,0,10,0" />
-            <TextBlock x:Name="TimerDone" Text="Süre doldu" Foreground="{StaticResource IslandTimer}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock x:Name="TimerIcon" Style="{StaticResource Icon}" Text="&#xE916;" Foreground="{DynamicResource IslandTimer}" Margin="0,0,10,0" />
+            <TextBlock x:Name="TimerDone" Text="Süre doldu" Foreground="{DynamicResource IslandTimer}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
             <StackPanel x:Name="TimerPresets" Orientation="Horizontal">
                 <Button Style="{StaticResource PillButton}" Padding="9,0" Content="1" Tag="1" ToolTip="1 dakika" Click="OnStartTimer" />
                 <Button Style="{StaticResource PillButton}" Padding="9,0" Content="3" Tag="3" ToolTip="3 dakika" Click="OnStartTimer" />
@@ -54,11 +54,11 @@
             </StackPanel>
             <!-- Pomodoro: süreleri seç, başlat; durdurulana kadar çalışma ve mola art arda döner. -->
             <StackPanel x:Name="PomodoroSetup" Orientation="Horizontal" Visibility="Collapsed">
-                <TextBlock Text="Çalışma" Foreground="{StaticResource IslandTimer}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Text="Çalışma" Foreground="{DynamicResource IslandTimer}" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <RepeatButton Style="{StaticResource Step}" Content="−" Tag="-1" ToolTip="Azalt (basılı tut)" AutomationProperties.Name="Çalışmayı azalt" Click="OnWorkStep" />
                 <TextBlock x:Name="WorkText" Width="26" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Background="Transparent" MouseWheel="OnWorkWheel" />
                 <RepeatButton Style="{StaticResource Step}" Content="+" Tag="1" ToolTip="Artır (basılı tut)" AutomationProperties.Name="Çalışmayı artır" Click="OnWorkStep" />
-                <TextBlock Text="Mola" Foreground="{StaticResource IslandBreak}" VerticalAlignment="Center" Margin="14,0,6,0" />
+                <TextBlock Text="Mola" Foreground="{DynamicResource IslandBreak}" VerticalAlignment="Center" Margin="14,0,6,0" />
                 <RepeatButton Style="{StaticResource Step}" Content="−" Tag="-1" ToolTip="Azalt (basılı tut)" AutomationProperties.Name="Molayı azalt" Click="OnBreakStep" />
                 <TextBlock x:Name="BreakText" Width="26" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Background="Transparent" MouseWheel="OnBreakWheel" />
                 <RepeatButton Style="{StaticResource Step}" Content="+" Tag="1" ToolTip="Artır (basılı tut)" AutomationProperties.Name="Molayı artır" Click="OnBreakStep" />
@@ -68,7 +68,7 @@
             </StackPanel>
             <StackPanel x:Name="TimerControls" Orientation="Horizontal">
                 <TextBlock x:Name="PhaseText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,1,8,0" />
-                <TextBlock x:Name="TimerText" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource IslandTimer}" VerticalAlignment="Center" Margin="0,0,10,0" Typography.NumeralAlignment="Tabular" />
+                <TextBlock x:Name="TimerText" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource IslandTimer}" VerticalAlignment="Center" Margin="0,0,10,0" Typography.NumeralAlignment="Tabular" />
                 <Button Style="{StaticResource PillButton}" Padding="7,0" Content="+1" Tag="1" ToolTip="1 dakika ekle" Click="OnAddMinutes" />
                 <Button x:Name="AddThree" Style="{StaticResource PillButton}" Padding="7,0" Content="+3" Tag="3" ToolTip="3 dakika ekle" Click="OnAddMinutes" />
                 <Button x:Name="AddFive" Style="{StaticResource PillButton}" Padding="7,0" Content="+5" Tag="5" ToolTip="5 dakika ekle" Click="OnAddMinutes" />

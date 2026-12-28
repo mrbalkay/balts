@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Kısayol tuşları" Width="460" Height="560" MinWidth="380" MinHeight="320"
         WindowStartupLocation="CenterScreen" Topmost="True" ShowInTaskbar="True" Foreground="{DynamicResource TextBrush}"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        FontFamily="{DynamicResource UiFont}" FontSize="13"
         PreviewKeyDown="OnKey" PreviewKeyUp="OnKeyUp" Activated="OnActivated" Deactivated="OnDeactivated" Closed="OnClosed">
     <Window.Background>
         <SolidColorBrush Color="{DynamicResource PanelColor}" />

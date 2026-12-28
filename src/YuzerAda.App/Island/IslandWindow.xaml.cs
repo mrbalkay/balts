@@ -38,8 +38,7 @@ public partial class IslandWindow : Window
     private const double CompactHeight = 28;
     private const double AlertBarWidth = 90;
     private static readonly Size WideSize = new(422, 228);
-    private static readonly Brush TabSelected = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255));
-    private static readonly Brush TabNormal = new SolidColorBrush(Color.FromArgb(0x1A, 255, 255, 255));
+    private static readonly Size WindowSize = new(620, 410);
 
     private readonly IslandContext _ctx;
     private readonly IslandState _state;
@@ -48,6 +47,7 @@ public partial class IslandWindow : Window
     private readonly FullscreenService _fullscreen = new();
     private readonly DispatcherTimer _tick;
     private readonly UserControl[] _tabs;
+    private readonly Button[] _tabButtons;
     private readonly ToolsTab _toolsTab;
     private readonly WidgetsTab _widgetsTab;
     private bool _toolWasRunning;
@@ -74,6 +74,7 @@ public partial class IslandWindow : Window
     {
         (_ctx, _state, _timer, _monitors) = (ctx, ctx.State, ctx.Timer, monitors);
         InitializeComponent();
+        _tabButtons = [.. TabBar.Children.Cast<Button>()];
         _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx), _widgetsTab = new WidgetsTab(ctx.Widgets, IsPointerOverPill),
             _toolsTab = new ToolsTab(ctx, ctx.Servers, ctx.Http)];
         foreach (var tab in _tabs)
@@ -87,7 +88,8 @@ public partial class IslandWindow : Window
         }
         ctx.Widgets.IsOverIsland = OnWidgetDragged;
         PreviewKeyDown += OnKey;
-        SelectTab(0);
+        ApplyLook();
+        SelectTab(FirstTab);
 
         _tick = new DispatcherTimer { Interval = Slow };
         _tick.Tick += (_, _) => Refresh();
@@ -142,18 +144,21 @@ public partial class IslandWindow : Window
         _monitor = _monitors.Resolve(_ctx.Settings.MonitorId);
         if (_monitor is not { } m) return;
         var window = WindowBox(m);
-        var (x, y) = (m.WorkArea.X + window.X * m.Scale, m.WorkArea.Y + window.Y * m.Scale);
+        var (x, y) = (m.WorkArea.X + window.X * Unit(m), m.WorkArea.Y + window.Y * Unit(m));
         // Farklı ölçekli ekrana geçişte WPF pencereyi yeniden boyutlandırıp kaydırır; ikinci çağrı yeri düzeltir.
         NativeMethods.MoveWindow(WindowHandle, x, y);
         NativeMethods.MoveWindow(WindowHandle, x, y);
         PlacePill(animate: false);
     }
 
-    /// <summary>Çalışma alanı, sol üstü sıfır olacak biçimde ve ölçekten arındırılmış.</summary>
-    private static Box Area(MonitorInfo m) => new(0, 0, m.WorkArea.Width / m.Scale, m.WorkArea.Height / m.Scale);
+    /// <summary>Adanın kendi biriminin kaç fiziksel piksel olduğu: ekranın ölçeği ile adanın büyüklüğü.</summary>
+    private double Unit(MonitorInfo m) => m.Scale * _ctx.Settings.Look.IslandScale;
+
+    /// <summary>Çalışma alanı, sol üstü sıfır olacak biçimde ve ada biriminde.</summary>
+    private Box Area(MonitorInfo m) => new(0, 0, m.WorkArea.Width / Unit(m), m.WorkArea.Height / Unit(m));
 
     private Box WindowBox(MonitorInfo m) =>
-        IslandPlacement.Window(_ctx.Settings.Island.X, _ctx.Settings.Island.Y, Width, Height, Area(m));
+        IslandPlacement.Window(_ctx.Settings.Island.X, _ctx.Settings.Island.Y, WindowSize.Width, WindowSize.Height, Area(m));
 
     private Box PillBox(MonitorInfo m, Size size) =>
         IslandPlacement.Pill(_ctx.Settings.Island.X, _ctx.Settings.Island.Y, size.Width, size.Height, Area(m));
@@ -164,7 +169,7 @@ public partial class IslandWindow : Window
         if (_monitor is not { } m) return;
         var (window, pill) = (WindowBox(m), PillBox(m, _size));
         var atTop = pill.Y <= IslandPlacement.Gap;
-        var x = pill.CenterX - window.X - Width / 2;
+        var x = pill.CenterX - window.X - WindowSize.Width / 2;
         var y = _isTucked && atTop ? HiddenOffset : pill.Y - window.Y - IslandPlacement.Gap;
         Move(Slide, TranslateTransform.XProperty, x);
         Move(Slide, TranslateTransform.YProperty, y);
@@ -204,6 +209,40 @@ public partial class IslandWindow : Window
     public void OnSettingsChanged()
     {
         foreach (var tab in _tabs.OfType<ListTab>()) tab.Invalidate();
+        Refresh();
+    }
+
+    private LookSettings Look => _ctx.Settings.Look;
+
+    private bool IsShown(int tab) => Look.Tabs.Exists(t => (int)t.Tab == tab && t.Visible);
+
+    private int FirstTab => (int)(Look.Tabs.Find(t => t.Visible)?.Tab ?? IslandTab.Home);
+
+    /// <summary>Adanın üst şeridindeki sağ tık menüsünden istendi.</summary>
+    public event Action? LookRequested;
+
+    private void OnEditLook(object sender, RoutedEventArgs e) => LookRequested?.Invoke();
+
+    /// <summary>Büyüklük, köşeler ve sekmeler. Renkler ve yazı tipi kaynaklardan kendiliğinden değişir.</summary>
+    public void ApplyLook()
+    {
+        var scale = Look.IslandScale;
+        (Width, Height) = (WindowSize.Width * scale, WindowSize.Height * scale);
+        Root.LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
+        TabBar.Children.Clear();
+        foreach (var tab in Look.Tabs.Where(t => t.Visible)) TabBar.Children.Add(_tabButtons[(int)tab.Tab]);
+        RoundCorners(Pill.ActualHeight > 0 ? Pill.ActualHeight : CompactHeight);
+        _shownMessage = null; // Yazı tipi değiştiyse mesajın genişliği de değişir.
+        if (WindowHandle != 0) Reposition();
+    }
+
+    /// <summary>Görünüm düzenlenirken değişiklik görülsün diye adayı bir süre açık tutar.</summary>
+    public void Preview()
+    {
+        if (!IsVisible) return;
+        Pin();
+        if (!_isWide) SetWide(true);
+        else if (!IsShown(_tab)) SelectTab(FirstTab);
         Refresh();
     }
 
@@ -331,8 +370,8 @@ public partial class IslandWindow : Window
         if (!NativeMethods.GetCursorPos(out var p)) return false;
         var pill = PillBox(m, _size);
         if (pill.Y > IslandPlacement.Gap) return IsPointerNear(0); // Solan ada da fare olayı üretmez.
-        return Math.Abs(p.X - m.WorkArea.X - pill.CenterX * m.Scale) <= 130 * m.Scale &&
-            p.Y >= m.WorkArea.Y && p.Y <= m.WorkArea.Y + 8 * m.Scale;
+        return Math.Abs(p.X - m.WorkArea.X - pill.CenterX * Unit(m)) <= 130 * Unit(m) &&
+            p.Y >= m.WorkArea.Y && p.Y <= m.WorkArea.Y + 8 * Unit(m);
     }
 
     private void RenderCompact(DateTime now)
@@ -340,19 +379,19 @@ public partial class IslandWindow : Window
         var mode = _state.Mode;
         ClockText.Visibility = When(mode != IslandMode.Alert);
         ClockText.Text = now.ToString(_ctx.Settings.Island.ShowDate ? "d MMM ddd  HH:mm" : "HH:mm", Format.Turkish);
-        MediaView.Visibility = When(mode == IslandMode.Media);
+        MediaView.Visibility = When(mode == IslandMode.Media && Look.ShowMedia);
         TimerView.Visibility = When(mode == IslandMode.Timer);
         AlertView.Visibility = When(mode == IslandMode.Alert);
         var unread = _ctx.Notifications.UnreadCount;
-        Badge.Visibility = When(unread > 0 && mode != IslandMode.Alert);
+        Badge.Visibility = When(Look.ShowUnread && unread > 0 && mode != IslandMode.Alert);
         BadgeText.Text = unread > 99 ? "99+" : unread.ToString();
         var meeting = _ctx.Calendar.Badge;
-        MeetingBadge.Visibility = When(meeting.Length > 0 && mode != IslandMode.Alert);
+        MeetingBadge.Visibility = When(Look.ShowMeeting && meeting.Length > 0 && mode != IslandMode.Alert);
         MeetingText.Text = meeting;
         System.Windows.Automation.AutomationProperties.SetName(MeetingText, $"Randevuya kalan: {meeting}");
         var (servers, services) = (_ctx.Servers.Board.DownCount, _ctx.Windows.Services.DownCount);
         var down = servers + services;
-        DownBadge.Visibility = When(down > 0 && mode != IslandMode.Alert);
+        DownBadge.Visibility = When(Look.ShowDown && down > 0 && mode != IslandMode.Alert);
         DownText.Text = down.ToString();
         System.Windows.Automation.AutomationProperties.SetName(DownText, services == 0 ? $"Yanıt vermeyen sunucu: {servers}" : $"Yanıt vermeyen sunucu: {servers}, durmuş hizmet: {services}");
 
@@ -390,16 +429,17 @@ public partial class IslandWindow : Window
         _tab = index;
         TabHost.Content = _tabs[index];
         (_tabs[index] as ListTab)?.OnShown();
-        for (var i = 0; i < TabBar.Children.Count; i++)
-            ((Button)TabBar.Children[i]).Background = i == index ? TabSelected : TabNormal;
+        for (var i = 0; i < _tabButtons.Length; i++)
+            _tabButtons[i].SetResourceReference(BackgroundProperty, i == index ? "IslandSelected" : "IslandFill");
     }
 
     private void SetWide(bool wide)
     {
         if (_isWide == wide) return;
         _isWide = wide;
-        // Yeni bildirim varken açılınca doğrudan bildirimler görünsün; yoksa Ana sekmeyle başla.
-        if (wide) SelectTab(_ctx.Notifications.UnreadCount > 0 ? NotificationsIndex : 0);
+        // Yeni bildirim varken açılınca doğrudan bildirimler görünsün; yoksa ilk sekmeyle başla.
+        // "Süre doldu" yalnızca Ana sekmede yazar.
+        if (wide) SelectTab(_ctx.Notifications.UnreadCount > 0 && IsShown(NotificationsIndex) ? NotificationsIndex : _state.IsTimerFinished ? 0 : FirstTab);
         else
         {
             StopTyping();
@@ -444,7 +484,7 @@ public partial class IslandWindow : Window
     {
         if (_monitor is not { } m || !NativeMethods.GetCursorPos(out var p)) return false;
         var pill = PillBox(m, _size);
-        var (x, y) = ((p.X - m.WorkArea.X) / m.Scale, (p.Y - m.WorkArea.Y) / m.Scale);
+        var (x, y) = ((p.X - m.WorkArea.X) / Unit(m), (p.Y - m.WorkArea.Y) / Unit(m));
         return x >= pill.X - margin && x <= pill.Right + margin && y >= pill.Y - IslandPlacement.Gap - margin && y <= pill.Bottom + margin;
     }
 
@@ -518,8 +558,9 @@ public partial class IslandWindow : Window
         _ => "\uE946",
     };
 
-    private void OnPillSizeChanged(object sender, SizeChangedEventArgs e) =>
-        Pill.CornerRadius = new CornerRadius(Math.Min(28, e.NewSize.Height / 2));
+    private void OnPillSizeChanged(object sender, SizeChangedEventArgs e) => RoundCorners(e.NewSize.Height);
+
+    private void RoundCorners(double height) => Pill.CornerRadius = new CornerRadius(Math.Min(Look.Corners, height / 2));
 
     private void OnMouseEnter(object sender, MouseEventArgs e)
     {
@@ -566,7 +607,7 @@ public partial class IslandWindow : Window
         if (target.Id != _monitor?.Id) _ctx.Settings.MonitorId = target.Id;
         var island = _ctx.Settings.Island;
         (island.X, island.Y) = IslandPlacement.FromDrop(
-            (p.X - target.WorkArea.X) / target.Scale, (p.Y - target.WorkArea.Y) / target.Scale - _size.Height / 2, Area(target));
+            (p.X - target.WorkArea.X) / Unit(target), (p.Y - target.WorkArea.Y) / Unit(target) - _size.Height / 2, Area(target));
         Reposition();
     }
 
@@ -598,12 +639,12 @@ public partial class IslandWindow : Window
 
     private void OnTab(object sender, RoutedEventArgs e)
     {
-        SelectTab(TabBar.Children.IndexOf((UIElement)sender));
+        SelectTab(Array.IndexOf(_tabButtons, (Button)sender));
         Refresh();
     }
 
     /// <summary>Dosya sürüklerken sekme düğmesinin üstüne gelince o sekmeye geçer.</summary>
-    private void OnTabDragEnter(object sender, DragEventArgs e) => SelectTab(TabBar.Children.IndexOf((UIElement)sender));
+    private void OnTabDragEnter(object sender, DragEventArgs e) => SelectTab(Array.IndexOf(_tabButtons, (Button)sender));
 
     private void OnDragOver(object sender, DragEventArgs e)
     {

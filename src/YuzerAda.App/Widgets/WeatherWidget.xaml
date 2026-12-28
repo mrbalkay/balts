@@ -28,7 +28,7 @@
             <DockPanel DockPanel.Dock="Top" LastChildFill="True">
                 <TextBlock x:Name="WeatherIcon" FontFamily="Segoe UI Emoji" FontSize="42" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="Temperature" FontSize="32" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI" Margin="0,-4,0,-2" />
+                    <TextBlock x:Name="Temperature" FontSize="32" FontWeight="SemiBold" FontFamily="{DynamicResource UiDisplayFont}" Margin="0,-4,0,-2" />
                     <TextBlock x:Name="Description" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="Range" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
                 </StackPanel>

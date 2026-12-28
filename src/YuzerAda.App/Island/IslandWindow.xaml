@@ -5,20 +5,20 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" Focusable="False"
         WindowStartupLocation="Manual" UseLayoutRounding="True"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" Foreground="White">
+        FontFamily="{DynamicResource UiFont}" FontSize="13" Foreground="{DynamicResource IslandText}">
     <Window.Resources>
         <ResourceDictionary Source="IslandStyles.xaml" />
     </Window.Resources>
-    <Grid>
+    <Grid x:Name="Root">
         <!-- Ada gizliyken yerini gösteren ince çizgi. -->
-        <Border x:Name="Handle" Width="72" Height="4" CornerRadius="2" Background="Black" BorderBrush="#59FFFFFF" BorderThickness="0.5"
+        <Border x:Name="Handle" Width="72" Height="4" CornerRadius="2" Background="{DynamicResource IslandBack}" BorderBrush="{DynamicResource IslandEdge}" BorderThickness="0.5"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,2,0,0" Opacity="0" IsHitTestVisible="False">
             <Border.RenderTransform>
                 <TranslateTransform x:Name="HandleSlide" />
             </Border.RenderTransform>
         </Border>
 
-        <Border x:Name="Pill" Width="72" Height="28" CornerRadius="14" Background="Black" BorderBrush="#2EFFFFFF" BorderThickness="1"
+        <Border x:Name="Pill" Width="72" Height="28" CornerRadius="14" Background="{DynamicResource IslandBack}" BorderBrush="{DynamicResource IslandEdge}" BorderThickness="1"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0" ClipToBounds="True" AllowDrop="True"
                 MouseEnter="OnMouseEnter" MouseLeftButtonUp="OnPillClick"
                 PreviewMouseLeftButtonDown="OnPreviewPress" MouseLeftButtonDown="OnPress" PreviewMouseMove="OnPressMove"
@@ -32,23 +32,23 @@
                 <StackPanel x:Name="Compact" Orientation="Horizontal" Margin="15,0" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock x:Name="ClockText" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                     <StackPanel x:Name="MediaView" Orientation="Horizontal" Margin="10,0,0,0">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" Foreground="#78E6AA" Margin="0,0,6,0" />
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" Foreground="{DynamicResource IslandBreak}" Margin="0,0,6,0" />
                         <TextBlock x:Name="MediaTitle" MaxWidth="150" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <StackPanel x:Name="TimerView" Orientation="Horizontal" Margin="10,0,0,0">
-                        <TextBlock x:Name="TimerIcon" Style="{StaticResource Icon}" Text="&#xE769;" FontSize="11" Foreground="{StaticResource IslandTimer}" Margin="0,0,4,0" />
-                        <TextBlock x:Name="TimerText" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Foreground="{StaticResource IslandTimer}" Typography.NumeralAlignment="Tabular" />
+                        <TextBlock x:Name="TimerIcon" Style="{StaticResource Icon}" Text="&#xE769;" FontSize="11" Foreground="{DynamicResource IslandTimer}" Margin="0,0,4,0" />
+                        <TextBlock x:Name="TimerText" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource IslandTimer}" Typography.NumeralAlignment="Tabular" />
                     </StackPanel>
                     <StackPanel x:Name="AlertView" Orientation="Horizontal">
                         <TextBlock x:Name="AlertIcon" Style="{StaticResource Icon}" />
                         <Grid x:Name="AlertBar" Width="90" Height="5" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <Border Background="#40FFFFFF" CornerRadius="2.5" />
-                            <Border x:Name="AlertFill" Background="White" CornerRadius="2.5" HorizontalAlignment="Left" />
+                            <Border Background="{DynamicResource IslandTrack}" CornerRadius="2.5" />
+                            <Border x:Name="AlertFill" Background="{DynamicResource IslandText}" CornerRadius="2.5" HorizontalAlignment="Left" />
                         </Grid>
                         <TextBlock x:Name="AlertText" VerticalAlignment="Center" Margin="8,0,0,0" />
                     </StackPanel>
-                    <Border x:Name="Badge" Background="{StaticResource IslandAccent}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="BadgeText" FontSize="10" FontWeight="Bold" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border x:Name="Badge" Background="{DynamicResource IslandBadge}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="BadgeText" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource IslandBadgeText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <!-- Hatırlatma süresine giren randevuya kalan dakika. -->
                     <Border x:Name="MeetingBadge" Background="#6FE3F2" CornerRadius="8" Height="16" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center">
@@ -68,7 +68,7 @@
 
                 <!-- Tek satır: gönderen, konu, uygulama. Genişliği içeriğe göre kodda belirlenir. -->
                 <DockPanel x:Name="MessageView" Height="40" HorizontalAlignment="Center" LastChildFill="True" Visibility="Collapsed" Cursor="Hand">
-                    <TextBlock x:Name="MessageIcon" Style="{StaticResource Icon}" FontSize="17" Foreground="{StaticResource IslandAccent}" Margin="0,0,12,0" />
+                    <TextBlock x:Name="MessageIcon" Style="{StaticResource Icon}" FontSize="17" Foreground="{DynamicResource IslandAccent}" Margin="0,0,12,0" />
                     <TextBlock x:Name="MessageApp" DockPanel.Dock="Right" MaxWidth="90" Opacity="0.55" FontSize="11" Margin="14,1,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="MessageTitle" MaxWidth="330" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="MessageText" Opacity="0.8" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -76,7 +76,12 @@
 
                 <Grid x:Name="Wide" Width="420" HorizontalAlignment="Center" Visibility="Collapsed">
                     <DockPanel Margin="18,12,18,16" LastChildFill="True">
-                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,12" Background="Transparent" Cursor="SizeAll" ToolTip="Adayı taşımak için sürükle">
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,12" Background="Transparent" Cursor="SizeAll" ToolTip="Adayı taşımak için sürükle, görünümünü değiştirmek için sağ tıkla">
+                            <DockPanel.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Görünümü düzenle…" Click="OnEditLook" />
+                                </ContextMenu>
+                            </DockPanel.ContextMenu>
                             <StackPanel x:Name="TabBar" Orientation="Horizontal">
                                 <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE80F;" ToolTip="Ana" AutomationProperties.Name="Ana sekmesi" Click="OnTab" />
                                 <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xEA8F;" ToolTip="Bildirimler" AutomationProperties.Name="Bildirimler sekmesi" Click="OnTab" />

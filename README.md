@@ -22,6 +22,13 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
   - **Uygulamalar:** "+ Ekle" ile Başlat menüsünden seçin veya kısayolu bu sekmeye sürükleyin. "Düzenle" kaldırır.
   - **Widget'lar:** Masaüstünde olmayan bütün widget'lar burada açılır; notlar ve yapılacaklar burada da yazılır.
     Adanın dışına sürüklenen widget masaüstüne çıkar, adanın üstüne sürüklenen geri girer. Tepsi menüsünden hepsi birden alınabilir.
+- **Görünüm:** Tepsi → **Görünümü düzenle…**, adanın üst şeridine sağ tık ya da paletten "görünüm". Değişiklikler hemen görünür ve saklanır:
+  - Hazır görünümler; kendi renklerinizi de adıyla saklayabilirsiniz (sağ tık siler).
+  - Ada zemini, vurgu ve widget zemini: örneklerden seçin, renk kodunu yazın ya da renge tıklayıp karıştırın.
+    Yazılar seçilen zeminde okunacak biçimde kendiliğinden açılır ya da koyulur.
+  - Yazı tipi: bilgisayarda kurulu olanlardan. Ada ve widget'ların hepsinde değişir.
+  - Adanın boyutu (%80-150), zeminin saydamlığı, köşelerin yuvarlaklığı ve kapalı adada saatin yanında nelerin çıkacağı.
+  - Sekmelerin sırası ve hangilerinin görüneceği. Ada, sıradaki ilk sekmeyle açılır.
 - **Gizlenme:** tepsi menüsü → **Ada**. Ada her zaman görünebilir, pencere ekranı kaplayınca gizlenebilir veya
   hep gizli durup yalnızca bir olay olunca çıkabilir. Gizliyken üstte ince bir çizgi kalır; fareyi üst kenara
   götürünce ada açılır. Aynı menüde tarih gösterimi vardır; adayı tuşla açmak için Kısayol tuşları penceresinden bir tuş atayın. Tam ekranda ada hep gizlenir.
@@ -110,6 +117,7 @@ CI açılışı, widget'ları, bildirimleri, otomatik gizlenmeyi, dosya bırakma
 - [ ] Çalışırken ölçeği değiştirme: ada ortada, widget'lar ekranda kalmalı
 - [ ] Zamanlayıcı çalışırken uyku ve uyanma; kilit ekranından sonra "Süre doldu" görünmeli
 - [ ] Widget kilidi, tema ve saydamlık değişimi
+- [ ] Görünüm penceresinde renk karıştırma, büyütülmüş adayı sürükleyip kenara bırakma, büyük adada otomatik gizlenme
 - [ ] Windows ile başlat, bilgisayarı yeniden başlatma: tepsi simgesi gelmeli
 - [ ] Raftan Gezgin'e ve e-postaya dosya sürükleme
 - [ ] Bildirime tıklayınca doğru uygulama açılmalı

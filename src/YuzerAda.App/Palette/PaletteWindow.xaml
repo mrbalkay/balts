@@ -4,7 +4,7 @@
         Title="Yüzer Ada Komut Paleti" Width="560" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         ShowInTaskbar="False" Topmost="True" WindowStartupLocation="Manual" UseLayoutRounding="True"
-        Foreground="{DynamicResource TextBrush}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
+        Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="13">
     <Border CornerRadius="14" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Padding="10">
         <Border.Background>
             <SolidColorBrush Color="{DynamicResource PanelColor}" />

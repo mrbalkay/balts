@@ -71,7 +71,7 @@ public sealed class AppsTab : ListTab
             {
                 Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = Brushes.Firebrick,
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -5, -7, 0),
-                Child = new TextBlock { Text = "×", FontSize = 12, Margin = new Thickness(0, -2, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = new TextBlock { Text = "×", FontSize = 12, Foreground = Brushes.White, Margin = new Thickness(0, -2, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
         }
         var name = Text(app.Name, 10.5, 0.9);

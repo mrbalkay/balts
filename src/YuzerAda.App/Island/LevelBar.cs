@@ -8,17 +8,22 @@ namespace YuzerAda.App.Island;
 public sealed class LevelBar : FrameworkElement
 {
     private const double Thickness = 5;
-    private static readonly Brush Track = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255));
 
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(double),
         typeof(LevelBar), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    static LevelBar() => Track.Freeze();
+    private static readonly DependencyProperty TrackProperty = Brush("Track");
+    private static readonly DependencyProperty FillProperty = Brush("Fill");
+
+    private static DependencyProperty Brush(string name) => DependencyProperty.Register(name, typeof(Brush), typeof(LevelBar),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public LevelBar()
     {
         Height = 18;
         Cursor = Cursors.Hand;
+        SetResourceReference(TrackProperty, "IslandTrack");
+        SetResourceReference(FillProperty, "IslandText");
     }
 
     public double Value
@@ -37,9 +42,9 @@ public sealed class LevelBar : FrameworkElement
         // Saydam zemin, ince çubuğun çevresini de tıklanabilir yapar.
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
         var y = (ActualHeight - Thickness) / 2;
-        dc.DrawRoundedRectangle(Track, null, new Rect(0, y, ActualWidth, Thickness), Thickness / 2, Thickness / 2);
+        dc.DrawRoundedRectangle((Brush)GetValue(TrackProperty), null, new Rect(0, y, ActualWidth, Thickness), Thickness / 2, Thickness / 2);
         if (Value > 0)
-            dc.DrawRoundedRectangle(Brushes.White, null, new Rect(0, y, ActualWidth * Value, Thickness), Thickness / 2, Thickness / 2);
+            dc.DrawRoundedRectangle((Brush)GetValue(FillProperty), null, new Rect(0, y, ActualWidth * Value, Thickness), Thickness / 2, Thickness / 2);
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)

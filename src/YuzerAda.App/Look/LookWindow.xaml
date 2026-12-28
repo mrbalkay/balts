@@ -1,0 +1,162 @@
+<Window x:Class="YuzerAda.App.Look.LookWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Görünüm" Width="480" Height="640" MinWidth="440" MinHeight="380"
+        WindowStartupLocation="Manual" Topmost="True" ShowInTaskbar="True" Foreground="{DynamicResource TextBrush}"
+        FontFamily="{DynamicResource UiFont}" FontSize="13" PreviewKeyDown="OnKey">
+    <Window.Background>
+        <SolidColorBrush Color="{DynamicResource PanelColor}" />
+    </Window.Background>
+    <Window.Resources>
+        <Style x:Key="Cap" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="{DynamicResource LineBrush}" BorderBrush="Transparent" BorderThickness="1"
+                                CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Back" Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Renk düğmesi: zemini rengin kendisidir. -->
+        <Style x:Key="Swatch" TargetType="Button">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource MutedBrush}" BorderThickness="1" CornerRadius="12" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="BorderThickness" Value="3" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Back" Property="BorderThickness" Value="3" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Header" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,14,0,8" />
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="BoxFrame" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="8,5" />
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,3" />
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="14">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Değişiklikler hemen adada ve widget'larda görünür." />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Padding="12,6" Content="Kapat" Click="OnClose" />
+            <Button Style="{StaticResource LinkButton}" Padding="12,6" HorizontalAlignment="Left" Content="Varsayılana dön" Click="OnReset" />
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="0,0,10,0">
+                <TextBlock Style="{StaticResource Header}" Text="Hazır görünümler" />
+                <WrapPanel x:Name="Presets" />
+                <DockPanel Margin="0,2,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Cap}" Margin="6,0,0,0" Content="Kaydet" ToolTip="Şimdiki renkleri bu adla sakla" Click="OnSaveLook" />
+                    <Border Style="{StaticResource BoxFrame}">
+                        <Grid>
+                            <TextBlock x:Name="NameHint" Style="{StaticResource Note}" Text="Kendi renklerini adıyla sakla" Margin="2,0" IsHitTestVisible="False" />
+                            <TextBox x:Name="NameBox" Style="{StaticResource FlatBox}" MaxLength="24" AutomationProperties.Name="Görünümün adı" TextChanged="OnNameChanged" />
+                        </Grid>
+                    </Border>
+                </DockPanel>
+                <TextBlock x:Name="SaveNote" Style="{StaticResource Note}" Margin="2,4,0,0" Visibility="Collapsed" />
+
+                <TextBlock Style="{StaticResource Header}" Text="Renkler" />
+                <StackPanel x:Name="ColorRows" />
+                <CheckBox x:Name="TintBox" Content="Widget'lar da vurgu rengini kullansın" Checked="OnTint" Unchecked="OnTint" />
+
+                <TextBlock Style="{StaticResource Header}" Text="Yazı tipi" />
+                <Border Style="{StaticResource BoxFrame}" Margin="0,0,0,6">
+                    <Grid>
+                        <TextBlock x:Name="FontHint" Style="{StaticResource Note}" Text="Yazı tipi ara" Margin="2,0" IsHitTestVisible="False" />
+                        <TextBox x:Name="FontBox" Style="{StaticResource FlatBox}" MaxLength="60" AutomationProperties.Name="Yazı tipi ara" TextChanged="OnFontSearch" />
+                    </Grid>
+                </Border>
+                <!-- Yalnızca görünen satırlar kurulur; her yazı tipi belleğe yüklenmez. -->
+                <ListBox x:Name="FontList" Height="132" Background="Transparent" BorderThickness="1" BorderBrush="{DynamicResource LineBrush}" Foreground="{DynamicResource TextBrush}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Yazı tipleri" SelectionChanged="OnFont">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name, Mode=OneTime}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Back" Background="Transparent" Padding="8,3">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource LineBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource PanelBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <!-- Ad her zaman okunur; örnek, yazı tipinin kendisidir. -->
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="Ağ şiir 09:41" FontFamily="{Binding Family, Mode=OneTime}" FontSize="14" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                <TextBlock Text="{Binding Name, Mode=OneTime}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <TextBlock Style="{StaticResource Header}" Text="Ada" />
+                <StackPanel x:Name="Sliders" />
+                <TextBlock Style="{StaticResource Note}" Text="Kapalı adada saatin yanında görünsün:" Margin="0,8,0,2" />
+                <WrapPanel x:Name="CompactItems" />
+
+                <TextBlock Style="{StaticResource Header}" Text="Sekmeler" Margin="0,14,0,2" />
+                <TextBlock Style="{StaticResource Note}" Text="İşaretliler görünür. Ada, listenin başındaki sekmeyle açılır." Margin="0,0,0,6" />
+                <StackPanel x:Name="TabRows" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
