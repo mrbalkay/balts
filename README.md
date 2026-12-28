@@ -30,6 +30,9 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
   Görünmüyorsa: adanın üzerine gelin → zil → **Denetle**.
 - **Widget'lar:** Saat ve takvim, sistem durumu, hava durumu, notlar, yapılacaklar. Boş bir yerinden sürükleyin;
   ekran kenarlarına ve birbirlerine hizalanırlar.
+  Her widget'ın kendi rengi vardır; hava durumu kartı havaya göre renklenir. Sistem widget'ı işlemcinin son 80 saniyesini
+  çizer, dolmaya yaklaşan bellek ve disk önce turuncu, sonra kırmızı olur. Görünüm yalnızca çizimle yapılır (resim ve
+  bulanıklık efekti yok), bu yüzden bellek kullanımını artırmaz.
 - **Yapılacaklar:** "yarın 14:30 toplantı", "20 dk sonra çay", "cuma rapor" gibi yazıp Enter'a basın. Saati olan
   işler zamanı gelince adada çıkar ve siz tıklayana kadar durur.
 - **Tepsi simgesi (sağ tık):** Bütün seçenekler buradadır: widget'lar, boyut, saydamlık, tema, ada, bildirimler,

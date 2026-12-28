@@ -56,6 +56,7 @@ public partial class WeatherWidget : UserControl
     {
         if (_settings is not { City: not null, Latitude: { } lat, Longitude: { } lon }) return;
         var client = _client;
+        if (client.Last is null) Description.Text = "Yükleniyor…"; // İlk açılışta kart boş durmasın.
         var ok = await client.RefreshAsync(lat, lon);
         if (client != _client) return; // Beklerken şehir değişti.
         _timer.Interval = ok ? Normal : Retry;
