@@ -14,7 +14,10 @@ internal static class ThemeManager
         {
             Source = new Uri($"pack://application:,,,/Themes/{settings.Theme}.xaml"),
         };
-        var panel = new SolidColorBrush((Color)resources["PanelColor"]) { Opacity = settings.Opacity };
+        var panel = new LinearGradientBrush((Color)resources["PanelTop"], (Color)resources["PanelColor"], new Point(0, 0), new Point(0.35, 1))
+        {
+            Opacity = settings.Opacity,
+        };
         panel.Freeze();
         resources["PanelBrush"] = panel;
     }

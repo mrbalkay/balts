@@ -31,19 +31,22 @@ public partial class SystemWidget : UserControl
         try
         {
             var s = await Task.Run(_stats.Read);
-            Show(CpuBar, CpuText, s.Cpu);
+            CpuChart.Push(s.Cpu);
+            CpuText.Text = $"%{s.Cpu * 100:0}";
             Show(RamBar, RamText, s.Ram);
             Show(DiskBar, DiskText, s.Disk);
             DiskRow.ToolTip = s.Disks.Length > 0 ? s.Disks : null;
             BatteryRow.Visibility = s.Battery is null ? Visibility.Collapsed : Visibility.Visible;
             if (s.Battery is { } battery)
             {
-                Show(BatteryBar, BatteryText, battery);
-                if (s.IsCharging) BatteryText.Text = "⚡" + BatteryText.Text;
+                // Pilde azalan değer kötüdür; diğerlerinde artan.
+                BatteryBar.GlideTo(battery);
+                BatteryText.Text = (s.IsCharging ? "⚡" : "") + $"%{battery * 100:0}";
+                BatteryBar.SetResourceReference(Meter.FillProperty, battery <= 0.2 && !s.IsCharging ? "DangerBrush" : "SystemBrush");
             }
             UptimeText.Text = Format.Uptime(TimeSpan.FromMilliseconds(Environment.TickCount64));
-            DownText.Text = "↓ " + Format.Speed(s.DownBytesPerSec);
-            UpText.Text = "↑ " + Format.Speed(s.UpBytesPerSec);
+            DownText.Text = " " + Format.Speed(s.DownBytesPerSec);
+            UpText.Text = " " + Format.Speed(s.UpBytesPerSec);
         }
         finally
         {
@@ -53,9 +56,11 @@ public partial class SystemWidget : UserControl
 
     private void OnTaskManager(object sender, RoutedEventArgs e) => AppLauncher.Open("taskmgr.exe");
 
-    private static void Show(ProgressBar bar, TextBlock text, double value)
+    /// <summary>Dolmaya yaklaşan kaynak önce turuncu, sonra kırmızı görünür.</summary>
+    private static void Show(Meter bar, TextBlock text, double value)
     {
-        bar.Value = value;
+        bar.GlideTo(value);
+        bar.SetResourceReference(Meter.FillProperty, value >= 0.95 ? "DangerBrush" : value >= 0.85 ? "WarnBrush" : "SystemBrush");
         text.Text = $"%{value * 100:0}";
     }
 }

@@ -29,6 +29,9 @@ public partial class TodoWidget : UserControl
     {
         var now = DateTime.Now;
         ClearButton.Visibility = _settings.Todos.Any(t => t.Done) ? Visibility.Visible : Visibility.Hidden;
+        var done = _settings.Todos.Count(t => t.Done);
+        CountText.Text = _settings.Todos.Count == 0 ? "" : $"  {done}/{_settings.Todos.Count}";
+        Progress.GlideTo(_settings.Todos.Count == 0 ? 0 : (double)done / _settings.Todos.Count);
         Rows.Children.Clear();
         foreach (var item in TodoRules.Sort(_settings.Todos)) Rows.Children.Add(Row(item, now));
     }
@@ -46,11 +49,11 @@ public partial class TodoWidget : UserControl
         if (item.Due is not null && !item.Done)
         {
             var due = new TextBlock { Text = TodoRules.DueText(item, now), FontSize = 11 };
-            due.SetResourceReference(TextBlock.ForegroundProperty, TodoRules.IsOverdue(item, now) ? "WarnBrush" : "AccentBrush");
+            due.SetResourceReference(TextBlock.ForegroundProperty, TodoRules.IsOverdue(item, now) ? "WarnBrush" : "TodoBrush");
             lines.Children.Add(due);
         }
 
-        var check = new CheckBox { IsChecked = item.Done, Content = lines, Margin = new Thickness(0, 2, 0, 4), Cursor = Cursors.Hand };
+        var check = new CheckBox { IsChecked = item.Done, Content = lines, Margin = new Thickness(2, 3, 0, 4), Cursor = Cursors.Hand };
         AutomationProperties.SetName(check, item.Text);
         check.Click += (_, _) => Change(() => item.Done = check.IsChecked == true);
         return new DockPanel { Children = { remove, check } };

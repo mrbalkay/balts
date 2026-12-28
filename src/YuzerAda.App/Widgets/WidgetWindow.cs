@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using YuzerAda.App.Interop;
 using YuzerAda.App.Services;
 using YuzerAda.Core.Layout;
@@ -48,10 +49,11 @@ public sealed class WidgetWindow : Window
         FontSize = 13;
         SetResourceReference(ForegroundProperty, "TextBrush");
 
-        var frame = new Border { CornerRadius = new CornerRadius(16 * scale), Child = content };
-        frame.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
+        var frame = WidgetCard.Wrap(content, scale);
         frame.MouseLeftButtonDown += OnDrag;
         Content = frame;
+        // Açılırken kısa bir belirme; sürekli çalışan canlandırma yoktur.
+        Loaded += (_, _) => frame.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
 
         LocationChanged += (_, _) => { if (_dragging) IsOverIsland(); };
         _monitors.Changed += Place;

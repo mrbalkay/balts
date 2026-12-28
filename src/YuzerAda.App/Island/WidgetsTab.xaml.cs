@@ -18,6 +18,7 @@ public partial class WidgetsTab : UserControl, IIslandTab
     private readonly Func<bool> _isPointerOverIsland;
     private WidgetKind? _selected;
     private UserControl? _content;
+    private Border? _card;
     private (WidgetKind Kind, Point At)? _pressed;
     private bool _dragging;
 
@@ -56,8 +57,13 @@ public partial class WidgetsTab : UserControl, IIslandTab
                 break;
             }
         }
-        if (_selected is { } selected) _content ??= _widgets.CreateContent(selected);
-        Card.Child = _content;
+        if (_content is null) _card = null;
+        if (_selected is { } selected && _content is null)
+        {
+            _content = _widgets.CreateContent(selected);
+            _card = WidgetCard.Wrap(_content, 1);
+        }
+        Card.Child = _card;
         Card.Visibility = _content is null ? Visibility.Collapsed : Visibility.Visible;
 
         Chips.Children.Clear();

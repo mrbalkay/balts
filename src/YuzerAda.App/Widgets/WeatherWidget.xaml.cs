@@ -67,6 +67,7 @@ public partial class WeatherWidget : UserControl
         if (_client.Last is not { } r)
         {
             WeatherIcon.Text = "";
+            WidgetCard.SetGlow(this, "CloudGlow");
             Temperature.Text = "–";
             Description.Text = "Hava durumu alınamadı";
             Range.Text = "";
@@ -74,7 +75,12 @@ public partial class WeatherWidget : UserControl
             ShowForecast(null);
             return;
         }
+        // Kartın ışıltısı ve simgeler havaya göre renklenir: güneşte sarı, yağmurda mavi.
+        var look = Look(r.Icon);
+        WidgetCard.SetGlow(this, look + "Glow");
         WeatherIcon.Text = r.Icon;
+        WeatherIcon.SetResourceReference(TextBlock.ForegroundProperty, look + "Brush");
+        Curve.SetResourceReference(Sparkline.StrokeProperty, look + "Brush");
         Temperature.Text = $"{Math.Round(r.TemperatureC):0}°";
         Description.Text = r.Description;
         Range.Text = $"En yüksek {Math.Round(r.HighC):0}°  En düşük {Math.Round(r.LowC):0}°";
@@ -87,29 +93,51 @@ public partial class WeatherWidget : UserControl
     {
         Details.Text = r is null ? "" : $"Hissedilen {Math.Round(r.FeelsLikeC):0}°  ·  Nem %{r.HumidityPercent}  ·  {Math.Round(r.WindKmh):0} km/sa";
         Hours.Children.Clear();
+        HourTemps.Children.Clear();
         Days.Children.Clear();
+        Curve.Set([]);
         if (r is null) return;
 
         // Üçer saat arayla beş sütun.
-        foreach (var h in r.Hours.Where((_, i) => i % 3 == 0).Take(5))
+        var hours = r.Hours.Where((_, i) => i % 3 == 0).Take(5).ToList();
+        foreach (var h in hours)
         {
             Hours.Children.Add(new StackPanel
             {
                 ToolTip = h.RainPercent is { } rain ? $"Yağış olasılığı %{rain}" : null,
-                Children = { Line(h.Time.ToString("HH"), true), Emoji(h.Icon, 17), Line($"{Math.Round(h.TemperatureC):0}°", false) },
+                Children = { Line(h.Time.ToString("HH"), true), Emoji(h.Icon, 17) },
             });
+            HourTemps.Children.Add(Line($"{Math.Round(h.TemperatureC):0}°", false));
         }
-        foreach (var d in r.Days.Skip(1).Take(3))
+        Curve.Set(hours.Select(h => h.TemperatureC));
+
+        var days = r.Days.Skip(1).Take(3).ToList();
+        if (days.Count == 0) return;
+        var (coldest, warmest) = (days.Min(d => d.LowC), days.Max(d => d.HighC));
+        var span = Math.Max(warmest - coldest, 1);
+        foreach (var d in days)
         {
             var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-            foreach (var width in (double[])[1.5, 0.8, 1.1, 1.6]) row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width, GridUnitType.Star) });
-            TextBlock[] cells =
+            foreach (var width in (double[])[34, 24, 30, 28]) row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+
+            var rain = Line(d.RainPercent is { } percent and >= 10 ? $"%{percent}" : "", true);
+            rain.FontSize = 11;
+            if (d.RainPercent >= 50) rain.SetResourceReference(TextBlock.ForegroundProperty, "RainBrush");
+            var bar = new RangeBar
+            {
+                Height = 4, Margin = new Thickness(6, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
+                From = (d.LowC - coldest) / span, To = (d.HighC - coldest) / span,
+            };
+            bar.SetResourceReference(RangeBar.TrackProperty, "LineBrush");
+            FrameworkElement[] cells =
             [
-                Line(d.Date.ToString("ddd", Format.Turkish), false), Emoji(d.Icon, 14),
-                Line(d.RainPercent is { } rain ? $"%{rain}" : "", true), Line($"{Math.Round(d.HighC):0}° / {Math.Round(d.LowC):0}°", false),
+                Line(d.Date.ToString("ddd", Format.Turkish), false), Emoji(d.Icon, 14), rain,
+                Line($"{Math.Round(d.LowC):0}°", true), bar, Line($"{Math.Round(d.HighC):0}°", false),
             ];
             cells[0].HorizontalAlignment = HorizontalAlignment.Left;
-            cells[3].HorizontalAlignment = HorizontalAlignment.Right;
+            cells[3].HorizontalAlignment = cells[5].HorizontalAlignment = HorizontalAlignment.Right;
             for (var i = 0; i < cells.Length; i++)
             {
                 Grid.SetColumn(cells[i], i);
@@ -118,6 +146,16 @@ public partial class WeatherWidget : UserControl
             Days.Children.Add(row);
         }
     }
+
+    /// <summary>Hava simgesinden tema rengi: Sun, Rain, Cloud, Snow veya Storm.</summary>
+    private static string Look(string icon) => icon switch
+    {
+        "☀" or "🌤" => "Sun",
+        "🌦" or "🌧" => "Rain",
+        "🌨" or "❄" => "Snow",
+        "⛈" => "Storm",
+        _ => "Cloud",
+    };
 
     private static TextBlock Line(string text, bool muted)
     {
@@ -130,6 +168,7 @@ public partial class WeatherWidget : UserControl
     {
         var block = Line(icon, false);
         (block.FontFamily, block.FontSize) = (new System.Windows.Media.FontFamily("Segoe UI Emoji"), size);
+        block.SetResourceReference(TextBlock.ForegroundProperty, Look(icon) + "Brush");
         return block;
     }
 

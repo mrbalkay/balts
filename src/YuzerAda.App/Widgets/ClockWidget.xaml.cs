@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using YuzerAda.Core.Display;
 
@@ -28,6 +29,7 @@ public partial class ClockWidget : UserControl
     {
         var now = DateTime.Now;
         Time.Text = now.ToString("HH:mm", Format.Turkish);
+        Seconds.Text = now.ToString("ss");
         var today = DateOnly.FromDateTime(now);
         if (today == _shown) return;
         _shown = today;
@@ -39,15 +41,20 @@ public partial class ClockWidget : UserControl
     {
         _monthOffset = Math.Clamp(offset, -1200, 1200);
         var month = _shown.AddMonths(_monthOffset);
+        // Ay değişince takvim kısa bir geçişle belirir.
+        if (IsLoaded) Days.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(180)));
         MonthTitle.Content = month.ToString("MMMM yyyy", Format.Turkish);
 
         Days.Children.Clear();
+        var index = 0;
         foreach (var day in MonthGrid.For(month))
         {
+            var isWeekend = index++ % 7 >= 5;
             var isToday = _monthOffset == 0 && day == _shown.Day;
             var cell = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12) };
-            if (isToday) cell.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
-            cell.Child = Cell(day?.ToString() ?? "", isToday ? "OnAccentBrush" : "TextBrush", 12);
+            if (isToday) cell.SetResourceReference(Border.BackgroundProperty, "ClockBrush");
+            cell.Child = Cell(day?.ToString() ?? "", isToday ? "OnAccentBrush" : isWeekend ? "MutedBrush" : "TextBrush", 12);
+            if (isToday) ((TextBlock)cell.Child).FontWeight = FontWeights.SemiBold;
             Days.Children.Add(cell);
         }
     }
