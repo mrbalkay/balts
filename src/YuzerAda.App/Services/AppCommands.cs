@@ -42,8 +42,11 @@ public sealed class AppCommands
         (_ctx, _island, _monitors, _hotkeys, _save) = (ctx, island, monitors, hotkeys, save);
         (_shots, _updates) = (shots, updates);
         (ctx.Links.Run, ctx.Links.HotkeyText) = (Run, HotkeyText);
-        shots.Said += Say;
-        updates.Found += update => _island.ShowMessage(new IslandMessage("Güncelleme", $"Sürüm {update.Version} hazır", "kurmak için tıkla", Sticky: true, Dismissed: () => AskInstall(update)));
+        updates.Found += update => _island.ShowMessage(new IslandMessage("Güncelleme", $"Sürüm {update.Version} hazır", "kurmak için tıkla", Sticky: true, Dismissed: () =>
+        {
+            updates.Seen(update);
+            AskInstall(update);
+        }));
         hotkeys.Pressed += Run;
         island.LookRequested += ShowLook;
     }
@@ -97,6 +100,7 @@ public sealed class AppCommands
     {
         const string palette = "palette";
         var rows = Bindable();
+        if (HotkeyMap.YieldDefaults(Settings.Tools.Hotkeys, [.. rows.Select(r => (r.Id, r.Default))])) _save();
         var failed = Apply(rows);
         if (failed.Contains(palette) && !Settings.Tools.Hotkeys.ContainsKey(palette))
         {
@@ -260,7 +264,11 @@ public sealed class AppCommands
             Say("Güncelleme denetleniyor…");
             var reached = await _updates.CheckAsync();
             _island.RemoveSticky("Güncelleme"); // Sorusu şimdi soruluyor; aynı haber ayrıca durmasın.
-            if (_updates.Available is { } update) AskInstall(update);
+            if (_updates.Available is { } update)
+            {
+                _updates.Seen(update);
+                AskInstall(update);
+            }
             else Say(reached ? $"Güncel: sürüm {UpdateService.Current}" : "GitHub'a ulaşılamadı");
         }
         catch (Exception e)
@@ -276,7 +284,7 @@ public sealed class AppCommands
             var text = $"Yüzer Ada {update.Version} kurulsun mu? Şimdiki sürüm {UpdateService.Current}.\n\n{(update.Notes.Length > 0 ? update.Notes + "\n\n" : "")}{update.Size / 1024 / 1024} MB indirilecek, sonra ada kapanıp yeniden açılacak. Ayarların korunur.";
             if (MessageBox.Show(text, "Yüzer Ada güncellemesi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             Say("Güncelleme indiriliyor…");
-            if (await _updates.InstallAsync(update) is { } error) MessageBox.Show(error, "Yüzer Ada güncellemesi", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (await _updates.InstallAsync(update, EditorWindow.CloseAll) is { } error) MessageBox.Show(error, "Yüzer Ada güncellemesi", MessageBoxButton.OK, MessageBoxImage.Warning);
             else QuitRequested?.Invoke();
         }
         catch (Exception e)

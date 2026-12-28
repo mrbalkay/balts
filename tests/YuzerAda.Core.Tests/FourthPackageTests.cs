@@ -70,6 +70,36 @@ public class UptimeLogTests
     }
 
     [Fact]
+    public void OneFailureBeforeSleep_DoesNotStretchTheOutageOverTheNight()
+    {
+        Probe(true); Probe(false);
+        Probe(false, seconds: 8 * 3600);
+        Assert.Equal(Now, Assert.Single(_log.Outages(_target.Address)).Start);
+    }
+
+    [Fact]
+    public void TimeWithoutANetwork_IsNotAnOutage()
+    {
+        Probe(true);
+        for (var i = 0; i < 20; i++)
+        {
+            _time.Advance(TimeSpan.FromMinutes(20));
+            _board.Report(_target, new ProbeResult(false, TimeSpan.Zero, "ağ yok")); // Geçmişe yazılmaz.
+        }
+        Probe(false);
+        Assert.Equal(Now, Assert.Single(_log.Outages(_target.Address)).Start);
+    }
+
+    [Fact]
+    public void OldOutages_AreForgotten()
+    {
+        Probe(true); Probe(false); Probe(false); Probe(true);
+        _time.Advance(TimeSpan.FromDays(31));
+        Probe(true);
+        Assert.Empty(_log.Outages(_target.Address));
+    }
+
+    [Fact]
     public void SavedLog_ClosesTheOpenOutageAtTheLastCheck_AndKeepsTheRest()
     {
         Probe(true); Probe(false); Probe(false);
@@ -478,16 +508,48 @@ public class ShotTests
         Assert.Equal(3, ShotMath.ArrowHead(new Dot(1, 1), new Dot(1, 1), 4).Count);
     }
 
+    [Theory]
+    [InlineData(300, 90, 45)]
+    [InlineData(300, 18, 20)]
+    [InlineData(900, 700, 64)]
+    public void PixelateCell_IsLargerThanALetter(int width, int height, int cell) => Assert.Equal(cell, ShotMath.CellSize(width, height));
+
+    [Fact]
+    public void DraggingTheWidth_IsUndoneInOneStep()
+    {
+        var shot = new ShotDocument(100, 100);
+        var mark = new ShotMark(ShotTool.Line, [new Dot(1, 1), new Dot(9, 9)], "#E53935", 4);
+        shot.Add(mark);
+        ShotMark five = mark with { Width = 5 }, six = mark with { Width = 6 };
+        shot.Replace(mark, five);
+        shot.Replace(five, six, continues: true);
+        Assert.Equal(6, shot.Marks[0].Width);
+        shot.Undo();
+        Assert.Same(mark, Assert.Single(shot.Marks));
+        shot.Redo();
+        Assert.Equal(6, shot.Marks[0].Width);
+    }
+
+    [Fact]
+    public void NewDefaults_DoNotTakeAKeyTheUserAlreadyChose()
+    {
+        (string, string)[] known = [("shot:screen", "Ctrl+PrintScreen"), ("shot:last", "Shift+PrintScreen"), ("app:x", "")];
+        Dictionary<string, string> stored = new() { ["app:x"] = "Ctrl+PrintScreen" };
+        Assert.True(YuzerAda.Core.Hotkeys.HotkeyMap.YieldDefaults(stored, known));
+        Assert.Equal(["app:x", "shot:last"], YuzerAda.Core.Hotkeys.HotkeyMap.Effective(stored, known).Select(e => e.Id).Order());
+        Assert.False(YuzerAda.Core.Hotkeys.HotkeyMap.YieldDefaults(stored, known));
+    }
+
     [Fact]
     public void Pixelate_LeavesOneColorPerCell()
     {
-        const int w = 30, h = 13;
+        const int w = 50, h = 23;
         var pixels = new byte[w * h * 4];
         new Random(1).NextBytes(pixels);
         ShotMath.Pixelate(pixels, w, h);
         for (var y = 0; y < h; y++)
         for (var x = 0; x < w; x++)
-            Assert.Equal(pixels.AsSpan((y / 12 * 12 * w + x / 12 * 12) * 4, 4).ToArray(), pixels.AsSpan((y * w + x) * 4, 4).ToArray());
+            Assert.Equal(pixels.AsSpan((y / 20 * 20 * w + x / 20 * 20) * 4, 4).ToArray(), pixels.AsSpan((y * w + x) * 4, 4).ToArray());
     }
 
     [Fact]

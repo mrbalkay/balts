@@ -39,7 +39,7 @@ internal static class ScreenGrab
         List<Box> windows = [];
         NativeMethods.EnumWindows((hwnd, _) =>
         {
-            if (hwnd != except && NativeMethods.IsWindowVisible(hwnd) && !NativeMethods.IsIconic(hwnd) && !IsCloaked(hwnd) && !IsDesktop(hwnd)
+            if (hwnd != except && NativeMethods.IsWindowVisible(hwnd) && !NativeMethods.IsIconic(hwnd) && !IsClickThrough(hwnd) && !IsCloaked(hwnd) && !IsDesktop(hwnd)
                 && Bounds(hwnd) is { Width: > 20, Height: > 20 } box) windows.Add(box);
             return true;
         }, 0);
@@ -50,12 +50,33 @@ internal static class ScreenGrab
     public static Box? Foreground(nint except)
     {
         var hwnd = NativeMethods.GetForegroundWindow();
-        return hwnd == 0 || hwnd == except || NativeMethods.IsIconic(hwnd) || IsDesktop(hwnd) ? null : Bounds(hwnd);
+        // Çekim adadan başlatıldıysa etkin olan adadır; altındaki programın penceresi alınır.
+        if (hwnd == except) hwnd = Below();
+        return hwnd == 0 || NativeMethods.IsIconic(hwnd) || IsDesktop(hwnd) ? null : Bounds(hwnd);
     }
 
     private static Box? Bounds(nint hwnd) =>
         NativeMethods.DwmGetWindowAttribute(hwnd, FrameBounds, out NativeMethods.RECT r, 16) == 0 || NativeMethods.GetWindowRect(hwnd, out r)
             ? new Box(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : null;
+
+    /// <summary>Bizim olmayan en üstteki pencere.</summary>
+    private static nint Below()
+    {
+        nint found = 0;
+        NativeMethods.EnumWindows((hwnd, _) =>
+        {
+            NativeMethods.GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == Environment.ProcessId || !NativeMethods.IsWindowVisible(hwnd) || NativeMethods.IsIconic(hwnd) || IsClickThrough(hwnd) || IsCloaked(hwnd) || IsDesktop(hwnd)
+                || ((long)NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE) & (NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE)) != 0
+                || Bounds(hwnd) is not { Width: > 20, Height: > 20 }) return true;
+            found = hwnd;
+            return false;
+        }, 0);
+        return found;
+    }
+
+    /// <summary>Ekranı kaplayan görünmez katmanlar (ekran kartı, açıklama araçları): fare altındakine geçer.</summary>
+    private static bool IsClickThrough(nint hwnd) => ((long)NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE) & NativeMethods.WS_EX_TRANSPARENT) != 0;
 
     /// <summary>Başka sanal masaüstündeki ya da askıdaki uygulama penceresi "görünür" sayılır ama ekranda yoktur.</summary>
     private static bool IsCloaked(nint hwnd) => NativeMethods.DwmGetWindowAttribute(hwnd, Cloaked, out int cloaked, 4) == 0 && cloaked != 0;

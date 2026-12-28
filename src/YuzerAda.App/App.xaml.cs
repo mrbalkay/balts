@@ -53,7 +53,8 @@ public partial class App : Application
         {
             try
             {
-                isFirst = _singleInstance.WaitOne(TimeSpan.FromSeconds(30));
+                isFirst = _singleInstance.WaitOne(TimeSpan.FromMinutes(10)); // Açık bir dosya penceresi kapanışı geciktirebilir.
+                if (!isFirst) Log.Error("Önceki kopya kapanmadı; yeniden açılamadı", new TimeoutException());
             }
             catch (AbandonedMutexException)
             {
@@ -210,6 +211,7 @@ public partial class App : Application
     /// <summary>Ayarları yedektekilerle değiştirip uygulamayı yeniden açar. Şimdiki dosya yanında saklanır.</summary>
     private void Restore(AppSettings restored)
     {
+        if (!EditorWindow.CloseAll()) return;
         Save();
         try
         {
@@ -224,7 +226,15 @@ public partial class App : Application
             return;
         }
         _settings = null; // Kapanırken eski ayarlar geri yüklenenin üzerine yazılmasın.
-        Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, ArgumentList = { UpdateService.RestartArgument } })?.Dispose();
+        try
+        {
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, ArgumentList = { UpdateService.RestartArgument } })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            Log.Error("Yeniden açılamadı", e);
+            MessageBox.Show("Yedek geri yüklendi ama Yüzer Ada kendini yeniden açamadı. Programı elle aç.", "Yüzer Ada", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
         Shutdown();
     }
 
@@ -244,6 +254,7 @@ public partial class App : Application
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         Save();
+        EditorWindow.IsSessionEnding = !e.Cancel;
         base.OnSessionEnding(e);
     }
 

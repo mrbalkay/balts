@@ -80,8 +80,8 @@ if ($Part -eq 8) {
   $server = Start-Process python -PassThru -WindowStyle Hidden -RedirectStandardError "$feed\istek.txt" -ArgumentList "-m", "http.server", "8799", "--bind", "127.0.0.1", "--directory", $feed
   $env:YUZERADA_UPDATE_TEST = "http://127.0.0.1:8799/latest.json"
   # PrintScreen'i başka bir program (Greenshot gibi) tutsun.
-  $holder = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "hold-hotkey.ps1"), "-Mods", "0", "-Vk", "44"
-  Start-Sleep 5
+  $holder = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "hold-hotkey.ps1"), "-Mods", "0", "-Vk", "44", "-Ready", "$feed\tutuldu.txt"
+  foreach ($i in 1..40) { if (Test-Path "$feed\tutuldu.txt") { break }; Start-Sleep 1 }; Start-Sleep 1; $held = Get-Content "$feed\tutuldu.txt"; Write-Host "PrintScreen tutuldu: $held"
 }
 $settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
@@ -919,6 +919,7 @@ function Drag($x1, $y1, $x2, $y2) {
 # PowerShell 7'de panodan resim okunamaz; Windows Forms kullanılır.
 function ClipSize { $i = [System.Windows.Forms.Clipboard]::GetImage(); if ($i) { $r = "$($i.Width)x$($i.Height)"; $script:clipImage = $i; $r } }
 
+Check "deney geçerli: PrintScreen başka programda" ($held -eq "True")
 # PrintScreen dolu: bölge seçmeye boş bir tuş bulunmalı, ada tek satırla söylemeli.
 $t = Texts; Shot "40-kisayol"; $keys = (Saved).Tools.Hotkeys; Write-Host "bölge tuşu: $($keys.'shot:region')"
 Check "dolu PrintScreen yerine boş bir tuş saklanıyor" ($keys.'shot:region' -and $keys.'shot:region' -ne "PrintScreen")
@@ -947,7 +948,7 @@ Send "{ESC}"; Start-Sleep 1; if ((Titles) -match "Ekran görüntüsü") { Send "
 Check "kaydedilince soru sormadan kapanıyor" (-not ((Titles) -match "Ekran görüntüsü"))
 
 # Bölge seçme (yeni tuşla), sonra aynı bölge.
-$vk = @{ Ctrl = 0x11; Alt = 0x12; Shift = 0x10; Win = 0x5B; PrintScreen = 0x2C }; $combo = [byte[]]@($keys.'shot:region' -split "\+" | ForEach-Object { if ($vk[$_]) { $vk[$_] } else { [byte][char]$_ } })
+$vk = @{ Ctrl = 0x11; Alt = 0x12; Shift = 0x10; Win = 0x5B; PrintScreen = 0x2C }; $combo = [byte[]]@("$(if ($keys.'shot:region') { $keys.'shot:region' } else { 'PrintScreen' })" -split "\+" | ForEach-Object { if ($vk[$_]) { $vk[$_] } else { [byte][char]$_ } })
 Hover; Key $combo; $open = WaitTitle 5 "bölge seç"; [Smoke.Win]::SetCursorPos(400, 300) | Out-Null; Start-Sleep 1; Shot "42a-bolge"
 Check "bölge seçme ekranı açılıyor" $open
 Send "{ESC}"; Start-Sleep 1; Check "Esc vazgeçiriyor" (-not ((Titles) -match "bölge seç|Ekran görüntüsü"))

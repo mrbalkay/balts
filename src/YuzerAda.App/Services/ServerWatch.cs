@@ -47,6 +47,13 @@ public sealed class ServerWatch : IDisposable
     /// <summary>Son 30 günün yoklamaları ve kesintileri. Yalnızca arayüz iş parçacığından kullanılır.</summary>
     public UptimeLog History { get; }
 
+    /// <summary>Dışarı çıkan bir bağlantı var mı? Sanal makine programlarının ağ kartları kablo çekiliyken de açık görünür ama ağ geçitleri yoktur.</summary>
+    private static bool HasRoute() => NetworkInterface.GetAllNetworkInterfaces().Any(n => n.OperationalStatus == OperationalStatus.Up
+        && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+        && n.GetIPProperties().GatewayAddresses.Any(g => !g.Address.Equals(System.Net.IPAddress.Any) && !g.Address.Equals(System.Net.IPAddress.IPv6Any)));
+
+    private static bool IsLocal(string address) => address.Contains("127.0.0.1", StringComparison.Ordinal) || address.Contains("localhost", StringComparison.OrdinalIgnoreCase);
+
     private static UptimeLog LoadHistory()
     {
         try
@@ -168,7 +175,7 @@ public sealed class ServerWatch : IDisposable
         if (_disposed) return;
         List<MonitorEvent> changes = [];
         // Bu bilgisayarın ağı yokken sunucuların durumu bilinmez; geçmişe kesinti yazılmaz.
-        var online = NetworkInterface.GetIsNetworkAvailable();
+        var online = HasRoute() || results.Where((r, i) => r.Ok && !IsLocal(targets[i].Address)).Any();
         var (now, gap) = (DateTimeOffset.UtcNow, TimeSpan.FromSeconds(Math.Max(MinIntervalSeconds, _settings.MonitorIntervalSeconds) * 3 + 60));
         for (var i = 0; i < targets.Length; i++)
         {

@@ -5,7 +5,7 @@ Windows 10 ve 11 için ekranın üst ortasında duran yüzer ada ve masaüstü w
 ## Kurulum
 
 `YuzerAda.exe` tek dosyadır, .NET kurulumu istemez. Kalıcı bir klasöre koyup çalıştırın.
-Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
+Hazır dosya, GitHub'da **Releases** sayfasındaki son sürümdedir. Yeni sürüm çıkınca ada haber verir; habere tıklayıp onaylayınca kendini günceller.
 İmzalı olmadığı için SmartScreen ilk açılışta uyarabilir.
 
 ## Kullanım
@@ -19,7 +19,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
   - **Bildirimler:** son bildirimler. Tıklayınca uygulama açılır, × siler.
   - **Raf:** dosyaları adaya bırakın, sonra istediğiniz yere geri sürükleyin. Dosyalar taşınmaz.
   - **Pano:** kopyaladığınız son 30 metin. Tıklayınca yeniden kopyalanır.
-  - **Araçlar:** BT yöneticileri için on bölüm (aşağıda).
+  - **Araçlar:** BT yöneticileri için on üç bölüm (aşağıda).
   - **Uygulamalar:** "+ Ekle" ile Başlat menüsünden seçin veya kısayolu bu sekmeye sürükleyin. "Düzenle" kaldırır.
   - **Widget'lar:** Masaüstünde olmayan bütün widget'lar burada açılır; notlar ve yapılacaklar burada da yazılır.
     Adanın dışına sürüklenen widget masaüstüne çıkar, adanın üstüne sürüklenen geri girer. Tepsi menüsünden hepsi birden alınabilir.
@@ -59,7 +59,9 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
     kırmızı sayı durur; sunucu dönünce yine haber verir. En çok 30 adres izlenir.
     Satıra tıklayınca sunucunun **web arayüzü** tarayıcıda açılır: site adresi doğrudan, diğerlerinde yazdığınız port,
     443, 80 ve sık kullanılan yönetim portları denenip yanıt veren açılır. Arayüzü başka bir porttaysa adresi
-    `sunucu:9000` gibi portuyla ekleyin. Sağ tık adresi kopyalar.
+    `sunucu:9000` gibi portuyla ekleyin. Sağ tık adresi kopyalar, uzak masaüstü ya da SSH ile bağlanır.
+    Satırdaki grafik düğmesi sunucunun **geçmişini** açar: 24 saat, 7 ve 30 günlük erişim yüzdesi, saat ve gün şeritleri, ortalama
+    yanıt süresi ve kesintiler. **Rapor** bütün sunucuların son 30 gününü yazdırılabilir bir sayfaya yazar. Yalnızca ada açıkken geçen süre sayılır.
   - **Süreler:** SSL sertifikası ve alan adı bitişleri. `site.com` ya da `posta.site.com:993` yazıp Enter'a basın; Sunucular'daki
     https sitelerinin sertifikası kendiliğinden izlenir. Günde iki kez denetlenir; bitişe 30, 14, 7, 3, 1 gün kala ve
     bittiğinde ada haber verir.
@@ -79,6 +81,28 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
   - **Alt ağ:** `192.168.1.10/24` ya da `10.0.0.5 255.255.252.0` yazın; ağ, maske, yayın adresi, aralık ve cihaz sayısı çıkar.
   - **Uyandır:** Kapalı bilgisayarı ağdan açar (Wake-on-LAN). `NAS = 00:11:22:33:44:55` ya da cihaz açıkken
     `NAS = 192.168.1.20` yazıp ekleyin, sonra satırına tıklayın. Cihazda Wake-on-LAN açık olmalıdır; aynı yerel ağda çalışır.
+  - **Bağlan:** Uzak masaüstü ve SSH bağlantıları (`Muhasebe = 10.0.0.5`, `Web = root@10.0.0.8:2222`). Satıra tıklayınca, paletten
+    adıyla ya da atadığınız tuşla açılır. Parola adada tutulmaz: uzak masaüstünde Windows sorar ve isterseniz kendisi hatırlar.
+  - **Sağlık:** Windows sunucularının disk doluluğu, belleği ve durmuş otomatik hizmetleri on dakikada bir okunur; disk seçtiğiniz
+    sınırı (%80-95) geçince ada haber verir. Oturum açtığınız hesabın o sunucuda yönetici olması ve sunucuda uzaktan yönetimin (WinRM)
+    açık olması gerekir. Bu bilgisayar için `localhost` yazın.
+  - **Ekran:** Ekran görüntüsü (aşağıda).
+- **Ekran görüntüsü:** Greenshot'taki gibi çalışır.
+
+  | Tuş | Ne çeker |
+  | --- | --- |
+  | PrintScreen | Sürükleyince bölge, tıklayınca farenin altındaki pencere |
+  | Alt+PrintScreen | Etkin pencere |
+  | Ctrl+PrintScreen | Farenin bulunduğu ekran |
+  | Shift+PrintScreen | Son seçilen bölge |
+
+  Tuşlar **Kısayol tuşları…** penceresinden değişir. PrintScreen başka bir programdaysa ada boş bir tuş seçip haber verir.
+  Çekimden sonra düzenleyici açılır ya da görüntü doğrudan kopyalanır, kaydedilir. Düzenleyicide ok, çerçeve, daire, çizgi, kalem,
+  vurgu, yazı, numara, gizleme (kareleme) ve kırpma vardır; sonuç kopyalanır, kaydedilir, yazdırılır ya da Outlook'ta yeni e-postaya eklenir.
+  Windows 11'de PrintScreen Ekran Alıntısı Aracı'nı açıyorsa Ayarlar → Erişilebilirlik → Klavye'den o seçeneği kapatın.
+- **Ayar yedeği:** Tepsi → **Ayar yedeği**. Bütün ayarlar, notlar ve listeler tek dosyaya yazılır; başka bilgisayarda geri yüklenir.
+  Yedek şifreli değildir. Geri yüklemeden önceki hâl `settings.onceki.json` adıyla saklanır.
+- **Güncelleme:** Tepsi → **Güncelleme**. Günde bir kez denetlenir, sormadan hiçbir şey kurulmaz.
 - **Komut paleti (Ctrl+Alt+Boşluk):** Bu tuşu başka bir program kullanıyorsa ada açılışta boş bir tuş
   (önce Ctrl+Alt+Shift+Boşluk) seçip haber verir; haber siz tıklayana kadar durur. Ekranın ortasında bir arama kutusu açar. Yazdıkça komutlar, uygulama
   kısayolları, izlenen sunucular ve ada eylemleri süzülür ("gor yon" → Görev Yöneticisi); Enter çalıştırır.
@@ -102,6 +126,9 @@ alan adı, bitiş tarihi için ilgili kayıt kuruluşuna (RDAP veya WHOIS, 43. p
 "Dış IP" düğmesine bastığınızda [ipify](https://www.ipify.org)'a tek bir istek gider.
 Döviz ve altın widget'ı açıkken [TCMB](https://www.tcmb.gov.tr)'nin kur listesi, altın seçiliyse [gold-api.com](https://gold-api.com)'un
 ons fiyatı okunur; sizinle ilgili bir bilgi gönderilmez.
+Sunucu geçmişi aynı klasördeki `gecmis.json` dosyasındadır ve 30 günden eskisi silinir. Sunucu sağlığı kendi hesabınızla
+yalnızca eklediğiniz sunuculardan okunur. Ekran görüntüleri yalnızca seçtiğiniz klasöre yazılır, bir yere gönderilmez.
+Güncelleme için günde bir kez GitHub'dan son sürümün numarası okunur; tepsi menüsünden kapatılır. İndirilen dosya, GitHub'ın yayımladığı SHA-256 özetiyle karşılaştırılmadan çalıştırılmaz.
 Bunların dışında internete yalnızca hava durumu widget'ı çıkar; aranan şehir adı ve
 koordinatları [Open-Meteo](https://open-meteo.com)'ya gönderilir. Open-Meteo'nun ücretsiz sürümü ticari
 olmayan kullanım içindir (veriler CC BY 4.0).
@@ -137,4 +164,6 @@ CI açılışı, widget'ları, bildirimleri, otomatik gizlenmeyi, dosya bırakma
 - [ ] Raftan Gezgin'e ve e-postaya dosya sürükleme
 - [ ] Bildirime tıklayınca doğru uygulama açılmalı
 - [ ] Gerçek bir bilgisayarı ağdan uyandırma; Ctrl+Alt+Boşluk başka programdayken açılış
+- [ ] Kendi sunucularınızda Sağlık bölümü (etki alanı hesabı, WinRM); uzak masaüstü ve SSH ile gerçek oturum
+- [ ] Ekran görüntüsü: iki monitör ve farklı ölçekler, PrintScreen'in Windows 11 aracıyla çakışması, Outlook'a ekleme, yazdırma
 - [ ] Pilli bilgisayarda sistem widget'ındaki pil satırı

@@ -28,8 +28,6 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
 
     public event Action<IslandMessage>? Message;
 
-    public event Action<string>? Said;
-
     public static string Folder(ShotSettings settings) => settings.Folder.Length > 0 ? settings.Folder
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Ekran Görüntüleri");
 
@@ -59,7 +57,7 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
         catch (Exception e)
         {
             Log.Error("Ekran görüntüsü alınamadı", e);
-            Said?.Invoke("Ekran görüntüsü alınamadı");
+            Say("Ekran görüntüsü alınamadı", "ayrıntı error.log dosyasında");
         }
         finally
         {
@@ -88,7 +86,7 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
         if (kind == ShotKind.Last && area is null) (kind, area) = (ShotKind.Region, whole);
         if (area is null)
         {
-            Said?.Invoke("Etkin pencere yok");
+            Say("Etkin pencere yok", "önce bir pencereye tıkla");
             return;
         }
         area = ShotMath.Pixels(ShotMath.Intersect(area.Value, whole));
@@ -111,13 +109,21 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
 
         if (kind == ShotKind.Region)
         {
-            if (await RegionWindow.PickAsync(image, whole, windows, [.. screens.Select(m => m.Bounds)]) is not { } picked) return;
+            if (await RegionWindow.PickAsync(image, whole, windows, [.. screens.Select(m => m.Bounds)]) is not { } picked)
+            {
+                Release();
+                return;
+            }
             settings.LastRegion = [(int)picked.X, (int)picked.Y, (int)picked.Width, (int)picked.Height];
             save();
             image = Cut(image, new Int32Rect((int)(picked.X - whole.X), (int)(picked.Y - whole.Y), (int)picked.Width, (int)picked.Height));
         }
         Deliver(image, taken);
+        Release(); // Bütün ekranın görüntüsü.
     }
+
+    /// <summary>Ada açıkken de kaybolmasın diye kısa uyarı değil ileti gösterilir.</summary>
+    private void Say(string title, string text) => Message?.Invoke(new IslandMessage("Ekran", title, text));
 
     private void Deliver(BitmapSource image, DateTime taken)
     {
@@ -132,8 +138,7 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
         var copied = settings.Target != ShotTarget.File && TryCopy(image);
         if (settings.Target == ShotTarget.Clipboard)
         {
-            Said?.Invoke(copied ? "Ekran görüntüsü kopyalandı" : "Pano kullanımda");
-            Release();
+            Say(copied ? "Ekran görüntüsü kopyalandı" : "Kopyalanamadı", copied ? $"{image.PixelWidth} × {image.PixelHeight}" : "pano başka bir programın elinde");
             return;
         }
         var folder = Folder(settings);
@@ -148,7 +153,6 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
             Log.Error("Ekran görüntüsü kaydedilemedi", e);
             Message?.Invoke(new IslandMessage("Ekran", copied ? "Kopyalandı ama kaydedilemedi" : "Kaydedilemedi", folder));
         }
-        Release();
     }
 
     public static bool TryCopy(BitmapSource image)

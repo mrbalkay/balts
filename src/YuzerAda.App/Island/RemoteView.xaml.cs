@@ -11,6 +11,8 @@ public partial class RemoteView : UserControl
 {
     private static RemoteKind _kind;
     private readonly IslandContext _ctx;
+    private RemoteConnection? _last;
+    private long _lastAt;
 
     public RemoteView(IslandContext ctx)
     {
@@ -54,6 +56,9 @@ public partial class RemoteView : UserControl
 
     private async void Connect(RemoteConnection remote)
     {
+        // Çift tıklama iki oturum açmasın.
+        if (_last == remote && Environment.TickCount64 - _lastAt < 1500) return;
+        (_last, _lastAt) = (remote, Environment.TickCount64);
         try
         {
             var error = await Task.Run(() => CommandRunner.Run(RemoteConnections.Command(remote)));

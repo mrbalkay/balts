@@ -19,11 +19,13 @@ public sealed class HealthWatch : IDisposable
     /// <summary>
     /// Sunucu adları betiğe yazılmaz, ortam değişkeninden okunur. "localhost" WinRM istemez.
     /// Tetikleyiciyle başlayan hizmetler işi olmayınca durur; bunlar sorun sayılmaz.
+    /// İşini bitirince kendi duran bilinen hizmetler ve her oturumda yeniden adlandırılan kullanıcı hizmetleri (OneSyncSvc_4f3a2) de sayılmaz.
     /// </summary>
     private const string Script = """
         $ProgressPreference='SilentlyContinue'; $ErrorActionPreference='SilentlyContinue'
         [Console]::OutputEncoding=New-Object Text.UTF8Encoding $false
         $names=@($env:YUZERADA_SERVERS -split ',' | Where-Object { $_ }); $remote=@($names | Where-Object { $_ -ne 'localhost' })
+        $quiet='^(gupdate|gupdatem|edgeupdate|edgeupdatem|GoogleUpdater.*|MapsBroker|BITS|sppsvc|RemoteRegistry|clr_optimization_.*|TrustedInstaller|WbioSrvc|tiledatamodelsvc|ShellHWDetection|.*_[0-9a-f]{4,8})$'
         $sessions=@(); $problems=@(); $result=@()
         if ($names -contains 'localhost') { $sessions+=New-CimSession -OperationTimeoutSec 20 }
         if ($remote.Count) { $sessions+=New-CimSession -ComputerName $remote -OperationTimeoutSec 20 -ErrorVariable +problems }
@@ -34,7 +36,7 @@ public sealed class HealthWatch : IDisposable
           try {
             $os=Get-CimInstance -CimSession $s Win32_OperatingSystem -ErrorAction Stop
             $disks=@(Get-CimInstance -CimSession $s Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction Stop | ForEach-Object { @{ name=$_.DeviceID; size=$_.Size; free=$_.FreeSpace } })
-            $stopped=@(Get-CimInstance -CimSession $s Win32_Service -Filter 'StartMode=''Auto'' and State=''Stopped''' -ErrorAction Stop | Where-Object {
+            $stopped=@(Get-CimInstance -CimSession $s Win32_Service -Filter 'StartMode=''Auto'' and State=''Stopped''' -ErrorAction Stop | Where-Object { $_.Name -notmatch $quiet } | Where-Object {
               $k=Invoke-CimMethod -CimSession $s -Namespace root/default -ClassName StdRegProv -MethodName EnumKey -Arguments @{ hDefKey=[uint32]2147483650; sSubKeyName='SYSTEM\CurrentControlSet\Services\'+$_.Name }
               $k.sNames -notcontains 'TriggerInfo' } | ForEach-Object { @{ name=$_.Name; title=$_.DisplayName } })
             $result+=@{ name=$n; memTotal=$os.TotalVisibleMemorySize; memFree=$os.FreePhysicalMemory; started=$os.LastBootUpTime.ToUniversalTime().ToString('o'); disks=$disks; services=$stopped }

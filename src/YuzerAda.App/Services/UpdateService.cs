@@ -25,6 +25,7 @@ public sealed class UpdateService : IDisposable
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly CancellationTokenSource _stop = new();
     private readonly string _feed = Feed, _source = Source;
+    private Version? _told; // Bu oturumda haber verilen sürüm.
     private bool _busy;
 
     public UpdateService(UpdateSettings settings, HttpClient http, Action save)
@@ -62,6 +63,14 @@ public sealed class UpdateService : IDisposable
         _stop.Cancel();
     }
 
+    /// <summary>Kullanıcı haberi gördü; bu sürüm için bir daha kendiliğinden söylenmez.</summary>
+    public void Seen(UpdateInfo update)
+    {
+        if (_settings.Announced == update.Version.ToString()) return;
+        _settings.Announced = update.Version.ToString();
+        _save();
+    }
+
     /// <summary>GitHub'a ulaşılamadıysa false.</summary>
     public async Task<bool> CheckAsync()
     {
@@ -75,10 +84,9 @@ public sealed class UpdateService : IDisposable
             if (!response.IsSuccessStatusCode) return false;
             Available = UpdateInfo.Read(await response.Content.ReadAsStringAsync(_stop.Token), Current, _source);
             Changed?.Invoke();
-            if (Available is { } update && _settings.Announced != update.Version.ToString())
+            if (Available is { } update && _settings.Announced != update.Version.ToString() && _told != update.Version)
             {
-                _settings.Announced = update.Version.ToString();
-                _save();
+                _told = update.Version;
                 Found?.Invoke(update);
             }
             return true;
@@ -90,13 +98,15 @@ public sealed class UpdateService : IDisposable
     }
 
     /// <summary>İndirir, denetler ve kurulumu başlatır. Başarılıysa null döner ve uygulama kapanmalıdır; değilse gösterilecek ileti.</summary>
-    public async Task<string?> InstallAsync(UpdateInfo update)
+    /// <param name="canQuit">İndirme bitince sorulur: açık işler kapatılabildi mi?</param>
+    public async Task<string?> InstallAsync(UpdateInfo update, Func<bool> canQuit)
     {
         if (_busy) return "Güncelleme zaten indiriliyor.";
         _busy = true;
         try
         {
             var target = Environment.ProcessPath!;
+            if (!File.Exists(target)) return "YuzerAda.exe açıldıktan sonra taşınmış. Yüzer Ada'dan çıkıp yeni yerinden aç, sonra yeniden dene.";
             // Yazılamayan klasör, onlarca megabayt indikten sonra değil önce anlaşılsın.
             var probe = target + ".deneme";
             await File.WriteAllBytesAsync(probe, []);
@@ -126,12 +136,13 @@ public sealed class UpdateService : IDisposable
                 File.Delete(file);
                 return "İndirilen dosya doğrulanamadı; kurulmadı.";
             }
+            if (!canQuit()) return "Güncelleme indirildi ama kurulmadı. Açık ekran görüntüsünü kaydedip yeniden dene.";
             Process.Start(new ProcessStartInfo(file) { UseShellExecute = false, ArgumentList = { InstallArgument, target } })?.Dispose();
             return null;
         }
         catch (UnauthorizedAccessException)
         {
-            return "Programın klasörüne yazılamıyor. YuzerAda.exe'yi Belgeler gibi kendi klasörüne taşıyıp yeniden dene.";
+            return "Programın klasörüne yazılamıyor. Yüzer Ada'dan çık, YuzerAda.exe'yi Belgeler gibi kendi klasörüne taşıyıp oradan aç.";
         }
         catch (Exception e)
         {
@@ -150,19 +161,25 @@ public sealed class UpdateService : IDisposable
     /// <summary>İndirilen kopyada çalışır: eskisi kapandıktan sonra yerine geçer ve onu açar. Olmazsa eskisi geri konur.</summary>
     public static void Replace(string target)
     {
-        var old = target + ".eski";
+        // Uzun süren kopyalama, eski dosya yerindeyken yapılır; bilgisayar o sırada kapansa da program yerinde kalır.
+        string old = target + ".eski", fresh = target + ".yeni";
         Exception? error = null;
-        var moved = false;
+        bool copied = false, moved = false;
         for (var attempt = 0; attempt < 40; attempt++)
         {
             try
             {
+                if (!copied)
+                {
+                    File.Copy(Environment.ProcessPath!, fresh, overwrite: true);
+                    copied = true;
+                }
                 if (!moved)
                 {
                     File.Move(target, old, overwrite: true);
                     moved = true;
                 }
-                File.Copy(Environment.ProcessPath!, target, overwrite: true);
+                File.Move(fresh, target, overwrite: true);
                 error = null;
                 break;
             }
@@ -185,19 +202,28 @@ public sealed class UpdateService : IDisposable
             }
             MessageBox.Show($"Güncelleme kurulamadı; önceki sürüm açılıyor.\n\n{error.Message}", "Yüzer Ada", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-        Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, ArgumentList = { RestartArgument } })?.Dispose();
+        try
+        {
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, ArgumentList = { RestartArgument } })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            Log.Error("Güncellemeden sonra açılamadı", e);
+            MessageBox.Show($"Yüzer Ada yeniden açılamadı. Dosyanın yeri:\n\n{(File.Exists(target) ? target : old)}", "Yüzer Ada", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     /// <summary>Kurulumdan kalan dosyaları siler; kuran kopya kapanırken dosyalar kısa süre kilitli kalır.</summary>
     private static async Task CleanAsync()
     {
-        var old = Environment.ProcessPath + ".eski";
-        for (var attempt = 0; attempt < 10 && (File.Exists(old) || Directory.Exists(Staging)); attempt++)
+        string old = Environment.ProcessPath + ".eski", fresh = Environment.ProcessPath + ".yeni";
+        for (var attempt = 0; attempt < 10 && (File.Exists(old) || File.Exists(fresh) || Directory.Exists(Staging)); attempt++)
         {
             await Task.Delay(2000);
             try
             {
                 File.Delete(old);
+                File.Delete(fresh);
                 if (Directory.Exists(Staging)) Directory.Delete(Staging, recursive: true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

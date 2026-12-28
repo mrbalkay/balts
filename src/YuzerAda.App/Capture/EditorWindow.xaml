@@ -67,7 +67,7 @@
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <local:ShotCanvas x:Name="Canvas" Cursor="Cross" AutomationProperties.Name="Görüntü" />
                     <TextBox x:Name="TextEntry" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" MinWidth="40" Padding="0" BorderThickness="1"
-                             FontFamily="Segoe UI" FontWeight="SemiBold" AcceptsReturn="False" AutomationProperties.Name="Görüntüye yazılacak metin"
+                             FontFamily="Segoe UI" FontWeight="SemiBold" AcceptsReturn="False" ContextMenu="{x:Null}" AutomationProperties.Name="Görüntüye yazılacak metin"
                              PreviewKeyDown="OnTextKey" LostKeyboardFocus="OnTextLeft" />
                 </Grid>
             </ScrollViewer>

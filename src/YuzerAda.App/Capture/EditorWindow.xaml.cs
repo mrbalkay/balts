@@ -48,6 +48,24 @@ public partial class EditorWindow : Window
     private bool _unsaved;
     private bool _loading = true;
     private Dot _textAt;
+    private ShotMark? _widening; // Kalınlık çubuğuyla değiştirilmekte olan işaret.
+
+    /// <summary>Oturum kapanıyor: soru sorulamaz.</summary>
+    public static bool IsSessionEnding { get; set; }
+
+    /// <summary>
+    /// Uygulama kapanmadan önce açık düzenleyicileri kapatır. WPF kapanırken "Hayır" yanıtını dinlemediği için önceden sorulur.
+    /// Kullanıcı birini kapatmak istemezse false.
+    /// </summary>
+    public static bool CloseAll()
+    {
+        foreach (var editor in Application.Current.Windows.OfType<EditorWindow>().ToList())
+        {
+            editor.Close();
+            if (editor.IsVisible) return false;
+        }
+        return true;
+    }
 
     public EditorWindow(BitmapSource image, ShotSettings settings, Action save, DateTime taken)
     {
@@ -66,6 +84,7 @@ public partial class EditorWindow : Window
         _shot.Changed += () =>
         {
             _unsaved = true;
+            _widening = null;
             Fit();
             ShowState();
         };
@@ -116,13 +135,14 @@ public partial class EditorWindow : Window
     }
 
     /// <summary>Renk ya da kalınlık değişince seçili işaret de değişir.</summary>
-    private void Restyle(Func<ShotMark, ShotMark> change)
+    private void Restyle(Func<ShotMark, ShotMark> change, bool continues = false)
     {
         if (Canvas.Selected is not { } mark) return;
         var next = change(mark);
         if (next == mark) return;
         if (next.Tool == ShotTool.Text) next = next with { Points = [next.Points[0], ShotRenderer.Corner(next.Points[0], next.Text, next.Width)] };
-        _shot.Replace(mark, next);
+        _shot.Replace(mark, next, continues && ReferenceEquals(mark, _widening));
+        _widening = continues ? next : null;
         Canvas.Selected = next;
     }
 
@@ -158,10 +178,25 @@ public partial class EditorWindow : Window
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
     {
+        if (Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            e.Handled = true;
+            Scroller.ScrollToHorizontalOffset(Scroller.HorizontalOffset - e.Delta);
+            return;
+        }
         if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
         e.Handled = true;
         FinishText();
         _fit = false;
+        // Farenin altındaki nokta yerinde kalır.
+        var (at, view, before) = (e.GetPosition(Canvas), e.GetPosition(Scroller), Canvas.Zoom);
+        Dispatcher.BeginInvoke(() =>
+        {
+            Scroller.UpdateLayout();
+            var moved = Canvas.TranslatePoint(new Point(at.X * Canvas.Zoom / before, at.Y * Canvas.Zoom / before), Scroller);
+            Scroller.ScrollToHorizontalOffset(Scroller.HorizontalOffset + moved.X - view.X);
+            Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + moved.Y - view.Y);
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
         Canvas.Zoom = Math.Clamp(Canvas.Zoom * (e.Delta > 0 ? 1.25 : 0.8), 0.1, 8);
         Say($"Yakınlık %{Canvas.Zoom * 100:0} · Ctrl+0: pencereye sığdır");
     }
@@ -209,7 +244,7 @@ public partial class EditorWindow : Window
     {
         if (_loading) return;
         Canvas.LineWidth = _settings.Width = e.NewValue;
-        Restyle(m => m with { Width = e.NewValue });
+        Restyle(m => m with { Width = e.NewValue }, continues: true);
     }
 
     private void OnUndo(object sender, RoutedEventArgs e)
@@ -241,8 +276,8 @@ public partial class EditorWindow : Window
     private void OnSaveAs(object sender, RoutedEventArgs e)
     {
         FinishText();
-        var dialog = new SaveFileDialog { Title = "Ekran görüntüsünü kaydet", FileName = _name, Filter = "PNG resmi (*.png)|*.png|JPEG resmi (*.jpg)|*.jpg", InitialDirectory = ScreenshotService.ReadyFolder(_settings) };
-        if (dialog.ShowDialog(this) == true) Write(() => dialog.FileName);
+        var dialog = new SaveFileDialog { Title = "Ekran görüntüsünü kaydet", FileName = Path.GetFileNameWithoutExtension(_name), DefaultExt = ".png", Filter = "PNG resmi (*.png)|*.png|JPEG resmi (*.jpg)|*.jpg", InitialDirectory = ScreenshotService.ReadyFolder(_settings) };
+        if (dialog.ShowDialog(this) == true) Write(() => dialog.FilterIndex == 2 && Path.GetExtension(dialog.FileName).ToLowerInvariant() is not (".jpg" or ".jpeg") ? Path.ChangeExtension(dialog.FileName, ".jpg") : dialog.FileName);
     }
 
     private string? SaveToFolder() => Write(() =>
@@ -346,7 +381,8 @@ public partial class EditorWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_unsaved && Application.Current?.Dispatcher.HasShutdownStarted == false
+        FinishText();
+        if (_unsaved && !IsSessionEnding
             && MessageBox.Show(this, "İşaretler kopyalanmadı ya da kaydedilmedi. Yine de kapatılsın mı?", "Ekran görüntüsü", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             e.Cancel = true;
     }

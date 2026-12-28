@@ -135,7 +135,10 @@ public sealed class TrayMenu : IDisposable
         _menu.Items.Add(new Separator());
 
         var exit = new MenuItem { Header = "Çıkış" };
-        exit.Click += (_, _) => Application.Current.Shutdown();
+        exit.Click += (_, _) =>
+        {
+            if (Capture.EditorWindow.CloseAll()) Application.Current.Shutdown();
+        };
         _menu.Items.Add(exit);
     }
 

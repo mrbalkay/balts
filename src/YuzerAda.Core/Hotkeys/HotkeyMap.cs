@@ -24,6 +24,18 @@ public static class HotkeyMap
         return result;
     }
 
+    /// <summary>
+    /// Yeni sürümle gelen varsayılan tuşlar, kullanıcının daha önce başka bir eyleme verdiği tuşları elinden almaz:
+    /// çakışan varsayılan boş bırakılır. Bir şey değiştiyse true.
+    /// </summary>
+    public static bool YieldDefaults(Dictionary<string, string> stored, IReadOnlyList<(string Id, string Default)> known)
+    {
+        var chosen = known.Where(k => stored.ContainsKey(k.Id)).Select(k => Usable(stored[k.Id])).OfType<HotkeyGesture>().ToHashSet();
+        var losers = known.Where(k => !stored.ContainsKey(k.Id) && Usable(k.Default) is { } gesture && chosen.Contains(gesture)).ToList();
+        foreach (var (id, _) in losers) stored[id] = "";
+        return losers.Count > 0;
+    }
+
     /// <summary>Bu birleşimi kullanan başka eylemin kimliği; yoksa null.</summary>
     public static string? Conflict(
         IReadOnlyDictionary<string, string> stored, IEnumerable<(string Id, string Default)> known, string id, HotkeyGesture gesture) =>

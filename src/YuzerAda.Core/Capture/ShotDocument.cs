@@ -37,7 +37,19 @@ public sealed class ShotDocument(double width, double height)
 
     public void Remove(ShotMark mark) => Set(_now with { Marks = [.. Marks.Where(m => !ReferenceEquals(m, mark))] });
 
-    public void Replace(ShotMark old, ShotMark mark) => Set(_now with { Marks = [.. Marks.Select(m => ReferenceEquals(m, old) ? mark : m)] });
+    /// <param name="continues">Süren bir değişikliğin (kalınlık çubuğunu sürüklemek) devamı: geri alınınca hepsi birden geri alınır.</param>
+    public void Replace(ShotMark old, ShotMark mark, bool continues = false)
+    {
+        var next = _now with { Marks = [.. Marks.Select(m => ReferenceEquals(m, old) ? mark : m)] };
+        if (!continues || _undo.Count == 0)
+        {
+            Set(next);
+            return;
+        }
+        _redo.Clear();
+        _now = next;
+        Changed?.Invoke();
+    }
 
     /// <summary>Görüntünün dışına taşan kısım atılır; tıklama sayılacak kadar küçükse kırpılmaz.</summary>
     public bool SetCrop(Box area)
@@ -158,12 +170,12 @@ public static class ShotMath
     }
 
     /// <summary>
-    /// Piksel başına dört baytlık alanı iri karelere böler; her kare ortalama renge boyanır.
-    /// Kare, yazı okunmayacak kadar iridir ve küçük alanda da en az birkaç satır yazıyı birleştirir.
+    /// Piksel başına dört baytlık alanı iri karelere böler; her kare ortalama renginden biraz saptırılıp boyanır.
+    /// Kare bir harften büyüktür; rastgele sapma, bilinen yazıları deneyip ortalamaları karşılaştırmayı da önler.
     /// </summary>
     public static void Pixelate(byte[] pixels, int width, int height)
     {
-        var cell = Math.Max(12, Math.Min(width, height) / 12);
+        var cell = CellSize(width, height);
         for (var top = 0; top < height; top += cell)
         for (var left = 0; left < width; left += cell)
         {
@@ -172,9 +184,15 @@ public static class ShotMath
             for (var y = top; y < bottom; y++)
             for (var x = left; x < right; x++)
             for (var c = 0; c < 4; c++) sum[c] += pixels[(y * width + x) * 4 + c];
+            var shift = System.Security.Cryptography.RandomNumberGenerator.GetInt32(-Noise, Noise + 1);
             for (var y = top; y < bottom; y++)
             for (var x = left; x < right; x++)
-            for (var c = 0; c < 4; c++) pixels[(y * width + x) * 4 + c] = (byte)(sum[c] / count);
+            for (var c = 0; c < 4; c++) pixels[(y * width + x) * 4 + c] = (byte)Math.Clamp(sum[c] / count + shift, 0, 255);
         }
     }
+
+    internal const int Noise = 14;
+
+    /// <summary>Tek satırlık kutuda yarım satır; büyük alanda büyük puntoyu da örtecek kadar.</summary>
+    public static int CellSize(int width, int height) => Math.Clamp(Math.Min(width, height) / 2, 20, 64);
 }

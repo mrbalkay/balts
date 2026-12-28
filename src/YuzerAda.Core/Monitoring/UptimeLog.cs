@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using YuzerAda.Core.Display;
 
 namespace YuzerAda.Core.Monitoring;
@@ -33,6 +34,10 @@ public sealed class UptimeLog
     internal sealed class Record
     {
         public DateTimeOffset LastCheck { get; set; }
+
+        /// <summary>Yoklamalar bu andan beri aralıksız sürüyor; daha öncesi bilinmez.</summary>
+        [JsonIgnore] public DateTimeOffset Unbroken { get; set; }
+
         public List<long[]> Hours { get; set; } = [];
         public List<Outage> Outages { get; set; } = [];
     }
@@ -61,8 +66,11 @@ public sealed class UptimeLog
         }
         else last[2]++;
 
+        var gapped = now - record.LastCheck > longestGap;
+        if (gapped || record.Unbroken == default || record.Unbroken > now) record.Unbroken = now;
+        record.Outages.RemoveAll(o => o.End < now - Kept);
         var open = record.Outages.Count > 0 && record.Outages[^1].End is null ? record.Outages[^1] : null;
-        if (open is not null && now - record.LastCheck > longestGap)
+        if (open is not null && gapped)
         {
             open.End = Later(record.LastCheck, open.Start);
             open = null;
@@ -71,10 +79,8 @@ public sealed class UptimeLog
         {
             if (open is null)
             {
-                record.Outages.RemoveAll(o => o.End < now - Kept);
-                // Uykudan önce başlamış kesinti, uyanınca yalnızca uyanıştan sonrası için yazılır.
-                var start = record.Outages.Count > 0 && record.Outages[^1].End is { } end && entry.Since <= end ? now : entry.Since;
-                record.Outages.Add(new Outage { Start = start, Reason = result.Error });
+                // Uykudan ya da ağsızlıktan önce başlamış kesinti yalnızca sonrası için yazılır.
+                record.Outages.Add(new Outage { Start = Later(entry.Since, record.Unbroken), Reason = result.Error });
                 if (record.Outages.Count > MaxOutages) record.Outages.RemoveAt(0);
             }
         }
