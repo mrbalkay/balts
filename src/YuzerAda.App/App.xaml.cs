@@ -124,6 +124,7 @@ public partial class App : Application
             seen();
             island.OpenTools(ToolsSection.Expiry);
         }));
+        _expiry.Withdrawn += () => island.RemoveSticky("Süre takibi");
         _expiry.Start();
         _windows.Alert += (source, title, detail) => island.ShowMessage(new IslandMessage(source, title, detail, Dismissed: () => island.OpenTools(ToolsSection.Windows)));
         _windows.Start();

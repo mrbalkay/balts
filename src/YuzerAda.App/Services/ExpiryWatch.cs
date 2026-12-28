@@ -33,14 +33,12 @@ public sealed class ExpiryWatch : IDisposable
     private readonly Dictionary<ExpiryTarget, ExpiryResult> _results = [];
     private string? _rdapList;
     private readonly HashSet<ExpiryTarget> _failed = []; // Geçici bir nedenle öğrenilemeyenler.
-    private readonly Dictionary<string, int> _told;
     private int _retries;
     private bool _again;
 
     public ExpiryWatch(ToolSettings settings, HttpClient http, Action save)
     {
         (_settings, _http, _save) = (settings, http, save);
-        _told = new(settings.ExpiryAlerts);
         _timer.Tick += (_, _) => Check(onlyFailed: _retries > 0);
     }
 
@@ -59,6 +57,9 @@ public sealed class ExpiryWatch : IDisposable
     /// </summary>
     public event Action<string, string, Action>? Alert;
 
+    /// <summary>Önceki haber eskidi: süre yenilendi, adres kaldırıldı ya da güncel hâli birazdan gelecek.</summary>
+    public event Action? Withdrawn;
+
     public void Start() => _timer.Start();
 
     public void Dispose()
@@ -76,6 +77,7 @@ public sealed class ExpiryWatch : IDisposable
         _again = true;
         if (IsBusy) return;
         IsBusy = true;
+        _timer.Stop(); // Uzun süren denetimin içinde yeniden çalışıp onu bitmez kılmasın.
         try
         {
             while (_again && !_stop.IsCancellationRequested)
@@ -99,6 +101,7 @@ public sealed class ExpiryWatch : IDisposable
         {
             IsBusy = false;
             _timer.Interval = _retries > 0 ? RetryInterval : Interval;
+            if (!_stop.IsCancellationRequested) _timer.Start();
             Changed?.Invoke();
         }
     }
@@ -132,8 +135,10 @@ public sealed class ExpiryWatch : IDisposable
             r.Value.Certificate is { } c ? new(ExpiryKind.Certificate, r.Key.Name, c) : null,
             r.Value.Domain is { } d ? new(ExpiryKind.Domain, r.Key.Domain!, d) : null,
         }).OfType<ExpiryDate>().Distinct();
-        var news = ExpiryRules.Announce(dates, _told, DateTimeOffset.Now);
-        var told = new Dictionary<string, int>(_told);
+        // Görülmemiş haber her denetimde güncel gün sayısıyla yeniden kurulur; adada hep tek haber bekler.
+        var told = new Dictionary<string, int>(_settings.ExpiryAlerts);
+        var news = ExpiryRules.Announce(dates, told, DateTimeOffset.Now);
+        Withdrawn?.Invoke();
         foreach (var (title, detail) in news)
         {
             Alert?.Invoke(title, detail, () =>
@@ -172,6 +177,7 @@ public sealed class ExpiryWatch : IDisposable
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(Limit * 2);
+        var rdapFailed = false;
         try
         {
             _rdapList ??= await _http.GetStringAsync(RdapList, limit.Token);
@@ -179,17 +185,18 @@ public sealed class ExpiryWatch : IDisposable
             {
                 using var response = await _http.GetAsync(url, limit.Token);
                 if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new(null, "kayıtlı değil");
+                rdapFailed = !response.IsSuccessStatusCode;
                 if (response.IsSuccessStatusCode && DomainRecords.RdapExpiry(await response.Content.ReadAsStringAsync(limit.Token)) is { } at) return new(at, null);
             }
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested) { return new(null, "yanıt vermedi", true); }
-        catch (HttpRequestException) { /* WHOIS denenir. */ }
+        catch (HttpRequestException) { rdapFailed = true; /* WHOIS denenir. */ }
 
         try
         {
             var server = DomainRecords.WhoisServer(await WhoisAsync(RootWhois, domain[(domain.LastIndexOf('.') + 1)..], limit.Token));
-            if (server is null) return new(null, "sorgulanamıyor");
-            return DomainRecords.WhoisExpiry(await WhoisAsync(server, domain, limit.Token)) is { } at ? new(at, null) : new(null, "tarihi açıklanmıyor");
+            if (server is null) return new(null, "sorgulanamıyor", rdapFailed);
+            return DomainRecords.WhoisExpiry(await WhoisAsync(server, domain, limit.Token)) is { } at ? new(at, null) : new(null, "tarihi açıklanmıyor", rdapFailed);
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested) { return new(null, "yanıt vermedi", true); }
         catch (Exception e) when (e is SocketException or IOException) { return new(null, "sorgulanamadı (43. port)", true); }

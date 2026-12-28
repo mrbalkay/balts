@@ -680,18 +680,21 @@ Check "iptal edilen randevu görünmüyor" ($t -notmatch "İptal edilen")
 Tab 6; PressButton "Süreler"; $t = WaitText 60 "SSL \d+ gün · Alan adı \d+ gün.*SSL \d+ gün · Alan adı \d+ gün"; Shot "22a-sureler"
 Write-Host "süre: $([regex]::Matches($t, 'SSL[^|]+').Value -join ' / ')"
 Check "sertifika ve alan adı süreleri okunuyor" ($t -match "SSL \d+ gün · Alan adı \d+ gün.*SSL \d+ gün · Alan adı \d+ gün")
-PressButton "Süresi izlenecek adres"; [System.Windows.Forms.SendKeys]::SendWait("expired.badssl.com{ENTER}")
+$tls = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "$dir\tls.txt" -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "expired-tls.ps1"), "-Port", "8443"
+foreach ($i in 1..30) { if (Get-Content "$dir\tls.txt" -ErrorAction SilentlyContinue) { break }; Start-Sleep 1 }
+PressButton "Süresi izlenecek adres"; [System.Windows.Forms.SendKeys]::SendWait("localhost:8443{ENTER}")
 $t = WaitText 40 "SSL \d+ gün önce bitti"; Shot "22b-suresi-dolan"
 Check "süresi dolmuş sertifika görülüyor" ($t -match "SSL \d+ gün önce bitti")
-Check "görülmeyen bitiş haberi söylendi sayılmıyor" ([string](((Saved).Tools.ExpiryAlerts) | ConvertTo-Json) -notmatch "expired.badssl.com")
+Check "görülmeyen bitiş haberi söylendi sayılmıyor" ([string](((Saved).Tools.ExpiryAlerts) | ConvertTo-Json) -notmatch "localhost:8443")
 [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Away; Start-Sleep 9
-$seen = WaitMessage 10 "expired.badssl.com"; Shot "22c-sure-haberi"
-Check "bitiş haberi tıklanana kadar adada kalıyor" ($seen -match "Süre takibi" -and $seen -match "expired.badssl.com")
+$seen = WaitMessage 10 "localhost:8443"; Shot "22c-sure-haberi"
+Check "bitiş haberi tıklanana kadar adada kalıyor" ($seen -match "Süre takibi" -and $seen -match "localhost:8443")
 Click $mid 26; Start-Sleep 2; $t = Texts; Shot "22d-haberden-sureler"
 Check "habere tıklayınca süreler açılıyor" ($t -match "Süresi izlenecek adres" -or $t -match "SSL \d+ gün önce bitti")
-Check "görülen bitiş haberi yinelenmesin diye kaydediliyor" ([string](((Saved).Tools.ExpiryAlerts) | ConvertTo-Json) -match "expired.badssl.com")
-PressButton "Süreyi kaldır: expired.badssl.com"; Start-Sleep 1
+Check "görülen bitiş haberi yinelenmesin diye kaydediliyor" ([string](((Saved).Tools.ExpiryAlerts) | ConvertTo-Json) -match "localhost:8443")
+PressButton "Süreyi kaldır: localhost:8443"; Start-Sleep 1
 Check "süre listeden kaldırılıyor" (@((Saved).Tools.Expiries).Count -eq 2)
+Write-Host "tls: $(Get-Content "$dir\tls.txt")"; Stop-Process -Id $tls.Id -ErrorAction SilentlyContinue
 
 # Windows hizmetleri.
 PressButton "Windows hizmetleri"; $t = WaitText 20 "Çalışıyor"; Shot "23a-hizmetler"

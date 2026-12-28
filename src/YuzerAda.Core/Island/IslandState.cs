@@ -85,6 +85,14 @@ public sealed class IslandState(TimeProvider time, CountdownTimer timer)
         KeepMessage();
     }
 
+    /// <summary>Uygulamanın bekleyen kalıcı mesajlarını geri çeker; yerine yenisi gelecek ya da haberin konusu kalmadı.</summary>
+    public void RemoveSticky(string app)
+    {
+        var kept = _sticky.Where(m => m.App != app).ToList();
+        _sticky.Clear();
+        foreach (var message in kept) _sticky.Enqueue(message);
+    }
+
     /// <summary>Hatırlatmalar kalır; yalnızca süreli mesajları siler.</summary>
     public void ClearMessages() => _messages.Clear();
 

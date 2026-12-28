@@ -94,10 +94,10 @@ public sealed class WindowsWatch : IDisposable
         {
             if (read is null) continue;
             // Açılışta liste son günün kayıtlarıyla dolar; yalnızca uygulama kapalıyken yazılanlar haber verilir.
-            var seen = _positions.ContainsKey(log) ? DateTimeOffset.MinValue : _settings.EventsReadUntil.GetValueOrDefault(log, now);
+            var seen = _positions.ContainsKey(log) ? DateTimeOffset.MinValue : _settings.EventLogsReadUntil.GetValueOrDefault(log, now);
             foreach (var e in read.Events) (e.At <= seen ? old : events).Add(e);
             _positions[log] = read.Position;
-            _settings.EventsReadUntil[log] = read.Position.At;
+            _settings.EventLogsReadUntil[log] = read.Position.At;
         }
         if (old.Count > 0) Events.Announce(old, EventAlerts.Off);
         var news = events.Count > 0 ? Events.Announce(events, _settings.EventAlerts) : [];
@@ -196,7 +196,7 @@ public sealed class WindowsWatch : IDisposable
     private DateTimeOffset Earliest(string log, DateTimeOffset now)
     {
         var day = now - History;
-        if (!_settings.EventsReadUntil.TryGetValue(log, out var seen) || seen > day) return day;
+        if (!_settings.EventLogsReadUntil.TryGetValue(log, out var seen) || seen > day) return day;
         return seen > now - LongestAbsence ? seen : now - LongestAbsence;
     }
 

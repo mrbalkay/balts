@@ -32,6 +32,15 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Load_IgnoresTheSingleEventDateOfAnEarlierBuild()
+    {
+        Write("""{"Tools":{"Services":["Spooler"],"EventsReadUntil":"2026-12-27T10:00:00+03:00"}}""");
+
+        Assert.Equal(["Spooler"], Store.Load().Tools.Services);
+        Assert.False(File.Exists(FilePath + ".bak"));
+    }
+
+    [Fact]
     public void SaveThenLoad_RoundTrips()
     {
         var s = Store.Load();

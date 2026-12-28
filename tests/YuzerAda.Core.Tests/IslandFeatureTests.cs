@@ -23,6 +23,20 @@ public class IslandFeatureTests
         Assert.Equal(hidden, AutoHide.ShouldHide(mode, maximized, active, TimeSpan.FromSeconds(idleSeconds)));
 
     [Fact]
+    public void RemoveSticky_WithdrawsOnlyThatApp()
+    {
+        var state = new IslandState(_time, new CountdownTimer(_time));
+        state.ShowMessage(new IslandMessage("Süre takibi", "3 gün", "", Sticky: true));
+        state.ShowMessage(new IslandMessage("Hatırlatma", "Toplantı", "", Sticky: true));
+        state.ShowMessage(new IslandMessage("Süre takibi", "yarın", "", Sticky: true));
+
+        state.RemoveSticky("Süre takibi");
+        Assert.Equal("Toplantı", state.CurrentMessage?.Title);
+        state.DismissMessage();
+        Assert.Null(state.CurrentMessage);
+    }
+
+    [Fact]
     public void StickyMessage_StaysUntilDismissed_ButLetsNewOnesThrough()
     {
         var state = new IslandState(_time, new CountdownTimer(_time));

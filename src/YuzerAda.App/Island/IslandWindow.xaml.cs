@@ -194,6 +194,12 @@ public partial class IslandWindow : Window
         Refresh();
     }
 
+    public void RemoveSticky(string app)
+    {
+        _state.RemoveSticky(app);
+        Refresh();
+    }
+
     /// <summary>Tepsi menüsünden değişen ayar, açık sekmelere de yansısın.</summary>
     public void OnSettingsChanged()
     {
