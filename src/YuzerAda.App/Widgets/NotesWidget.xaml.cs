@@ -58,6 +58,10 @@ public partial class NotesWidget : UserControl
             Editor.Text = text;
             _loading = false;
             if (samePage) Editor.CaretIndex = Math.Min(caret, text.Length);
+            samePage = false;
+        }
+        if (!samePage)
+        {
             // Geri al (Ctrl+Z) önceki sayfanın metnini getirmesin.
             Editor.IsUndoEnabled = false;
             Editor.IsUndoEnabled = true;
