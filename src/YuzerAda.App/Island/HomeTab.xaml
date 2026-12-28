@@ -29,22 +29,28 @@
             <local:LevelBar x:Name="PositionBar" />
         </DockPanel>
         <DockPanel Grid.Row="2" LastChildFill="True">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE916;" Foreground="{StaticResource IslandTimer}" Margin="0,0,10,0" />
+            <TextBlock x:Name="TimerIcon" Style="{StaticResource Icon}" Text="&#xE916;" Foreground="{StaticResource IslandTimer}" Margin="0,0,10,0" />
             <TextBlock x:Name="TimerDone" Text="Süre doldu" Foreground="{StaticResource IslandTimer}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
             <StackPanel x:Name="TimerPresets" Orientation="Horizontal">
+                <Button Style="{StaticResource PillButton}" Padding="9,0" Content="1" Tag="1" ToolTip="1 dakika" Click="OnStartTimer" />
+                <Button Style="{StaticResource PillButton}" Padding="9,0" Content="3" Tag="3" ToolTip="3 dakika" Click="OnStartTimer" />
                 <Button Style="{StaticResource PillButton}" Padding="9,0" Content="5" Tag="5" ToolTip="5 dakika" Click="OnStartTimer" />
-                <Button Style="{StaticResource PillButton}" Padding="9,0" Content="15" Tag="15" ToolTip="15 dakika" Click="OnStartTimer" />
-                <Button Style="{StaticResource PillButton}" Padding="9,0" Content="25" Tag="25" ToolTip="25 dakika" Click="OnStartTimer" />
-                <Button Style="{StaticResource PillButton}" Padding="9,0" Content="45" Tag="45" ToolTip="45 dakika" Click="OnStartTimer" />
-                <TextBlock x:Name="MinuteLabel" Text="dk" Opacity="0.7" VerticalAlignment="Center" />
+                <StackPanel x:Name="LongPresets" Orientation="Horizontal">
+                    <Button Style="{StaticResource PillButton}" Padding="9,0" Content="15" Tag="15" ToolTip="15 dakika" Click="OnStartTimer" />
+                    <Button Style="{StaticResource PillButton}" Padding="9,0" Content="25" Tag="25" ToolTip="25 dakika" Click="OnStartTimer" />
+                    <Button Style="{StaticResource PillButton}" Padding="9,0" Content="45" Tag="45" ToolTip="45 dakika" Click="OnStartTimer" />
+                </StackPanel>
+                <TextBlock Text="dk" Opacity="0.7" VerticalAlignment="Center" />
             </StackPanel>
             <StackPanel x:Name="TimerControls" Orientation="Horizontal">
-                <TextBlock x:Name="TimerText" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource IslandTimer}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <Button Style="{StaticResource PillButton}" Padding="9,0" Content="+1 dk" Click="OnAddMinute" />
-                <Button x:Name="PauseButton" Style="{StaticResource IconButton}" Content="&#xE769;" ToolTip="Duraklat / sürdür" Click="OnPauseTimer" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="İptal" Click="OnCancelTimer" />
+                <TextBlock x:Name="TimerText" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource IslandTimer}" VerticalAlignment="Center" Margin="0,0,10,0" Typography.NumeralAlignment="Tabular" />
+                <Button Style="{StaticResource PillButton}" Padding="7,0" Content="+1" Tag="1" ToolTip="1 dakika ekle" Click="OnAddMinutes" />
+                <Button Style="{StaticResource PillButton}" Padding="7,0" Content="+3" Tag="3" ToolTip="3 dakika ekle" Click="OnAddMinutes" />
+                <Button Style="{StaticResource PillButton}" Padding="7,0" Content="+5" Tag="5" ToolTip="5 dakika ekle" Click="OnAddMinutes" />
+                <Button x:Name="PauseButton" Style="{StaticResource IconButton}" Width="32" Content="&#xE769;" ToolTip="Duraklat / sürdür" Click="OnPauseTimer" />
+                <Button Style="{StaticResource IconButton}" Width="32" Content="&#xE711;" ToolTip="İptal" Click="OnCancelTimer" />
             </StackPanel>
-            <DockPanel x:Name="VolumeRow" HorizontalAlignment="Right" Width="116" LastChildFill="True">
+            <DockPanel x:Name="VolumeRow" HorizontalAlignment="Right" Width="100" LastChildFill="True">
                 <Button x:Name="MuteButton" Style="{StaticResource GhostButton}" Content="&#xE767;" ToolTip="Sesi kapat / aç" Click="OnMute" />
                 <local:LevelBar x:Name="VolumeBar" Margin="4,0,0,0" />
             </DockPanel>

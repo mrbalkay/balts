@@ -75,7 +75,7 @@ public class MailAndMelodyTests
         Assert.Equal(wav.Length - 44, BitConverter.ToInt32(wav, 40));
 
         var samples = Enumerable.Range(0, (wav.Length - 44) / 2).Select(i => (int)BitConverter.ToInt16(wav, 44 + i * 2)).ToArray();
-        Assert.InRange(samples.Length / (double)Melody.SampleRate, 3, 7);
+        Assert.InRange(samples.Length / (double)Melody.SampleRate, 0.5, 1.5);
         Assert.InRange(samples.Max(Math.Abs), 16_000, 30_000);
         Assert.True(Math.Abs(samples[0]) < 200);
         Assert.True(samples[^400..].Max(Math.Abs) < 200);

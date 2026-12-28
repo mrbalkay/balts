@@ -10,6 +10,7 @@ using YuzerAda.App.Interop;
 using YuzerAda.App.Services;
 using YuzerAda.Core.Display;
 using YuzerAda.Core.Island;
+using YuzerAda.Core.Layout;
 using YuzerAda.Core.Mail;
 
 namespace YuzerAda.App.Island;
@@ -24,6 +25,8 @@ public partial class IslandWindow : Window
     private const int AppsIndex = 4;
     private const double MessageHeight = 40;
     private const double HiddenOffset = -48;
+    private const double HeaderHeight = 48;
+    private const double MoveThreshold = 8;
 
     private static readonly TimeSpan Slow = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(200);
@@ -42,6 +45,8 @@ public partial class IslandWindow : Window
     private readonly DispatcherTimer _tick;
     private readonly UserControl[] _tabs;
     private readonly WidgetsTab _widgetsTab;
+    private Point? _pressedAt;
+    private bool _isMoving;
     private bool _isTyping;
     private nint _previousWindow;
     private MonitorInfo? _monitor;
@@ -105,15 +110,48 @@ public partial class IslandWindow : Window
         Dispatcher.BeginInvoke(Reposition);
     }
 
-    /// <summary>Seçili monitörün üst ortasına taşır.</summary>
+    /// <summary>Seçili ekranda, kullanıcının bıraktığı yere koyar (başlangıçta üst orta).</summary>
     public void Reposition()
     {
         _monitor = _monitors.Resolve(_ctx.Settings.MonitorId);
         if (_monitor is not { } m) return;
-        var x = m.Bounds.CenterX - Width * m.Scale / 2;
+        var window = WindowBox(m);
+        var (x, y) = (m.WorkArea.X + window.X * m.Scale, m.WorkArea.Y + window.Y * m.Scale);
         // Farklı ölçekli ekrana geçişte WPF pencereyi yeniden boyutlandırıp kaydırır; ikinci çağrı yeri düzeltir.
-        NativeMethods.MoveWindow(WindowHandle, x, m.WorkArea.Y);
-        NativeMethods.MoveWindow(WindowHandle, x, m.WorkArea.Y);
+        NativeMethods.MoveWindow(WindowHandle, x, y);
+        NativeMethods.MoveWindow(WindowHandle, x, y);
+        PlacePill(animate: false);
+    }
+
+    /// <summary>Çalışma alanı, sol üstü sıfır olacak biçimde ve ölçekten arındırılmış.</summary>
+    private static Box Area(MonitorInfo m) => new(0, 0, m.WorkArea.Width / m.Scale, m.WorkArea.Height / m.Scale);
+
+    private Box WindowBox(MonitorInfo m) =>
+        IslandPlacement.Window(_ctx.Settings.Island.X, _ctx.Settings.Island.Y, Width, Height, Area(m));
+
+    private Box PillBox(MonitorInfo m, Size size) =>
+        IslandPlacement.Pill(_ctx.Settings.Island.X, _ctx.Settings.Island.Y, size.Width, size.Height, Area(m));
+
+    /// <summary>Üst kenardaki ada yukarı kayarak, başka yerdeki solarak gizlenir.</summary>
+    private void PlacePill(bool animate)
+    {
+        if (_monitor is not { } m) return;
+        var (window, pill) = (WindowBox(m), PillBox(m, _size));
+        var atTop = pill.Y <= IslandPlacement.Gap;
+        var x = pill.CenterX - window.X - Width / 2;
+        var y = _isTucked && atTop ? HiddenOffset : pill.Y - window.Y - IslandPlacement.Gap;
+        Move(Slide, TranslateTransform.XProperty, x);
+        Move(Slide, TranslateTransform.YProperty, y);
+        HandleSlide.X = x;
+        HandleSlide.Y = atTop ? 0 : pill.Y - window.Y + CompactHeight / 2 - 4;
+        Pill.BeginAnimation(OpacityProperty, Animate(_isTucked && !atTop ? 0 : 1));
+        Handle.BeginAnimation(OpacityProperty, Animate(_isTucked ? 0.9 : 0));
+
+        void Move(TranslateTransform target, DependencyProperty property, double to)
+        {
+            target.BeginAnimation(property, animate ? Animate(to) : null);
+            if (!animate) target.SetValue(property, to);
+        }
     }
 
     public void ShowAlert(IslandAlert alert)
@@ -203,23 +241,24 @@ public partial class IslandWindow : Window
 
     private void UpdateTuck()
     {
-        var active = _isWide || Pill.IsMouseOver || IsDraggedOver || IsCursorAtEdge() ||
+        var active = _isWide || _isMoving || Pill.IsMouseOver || IsDraggedOver || IsCursorAtEdge() ||
             _state.Mode is IslandMode.Alert or IslandMode.Message;
         if (active) _lastActive = Environment.TickCount64;
         var tuck = AutoHide.ShouldHide(_ctx.Settings.Island.AutoHide, _cover == WindowCover.Maximized, active,
             TimeSpan.FromMilliseconds(Environment.TickCount64 - _lastActive));
         if (tuck == _isTucked) return;
         _isTucked = tuck;
-        Slide.BeginAnimation(TranslateTransform.YProperty, Animate(tuck ? HiddenOffset : 0));
-        Handle.BeginAnimation(OpacityProperty, Animate(tuck ? 0.9 : 0));
+        PlacePill(animate: true);
     }
 
     /// <summary>Fare, adanın üstündeki ekran kenarında mı? Saydam bölge fare olayı üretmediği için konum okunur.</summary>
     private bool IsCursorAtEdge()
     {
         if (_ctx.Settings.Island.AutoHide == AutoHideMode.Never || _monitor is not { } m) return false;
-        return NativeMethods.GetCursorPos(out var p) &&
-            Math.Abs(p.X - m.Bounds.CenterX) <= 130 * m.Scale &&
+        if (!NativeMethods.GetCursorPos(out var p)) return false;
+        var pill = PillBox(m, _size);
+        if (pill.Y > IslandPlacement.Gap) return IsPointerNear(0); // Solan ada da fare olayı üretmez.
+        return Math.Abs(p.X - m.WorkArea.X - pill.CenterX * m.Scale) <= 130 * m.Scale &&
             p.Y >= m.WorkArea.Y && p.Y <= m.WorkArea.Y + 8 * m.Scale;
     }
 
@@ -319,8 +358,9 @@ public partial class IslandWindow : Window
     private bool IsPointerNear(double margin)
     {
         if (_monitor is not { } m || !NativeMethods.GetCursorPos(out var p)) return false;
-        return Math.Abs(p.X - m.Bounds.CenterX) <= (_size.Width / 2 + margin) * m.Scale &&
-            p.Y >= m.WorkArea.Y && p.Y <= m.WorkArea.Y + (_size.Height + 8 + margin) * m.Scale;
+        var pill = PillBox(m, _size);
+        var (x, y) = ((p.X - m.WorkArea.X) / m.Scale, (p.Y - m.WorkArea.Y) / m.Scale);
+        return x >= pill.X - margin && x <= pill.Right + margin && y >= pill.Y - IslandPlacement.Gap - margin && y <= pill.Bottom + margin;
     }
 
     /// <summary>Masaüstündeki widget sürüklenirken çağrılır; adanın üstündeyse bırakılabileceğini söyler.</summary>
@@ -347,6 +387,7 @@ public partial class IslandWindow : Window
         _size = size;
         Pill.BeginAnimation(WidthProperty, Animate(size.Width));
         Pill.BeginAnimation(HeightProperty, Animate(size.Height));
+        PlacePill(animate: true);
     }
 
     private Size MeasureCompact()
@@ -397,9 +438,67 @@ public partial class IslandWindow : Window
 
     private void OnMouseEnter(object sender, MouseEventArgs e)
     {
+        if (_isMoving) return;
         _pinnedUntil = 0;
         MelodyPlayer.Stop(); // Kullanıcı adaya geldi; uyarı görevini yaptı.
         if (!_isMessage) SetWide(true);
+        Refresh();
+    }
+
+    /// <summary>
+    /// Ada üzerine gelince açıldığı için, tutulan yer çoğu zaman bir sekme düğmesidir; üst şeritte düğmeden de sürüklenebilir.
+    /// </summary>
+    private void OnPreviewPress(object sender, MouseButtonEventArgs e)
+    {
+        var at = e.GetPosition(Pill);
+        _pressedAt = !_isWide || at.Y <= HeaderHeight ? at : null;
+    }
+
+    /// <summary>Buraya yalnızca boş yere basış gelir; düğmeler ve satırlar kendileri işler.</summary>
+    private void OnPress(object sender, MouseButtonEventArgs e) => _pressedAt = e.GetPosition(Pill);
+
+    private void OnPressMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed) _pressedAt = null;
+        if (!_isMoving)
+        {
+            if (_pressedAt is not { } start || (e.GetPosition(Pill) - start).Length < MoveThreshold) return;
+            _isMoving = true;
+            Mouse.Capture(Pill); // Basılı düğme bırakılır, tıklanmış sayılmaz.
+            SetWide(false);
+            Refresh();
+        }
+        e.Handled = true;
+        FollowPointer();
+    }
+
+    private void FollowPointer()
+    {
+        if (!NativeMethods.GetCursorPos(out var p)) return;
+        var target = _monitors.All().FirstOrDefault(m =>
+            p.X >= m.Bounds.X && p.X < m.Bounds.Right && p.Y >= m.Bounds.Y && p.Y < m.Bounds.Bottom);
+        if (target is null) return;
+        if (target.Id != _monitor?.Id) _ctx.Settings.MonitorId = target.Id;
+        var island = _ctx.Settings.Island;
+        (island.X, island.Y) = IslandPlacement.FromDrop(
+            (p.X - target.WorkArea.X) / target.Scale, (p.Y - target.WorkArea.Y) / target.Scale - _size.Height / 2, Area(target));
+        Reposition();
+    }
+
+    private void OnRelease(object sender, MouseButtonEventArgs e)
+    {
+        _pressedAt = null;
+        if (!_isMoving) return;
+        e.Handled = true; // Taşımak, mesaja tıklamak sayılmasın.
+        Pill.ReleaseMouseCapture();
+    }
+
+    private void OnCaptureLost(object sender, MouseEventArgs e)
+    {
+        if (!_isMoving || Mouse.Captured == Pill) return;
+        _isMoving = false;
+        _pressedAt = null;
+        _ctx.Save();
         Refresh();
     }
 

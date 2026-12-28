@@ -42,7 +42,8 @@ public partial class HomeTab : UserControl, IIslandTab
         var timer = _ctx.Timer;
         TimerDone.Visibility = When(_ctx.State.IsTimerFinished && !timer.IsActive);
         TimerPresets.Visibility = When(!timer.IsActive);
-        MinuteLabel.Visibility = When(!_ctx.State.IsTimerFinished);
+        LongPresets.Visibility = When(!_ctx.State.IsTimerFinished); // "Süre doldu" yazısına yer açar.
+        TimerIcon.Visibility = When(!timer.IsActive);
         TimerControls.Visibility = When(timer.IsActive);
         TimerText.Text = Format.Countdown(timer.Remaining);
         PauseButton.Content = timer.IsPaused ? "\uE768" : "\uE769";
@@ -62,15 +63,17 @@ public partial class HomeTab : UserControl, IIslandTab
     private void OnStartTimer(object sender, RoutedEventArgs e)
     {
         _ctx.State.DismissTimerFinished();
-        _ctx.Timer.Start(TimeSpan.FromMinutes(int.Parse((string)((Button)sender).Tag)));
+        _ctx.Timer.Start(Minutes(sender));
         Refresh();
     }
 
-    private void OnAddMinute(object sender, RoutedEventArgs e)
+    private void OnAddMinutes(object sender, RoutedEventArgs e)
     {
-        _ctx.Timer.Add(TimeSpan.FromMinutes(1));
+        _ctx.Timer.Add(Minutes(sender));
         Refresh();
     }
+
+    private static TimeSpan Minutes(object button) => TimeSpan.FromMinutes(int.Parse((string)((Button)button).Tag));
 
     private void OnPauseTimer(object sender, RoutedEventArgs e)
     {

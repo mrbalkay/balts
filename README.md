@@ -12,7 +12,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 
 - **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir; ses, pil ve Caps Lock değişiminde kısa uyarı verir.
   Üzerine gelince altı sekme açılır:
-  - **Ana:** albüm kapağı, şarkı çubuğu, ses, 5/15/25/45 dakikalık zamanlayıcı. Süre dolunca melodi çalar; adanın üzerine gelince susar.
+  - **Ana:** albüm kapağı, şarkı çubuğu, ses, 5/1/3/5/15/25/45 dakikalık geri sayım; sürerken +1/+3/+5 ile süre eklenir. Süre dolunca kısa bir çan sesi çalar.
   - **Bildirimler:** son bildirimler. Tıklayınca uygulama açılır, × siler.
   - **Raf:** dosyaları adaya bırakın, sonra istediğiniz yere geri sürükleyin. Dosyalar taşınmaz.
   - **Pano:** kopyaladığınız son 30 metin. Tıklayınca yeniden kopyalanır.
@@ -22,6 +22,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 - **Gizlenme:** tepsi menüsü → **Ada**. Ada her zaman görünebilir, pencere ekranı kaplayınca gizlenebilir veya
   hep gizli durup yalnızca bir olay olunca çıkabilir. Gizliyken üstte ince bir çizgi kalır; fareyi üst kenara
   götürünce ada açılır. Aynı menüde Ctrl+Shift+Boşluk kısayolu ve tarih gösterimi vardır. Tam ekranda ada hep gizlenir.
+- **Adayı taşımak:** Adayı tutup istediğiniz yere, başka ekrana da sürükleyin. Üst ortaya yaklaşınca oturur; tepsi menüsü → Ada → "Adayı üst ortaya al" geri getirir.
 - **E-posta:** Ada, açık olan klasik Outlook'a kendisi bağlanır; Windows bildirimi veya izni gerekmez. Gelen Kutusu'na
   düşen e-posta tek satırda görünür, tıklayınca Outlook'ta açılır. Başka klasöre taşınanlar gösterilmez. Rahatsız
   Etmeyin açıkken de görünür (tepsi menüsü → Bildirimler'den kapatılır), tam ekranda görünmez.

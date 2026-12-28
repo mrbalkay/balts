@@ -134,6 +134,11 @@ public sealed class TrayMenu : IDisposable
             Mode("Pencere ekranı kaplayınca gizlen", AutoHideMode.WhenMaximized),
             Mode("Otomatik gizlen, olay olunca görün", AutoHideMode.Always));
         group.Items.Add(new Separator());
+        group.Items.Add(Item("Adayı üst ortaya al", false, () =>
+        {
+            (i.X, i.Y) = (0.5, 0);
+            _island.Reposition();
+        }));
         group.Items.Add(Item("Saatin yanında tarih", i.ShowDate, () => i.ShowDate = !i.ShowDate));
         group.Items.Add(Item("Ctrl+Shift+Boşluk ile aç", i.Hotkey, () =>
         {
@@ -142,7 +147,7 @@ public sealed class TrayMenu : IDisposable
             i.Hotkey = false;
             _island.ShowMessage(new IslandMessage("Yüzer Ada", "Kısayol açılamadı", "Başka bir uygulama Ctrl+Shift+Boşluk kullanıyor"));
         }));
-        group.Items.Add(Item("Süre dolunca melodi çal", i.TimerMelody, () =>
+        group.Items.Add(Item("Süre dolunca çan sesi çal", i.TimerMelody, () =>
         {
             i.TimerMelody = !i.TimerMelody;
             if (i.TimerMelody) MelodyPlayer.Play(); // Nasıl olduğu hemen duyulsun.

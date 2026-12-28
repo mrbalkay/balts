@@ -103,6 +103,12 @@ function Key([byte[]]$keys) {
   foreach ($k in $keys) { [Smoke.Win]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }
   foreach ($k in $keys[($keys.Count - 1)..0]) { [Smoke.Win]::keybd_event($k, 0, 2, [UIntPtr]::Zero) }
 }
+function PressButton($name) {
+  $c = New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ProcessIdProperty), $p.Id), (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $name)
+  $b = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst("Descendants", $c)
+  if (-not $b) { Write-Host "düğme yok: $name"; return }
+  $q = $b.Current.BoundingRectangle; Click ([int]($q.X + $q.Width / 2)) ([int]($q.Y + $q.Height / 2))
+}
 function MaxWidth($quarters) { $h = 0; foreach ($i in 1..$quarters) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }; $h }
 function Tab($i) { Click ($mid - 175 + 38 * $i) 33; Start-Sleep -Milliseconds 600 }
 function Away { [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1 }
@@ -183,7 +189,7 @@ Check "raf dosyaları listeliyor" ($t -match "notepad.exe" -and $t -match "bulun
 Away
 [Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
 Shot "2-genis"
-Click ($mid - 154) 204
+PressButton "5"
 Shot "3-zamanlayici-genis"
 Away
 Start-Sleep 1; Shot "4-zamanlayici-dar"
@@ -193,6 +199,10 @@ $t1 = [regex]::Matches((Texts), "\d+:\d\d") | ForEach-Object Value; Start-Sleep 
 Write-Host "dar ada: $t1 -> $t2"
 Check "zamanlayıcı başladı" (@($t1).Count -ge 2 -and "$t1" -ne "$t2")
 Check "ada içeriği kadar dar" ($w -gt 30 -and $w -lt 130)
+[Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1
+PressButton "+3"; Start-Sleep 1; $t = Texts; Shot "4b-sure-ekle"
+Check "+3 dakika ekleniyor" ($t -match "0?7:\d\d")
+Away
 
 # Üst kenara 60 piksellik bir araç çubuğu kaydet (üstteki görev çubuğu gibi): ada altına inmeli, sonra dönmeli.
 function IslandTop { $r = New-Object Smoke.Win+RECT; [Smoke.Win]::GetWindowRect([Smoke.Win]::FindWindow([IntPtr]::Zero, "Yüzer Ada"), [ref]$r) | Out-Null; $r.T }
@@ -411,6 +421,26 @@ Drop
 $o = Own "Notes"; Write-Host "çıkan widget: $($o.X), $($o.Y)"
 Check "dışarı sürüklenen widget masaüstünde" ((Widgets) -eq 5 -and $o.Visible)
 Check "bırakılan yerde duruyor" ([Math]::Abs($o.X - 240) -lt 60 -and $o.Y -gt 380)
+
+# Adayı taşı: ortadan sola, sonra alt kenara (yukarı doğru açılmalı), sonra üst ortaya (oturmalı).
+function Place { (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Island }
+function IsBlack($x, $y) { $bmp = New-Object System.Drawing.Bitmap 1, 1; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size); $c = $bmp.GetPixel(0, 0); $g.Dispose(); $bmp.Dispose(); $c.R + $c.G + $c.B -eq 0 }
+Away
+Drag $mid 20 180 300; Drop; Away
+Shot "14a-solda"
+$i1 = Place; Write-Host "ada: $($i1.X), $($i1.Y)"
+Check "ada bırakılan yere taşınıyor" ([Math]::Abs($i1.X - 180 / $screen.Width) -lt 0.01 -and (IsBlack 180 292) -and -not (IsBlack $mid 13))
+[Smoke.Win]::SetCursorPos(180, 300) | Out-Null; Start-Sleep 1
+Shot "14b-solda-acik"
+Check "kenarda ekran içinde açılıyor" ((IsBlack 10 340) -and (IsBlack 420 340))
+Drag 180 300 600 700; Drop; Away
+[Smoke.Win]::SetCursorPos(600, 700) | Out-Null; Start-Sleep 1
+Shot "14c-altta-acik"
+Check "altta yukarı doğru açılıyor" ((IsBlack 600 510) -and (Texts) -match "Müzik")
+[Smoke.Win]::SetCursorPos(200, 400) | Out-Null; Start-Sleep 1
+Drag 600 700 ($mid + 12) 24; Drop; Away
+$i2 = Place; Write-Host "ada: $($i2.X), $($i2.Y)"
+Check "ada üst ortaya oturuyor" ($i2.X -eq 0.5 -and $i2.Y -eq 0 -and (PillWidth) -gt 30)
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

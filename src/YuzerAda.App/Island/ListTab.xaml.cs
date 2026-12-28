@@ -8,7 +8,12 @@ public partial class ListTab : UserControl, IIslandTab
 {
     private bool _dirty = true;
 
-    protected ListTab() => InitializeComponent();
+    protected ListTab()
+    {
+        InitializeComponent();
+        // Satıra basıp kaydırmak satırın işidir (raftan dosya çıkarmak gibi); adayı taşımasın.
+        Rows.MouseLeftButtonDown += (_, e) => e.Handled = true;
+    }
 
     /// <summary>İçerik yalnızca değişince ve sekme görünürken yeniden kurulur.</summary>
     public void Invalidate() => _dirty = true;
