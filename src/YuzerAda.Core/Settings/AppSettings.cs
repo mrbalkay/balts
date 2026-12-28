@@ -31,6 +31,7 @@ public sealed class AppSettings
     public List<string> MoreNotes { get; set; } = [];
     public List<TodoItem> Todos { get; set; } = [];
     public List<string> Shelf { get; set; } = [];
+    public List<AppShortcut> Apps { get; set; } = [];
     public string? City { get; set; }
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
@@ -46,6 +47,7 @@ public sealed class AppSettings
         MoreNotes = (MoreNotes ?? []).Select(n => n ?? "").ToList();
         Todos = (Todos ?? []).Where(t => t is { Text: not null }).ToList();
         Shelf = (Shelf ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        Apps = (Apps ?? []).Where(a => a is { Name: not null } && !string.IsNullOrWhiteSpace(a.Target)).ToList();
         WidgetScale = Math.Clamp(WidgetScale, 0.75, 2);
         Island ??= new IslandSettings();
         if (!Enum.IsDefined(Island.AutoHide)) Island.AutoHide = AutoHideMode.Never;

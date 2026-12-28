@@ -41,7 +41,7 @@ $data = Join-Path $env:LOCALAPPDATA "YuzerAda"
 New-Item -ItemType Directory -Force $data | Out-Null
 @{ Theme = "Dark"; Opacity = 0.9; Notes = "Süt al`nİlaçları unutma: çğıöşü"
    City = "İstanbul, Türkiye"; Latitude = 41.01; Longitude = 28.97
-   Shelf = @("C:\Windows\notepad.exe", "C:\yok\kayip.txt"); MoreNotes = @("İkinci sayfa")
+   Shelf = @("C:\Windows\notepad.exe", "C:\yok\kayip.txt"); MoreNotes = @("İkinci sayfa"); Apps = @(@{ Name = "Not Defteri"; Target = "C:\Windows\notepad.exe" })
    Widgets = @("Clock", "System", "Weather", "Notes", "Todo" | ForEach-Object { @{ Kind = $_; Visible = $true } })
 } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
@@ -61,11 +61,11 @@ function Toast($title, $text, $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\Win
 "@
   powershell -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script)))
 }
-function PillHeight {
-  # Üst ortadan aşağı doğru siyah pikselleri sayar.
-  $bmp = New-Object System.Drawing.Bitmap 1, 170
-  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($mid - 85, 0, 0, 0, $bmp.Size)
-  $n = 0; foreach ($y in 0..169) { $c = $bmp.GetPixel(0, $y); if ($c.R + $c.G + $c.B -eq 0) { $n++ } }
+# Adanın üst satırındaki siyah genişlik: gizli 0, dar ada ~160, mesaj ve açık görünüm 290'dan fazla.
+function PillWidth {
+  $bmp = New-Object System.Drawing.Bitmap 620, 1
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($mid - 310, 13, 0, 0, $bmp.Size)
+  $n = 0; foreach ($x in 0..619) { $c = $bmp.GetPixel($x, 0); if ($c.R + $c.G + $c.B -eq 0) { $n++ } }
   $g.Dispose(); $bmp.Dispose(); $n
 }
 Toast "Eski bildirim" "Açılıştan önce geldi"
@@ -102,7 +102,7 @@ function Key([byte[]]$keys) {
   foreach ($k in $keys) { [Smoke.Win]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }
   foreach ($k in $keys[($keys.Count - 1)..0]) { [Smoke.Win]::keybd_event($k, 0, 2, [UIntPtr]::Zero) }
 }
-function MaxHeight($quarters) { $h = 0; foreach ($i in 1..$quarters) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillHeight)) }; $h }
+function MaxWidth($quarters) { $h = 0; foreach ($i in 1..$quarters) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }; $h }
 function Tab($i) { Click ($mid - 172 + 46 * $i) 34; Start-Sleep -Milliseconds 600 }
 function Away { [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1 }
 # Widget gerçekten en üstte görünen pencere mi? (Duvar kâğıdının altında kalan da "görünür" sayılır.)
@@ -119,17 +119,17 @@ Check "açık kalıyor" (-not $p.HasExited)
 Check "ada görünüyor" (Island)
 Check "beş widget görünüyor" ((Widgets) -eq 5)
 Shot "1-ilk"
-Check "eski bildirim gösterilmiyor" ((PillHeight) -lt 40)
+Check "eski bildirim gösterilmiyor" ((PillWidth) -lt 230)
 
 # CI makinesinde Rahatsız Etmeyin açık gelir: önce gösterilmediğini, kapatınca gösterildiğini denetle.
 function QuietMode {
   powershell -NoProfile -Command '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "$([Windows.UI.Notifications.ToastNotificationManager]::GetDefault().NotificationMode)"'
 }
 Write-Host "bildirim kipi: $(QuietMode)"
-if ((QuietMode) -ne "Unrestricted") {
+if ($Part -ne 3 -and (QuietMode) -ne "Unrestricted") {
   Toast "Sessiz bildirim" "Rahatsız Etmeyin açık"
-  $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillHeight)) }
-  Check "Rahatsız Etmeyin açıkken gösterilmiyor" ($h -lt 40)
+  $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }
+  Check "Rahatsız Etmeyin açıkken gösterilmiyor" ($h -lt 230)
 
   # Win+N bildirim merkezini, Rahatsız Etmeyin düğmesi seçili olarak açar.
   foreach ($k in @(@(0x5B, 0), @(0x4E, 0), @(0x4E, 2), @(0x5B, 2))) { [Smoke.Win]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }
@@ -145,12 +145,12 @@ if ((QuietMode) -ne "Unrestricted") {
 if ($Part -eq 1) {
 
 Toast "Ayşe Yılmaz" "Toplantı notları: çok uzun bir konu satırı adanın dışına taşmadan kısalmalı"
-$h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = PillHeight; if ($h -gt 40) { break } }
+$h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = PillWidth; if ($h -gt 270) { break } }
 Start-Sleep -Milliseconds 400
 Shot "1b-bildirim"
-Check "yeni bildirim adada görünüyor" ($h -gt 40)
+Check "yeni bildirim adada görünüyor" ($h -gt 270)
 Start-Sleep 7
-Check "bildirim sonra kapanıyor" ((PillHeight) -lt 40)
+Check "bildirim sonra kapanıyor" ((PillWidth) -lt 230)
 
 $before = (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds
 Start-Sleep 15
@@ -161,7 +161,7 @@ Check "boşta CPU düşük" ($cpu -lt 5)
 
 # Adı Windows'a kayıtlı olmayan uygulamanın bildirimi de görünmeli (0.1'de atlanıyordu).
 Toast "Kayıtsız Posta" "Yeni e-posta" "Kayitsiz.Posta"
-Check "kayıtsız uygulamanın bildirimi görünüyor" ((MaxHeight 16) -gt 40)
+Check "kayıtsız uygulamanın bildirimi görünüyor" ((MaxWidth 16) -gt 270)
 Start-Sleep 6
 
 [Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
@@ -249,7 +249,7 @@ Check "Gezgin yeniden başlayınca widget'lar" ((Widgets) -eq 5 -and (OnTop "Sys
 Check "sonunda hâlâ açık" (-not $p.HasExited)
 
 }
-else {
+elseif ($Part -eq 2) {
 # Dosyayı başka bir pencereden adaya sürükle.
 "deneme" | Set-Content (Join-Path $env:TEMP "surukle.txt")
 $source = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-STA', '-Command', @'
@@ -281,9 +281,9 @@ $item = @((Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | C
 Check "iş eklendi, zamanı ayrıldı" ($item.Text -eq "deneme isi" -and $item.HasTime)
 Away; Start-Sleep 75
 Shot "9b-hatirlatma"
-Check "hatırlatma tıklanana kadar duruyor" ((PillHeight) -gt 40)
+Check "hatırlatma tıklanana kadar duruyor" ((PillWidth) -gt 270)
 Click $mid 35; Away
-Check "hatırlatma tıklayınca kapanıyor" ((PillHeight) -lt 40)
+Check "hatırlatma tıklayınca kapanıyor" ((PillWidth) -lt 230)
 
 # Otomatik gizlenme: ayarı değiştirip yeniden aç.
 Stop-Process -Id $p.Id; Start-Sleep 2
@@ -294,23 +294,23 @@ $s | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 $file
 $script:p = Start-Process $Exe -PassThru
 Start-Sleep 10
 Shot "10a-gizli"
-Check "otomatik gizleniyor" ((PillHeight) -eq 0)
+Check "otomatik gizleniyor" ((PillWidth) -eq 0)
 [Smoke.Win]::SetCursorPos($mid, 1) | Out-Null; Start-Sleep 1
-Check "fare üst kenarda: görünüyor" ((PillHeight) -gt 20)
+Check "fare üst kenarda: görünüyor" ((PillWidth) -gt 100)
 Away; Start-Sleep 4
-Check "fare gidince yeniden gizleniyor" ((PillHeight) -eq 0)
-Key 0x14; $h = MaxHeight 6; Shot "10b-capslock"; Key 0x14
-Check "Caps Lock uyarısı gizliyken de çıkıyor" ($h -gt 20)
+Check "fare gidince yeniden gizleniyor" ((PillWidth) -eq 0)
+Key 0x14; $h = MaxWidth 6; Shot "10b-capslock"; Key 0x14
+Check "Caps Lock uyarısı gizliyken de çıkıyor" ($h -gt 100)
 Start-Sleep 6
 Toast "Gizliyken gelen" "ada kendiliğinden çıkmalı" "Kayitsiz.Posta"
-Check "gizliyken bildirim gelince çıkıyor" ((MaxHeight 16) -gt 40)
+Check "gizliyken bildirim gelince çıkıyor" ((MaxWidth 16) -gt 270)
 Start-Sleep 9
-Check "bildirimden sonra gizleniyor" ((PillHeight) -eq 0)
+Check "bildirimden sonra gizleniyor" ((PillWidth) -eq 0)
 Key 0x11, 0x10, 0x20; Start-Sleep 1
 Shot "10c-kisayol"
 Check "kısayol adayı açıyor" ((Texts) -match "Gizliyken gelen")
 Start-Sleep 11
-Check "kısayoldan sonra kapanıp gizleniyor" ((PillHeight) -eq 0)
+Check "kısayoldan sonra kapanıp gizleniyor" ((PillWidth) -eq 0)
 
 # Bildirime tıklayınca gönderen uygulama açılmalı ve bildirim listeden silinmeli.
 Toast "Tıklanacak" "Uygulamayı aç"; Start-Sleep 9
@@ -322,6 +322,52 @@ Shot "10d-tiklanan"
 Check "bildirime tıklayınca uygulama açılıyor" (@(Get-Process powershell -ErrorAction SilentlyContinue).Count -gt $shells)
 Check "açılan bildirim listeden siliniyor" (-not ((Texts) -match "Tıklanacak"))
 Check "ikinci çalıştırma açık" (-not $p.HasExited)
+}
+else {
+# Sahte Outlook: kayıtlı ama Windows bildirimi yollamayan bir posta programı. Rahatsız Etmeyin açık bırakılır.
+$dir = Join-Path $env:TEMP "outlook"; New-Item -ItemType Directory -Force $dir | Out-Null
+$key = "HKCU:\Software\Classes\Outlook.Application\CLSID"
+New-Item $key -Force | Out-Null; Set-Item $key "{0006F03A-0000-0000-C000-000000000046}"
+"10|Eski Gönderen|Eski konu" | Set-Content -Encoding utf8 "$dir\mails.txt"
+$fake = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "$dir\out.txt" -RedirectStandardError "$dir\err.txt" -ArgumentList "-NoProfile", "-MTA", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "fake-outlook.ps1"), "-Dir", $dir
+Start-Sleep 14
+Get-Content "$dir\out.txt", "$dir\err.txt"
+Check "Outlook'taki eski e-posta gösterilmiyor" ((PillWidth) -lt 230)
+"11|Zeynep Kaya|Aralık ayı teklif dosyası`n10|Eski Gönderen|Eski konu" | Set-Content -Encoding utf8 "$dir\mails.txt"
+$h = 0; foreach ($i in 1..32) { Start-Sleep -Milliseconds 250; $h = PillWidth; if ($h -gt 270) { break } }
+Start-Sleep -Milliseconds 400
+$t = Texts; Shot "11a-outlook"
+Check "Outlook e-postası adada tek satırda" ($h -gt 270 -and $t -match "Zeynep Kaya" -and $t -match "Aralık ayı teklif dosyası")
+Click $mid 28; Start-Sleep 3
+Check "tıklayınca e-posta Outlook'ta açılıyor" ((Get-Content "$dir\opened.txt" -ErrorAction SilentlyContinue) -eq "hesap1/11")
+Away
+"12|Çok Uzun Adlı Bir Gönderen Kişi ve Şirketi A.Ş.|Çok uzun bir konu satırı: toplantı notları, bütçe tablosu ve imza bekleyen sözleşmeler hakkında`n11|Zeynep Kaya|Aralık" | Set-Content -Encoding utf8 "$dir\mails.txt"
+$h = MaxWidth 24; Shot "11b-uzun"
+Check "uzun konu adayı taşırmıyor" ($h -gt 500)
+Start-Sleep 7
+[Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
+Check "e-posta bildirimler sekmesinde" ((Texts) -match "Çok Uzun Adlı")
+
+# Uygulama kısayolu ekle ve aç.
+Tab 4
+$add = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst("Descendants", (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), "+ Ekle"))
+$b = $add.Current.BoundingRectangle; Click ([int]($b.X + $b.Width / 2)) ([int]($b.Y + $b.Height / 2)); Start-Sleep 5
+Shot "12a-uygulama-sec"
+[System.Windows.Forms.SendKeys]::SendWait("character"); Start-Sleep 1
+Shot "12b-ara"
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 1
+Away
+[Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
+Tab 4; Start-Sleep 1
+Shot "12c-kisayollar"
+$apps = @((Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Apps)
+Write-Host ($apps | ConvertTo-Json -Compress)
+Check "seçilen uygulama eklendi" ($apps.Count -eq 2 -and $apps[1].Name -match "Character")
+Click ($mid - 162) 120; Start-Sleep 4
+Check "kısayol uygulamayı açıyor" ([bool](Get-Process notepad -ErrorAction SilentlyContinue))
+Click ($mid - 100) 120; Start-Sleep 4
+Check "Başlat menüsü kısayolu açılıyor" ([bool](Get-Process charmap -ErrorAction SilentlyContinue))
+Stop-Process -Id $fake.Id
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

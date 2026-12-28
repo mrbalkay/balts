@@ -1,7 +1,7 @@
 <Window x:Class="YuzerAda.App.Island.IslandWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Yüzer Ada" Width="460" Height="260"
+        Title="Yüzer Ada" Width="620" Height="260"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" Focusable="False"
         WindowStartupLocation="Manual" UseLayoutRounding="True"
@@ -49,15 +49,12 @@
                     </Grid>
                 </DockPanel>
 
-                <DockPanel x:Name="MessageView" Width="336" Height="62" HorizontalAlignment="Center" LastChildFill="True" Visibility="Collapsed" Cursor="Hand">
-                    <TextBlock x:Name="MessageIcon" Style="{StaticResource Icon}" FontSize="20" Foreground="{StaticResource IslandAccent}" Margin="0,0,14,0" />
-                    <StackPanel VerticalAlignment="Center">
-                        <DockPanel LastChildFill="True">
-                            <TextBlock x:Name="MessageApp" DockPanel.Dock="Right" MaxWidth="110" Opacity="0.6" FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="MessageTitle" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                        <TextBlock x:Name="MessageText" Opacity="0.8" FontSize="12" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
+                <!-- Tek satır: gönderen, konu, uygulama. Genişliği içeriğe göre kodda belirlenir. -->
+                <DockPanel x:Name="MessageView" Height="40" HorizontalAlignment="Center" LastChildFill="True" Visibility="Collapsed" Cursor="Hand">
+                    <TextBlock x:Name="MessageIcon" Style="{StaticResource Icon}" FontSize="17" Foreground="{StaticResource IslandAccent}" Margin="0,0,12,0" />
+                    <TextBlock x:Name="MessageApp" DockPanel.Dock="Right" MaxWidth="90" Opacity="0.55" FontSize="11" Margin="14,1,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="MessageTitle" MaxWidth="330" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="MessageText" Opacity="0.8" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
 
                 <Grid x:Name="Wide" Width="420" Height="226" HorizontalAlignment="Center" Visibility="Collapsed">
@@ -66,8 +63,9 @@
                             <StackPanel x:Name="TabBar" Orientation="Horizontal">
                                 <Button Style="{StaticResource IconButton}" Width="40" Content="&#xE80F;" ToolTip="Ana" Click="OnTab" />
                                 <Button Style="{StaticResource IconButton}" Width="40" Content="&#xEA8F;" ToolTip="Bildirimler" Click="OnTab" />
-                                <Button Style="{StaticResource IconButton}" Width="40" Content="&#xE838;" ToolTip="Raf" Click="OnTab" />
+                                <Button Style="{StaticResource IconButton}" Width="40" Content="&#xE838;" ToolTip="Raf" Click="OnTab" DragEnter="OnTabDragEnter" />
                                 <Button Style="{StaticResource IconButton}" Width="40" Content="&#xE77F;" ToolTip="Pano" Click="OnTab" />
+                                <Button Style="{StaticResource IconButton}" Width="40" Content="&#xE71D;" ToolTip="Uygulamalar" Click="OnTab" DragEnter="OnTabDragEnter" />
                             </StackPanel>
                             <TextBlock x:Name="WideClock" DockPanel.Dock="Right" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                             <TextBlock x:Name="WideDate" DockPanel.Dock="Right" Opacity="0.7" FontSize="12" VerticalAlignment="Center" Margin="0,2,10,0" />

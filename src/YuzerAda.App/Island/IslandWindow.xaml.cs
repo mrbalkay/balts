@@ -10,6 +10,7 @@ using YuzerAda.App.Interop;
 using YuzerAda.App.Services;
 using YuzerAda.Core.Display;
 using YuzerAda.Core.Island;
+using YuzerAda.Core.Mail;
 
 namespace YuzerAda.App.Island;
 
@@ -20,6 +21,8 @@ public partial class IslandWindow : Window
 {
     private const int NotificationsIndex = 1;
     private const int ShelfIndex = 2;
+    private const int AppsIndex = 4;
+    private const double MessageHeight = 40;
     private const double HiddenOffset = -48;
 
     private static readonly TimeSpan Slow = TimeSpan.FromSeconds(1);
@@ -27,7 +30,6 @@ public partial class IslandWindow : Window
     private static readonly TimeSpan PinTime = TimeSpan.FromSeconds(6);
     private static readonly Size ClockSize = new(180, 36);
     private static readonly Size DateSize = new(220, 36);
-    private static readonly Size MessageSize = new(380, 62);
     private static readonly Size WideSize = new(420, 226);
     private static readonly Brush TabSelected = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255));
     private static readonly Brush TabNormal = new SolidColorBrush(Color.FromArgb(0x1A, 255, 255, 255));
@@ -44,6 +46,9 @@ public partial class IslandWindow : Window
     private Size _size = ClockSize;
     private int _tab;
     private bool _isWide;
+    private bool _isMessage;
+    private IslandMessage? _shownMessage;
+    private double _messageWidth;
     private bool _isTucked;
     private bool _timerSeen;
     private long _lastShellCheck;
@@ -55,7 +60,7 @@ public partial class IslandWindow : Window
     {
         (_ctx, _state, _timer, _monitors) = (ctx, ctx.State, ctx.Timer, monitors);
         InitializeComponent();
-        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx)];
+        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx)];
         SelectTab(0);
 
         _tick = new DispatcherTimer { Interval = Slow };
@@ -140,7 +145,8 @@ public partial class IslandWindow : Window
         if (_timer.TryConsumeFinished())
         {
             _state.ShowTimerFinished();
-            SystemSounds.Exclamation.Play();
+            if (_ctx.Settings.Island.TimerMelody) MelodyPlayer.Play();
+            else SystemSounds.Exclamation.Play();
         }
 
         CheckWindowsBelow();
@@ -151,7 +157,7 @@ public partial class IslandWindow : Window
             _timerSeen = false;
         }
         // Okunurken veya geniş görünüm açıkken mesajın süresi işlemesin.
-        if (_isWide || (_size == MessageSize && Pill.IsMouseOver)) _state.KeepMessage();
+        if (_isWide || (_isMessage && Pill.IsMouseOver)) _state.KeepMessage();
         UpdateShape();
         UpdateTuck();
 
@@ -236,13 +242,6 @@ public partial class IslandWindow : Window
                 TimerIcon.Text = _timer.IsPaused ? "\uE769" : "\uE916";
                 TimerText.Text = Format.Countdown(_timer.Remaining);
                 break;
-            case IslandMode.Message when _state.CurrentMessage is { } message:
-                MessageIcon.Text = message.Sticky ? "\uE916" : IsMail(message.App) ? "\uE715" : "\uE8BD";
-                MessageApp.Text = message.App;
-                MessageTitle.Text = message.Title;
-                MessageText.Text = message.Text;
-                MessageText.Visibility = When(message.Text.Length > 0);
-                break;
             case IslandMode.Alert when _state.CurrentAlert is { } alert:
                 AlertIcon.Text = Glyph(alert.Icon);
                 AlertText.Text = alert.Text;
@@ -282,24 +281,40 @@ public partial class IslandWindow : Window
 
     private void UpdateShape()
     {
-        var message = !_isWide && _state.Mode == IslandMode.Message;
+        var current = !_isWide && _state.Mode == IslandMode.Message ? _state.CurrentMessage : null;
+        var message = _isMessage = current is not null;
+        if (current is not null && current != _shownMessage) RenderMessage(current);
         Wide.Visibility = When(_isWide);
         MessageView.Visibility = When(message);
         Compact.Visibility = When(!_isWide && !message);
-        var size = _isWide ? WideSize : message ? MessageSize : _ctx.Settings.Island.ShowDate ? DateSize : ClockSize;
+        var size = _isWide ? WideSize : message ? new Size(_messageWidth, MessageHeight) : _ctx.Settings.Island.ShowDate ? DateSize : ClockSize;
         if (size == _size) return;
         _size = size;
         Pill.BeginAnimation(WidthProperty, Animate(size.Width));
         Pill.BeginAnimation(HeightProperty, Animate(size.Height));
     }
 
+    /// <summary>Ada, tek satırın sığacağı kadar genişler.</summary>
+    private void RenderMessage(IslandMessage message)
+    {
+        _shownMessage = message;
+        MessageIcon.Text = message.Sticky ? "\uE916" : MailRules.IsMail(message.App) ? "\uE715" : "\uE8BD";
+        MessageApp.Text = message.App;
+        MessageTitle.Text = message.Title;
+        MessageText.Text = message.Text;
+        MessageText.Visibility = When(message.Text.Length > 0);
+
+        MessageView.Visibility = Visibility.Visible; // Gizli öğe ölçülemez.
+        MessageView.Width = double.NaN;
+        MessageView.Measure(new Size(double.PositiveInfinity, MessageHeight));
+        _messageWidth = Math.Clamp(Math.Ceiling(MessageView.DesiredSize.Width) + 38, 320, 580);
+        MessageView.Width = _messageWidth - 36;
+    }
+
     private static DoubleAnimation Animate(double to) =>
         new(to, TimeSpan.FromMilliseconds(250)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
 
     private static Visibility When(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
-
-    private static bool IsMail(string app) =>
-        ((string[])["mail", "outlook", "posta", "thunderbird"]).Any(k => app.Contains(k, StringComparison.OrdinalIgnoreCase));
 
     private static string Glyph(string icon) => icon switch
     {
@@ -319,13 +334,14 @@ public partial class IslandWindow : Window
     private void OnMouseEnter(object sender, MouseEventArgs e)
     {
         _pinnedUntil = 0;
-        if (_size != MessageSize) SetWide(true);
+        MelodyPlayer.Stop(); // Kullanıcı adaya geldi; uyarı görevini yaptı.
+        if (!_isMessage) SetWide(true);
         Refresh();
     }
 
     private void OnPillClick(object sender, MouseButtonEventArgs e)
     {
-        if (_size != MessageSize || _state.CurrentMessage is not { } message) return;
+        if (!_isMessage || _state.CurrentMessage is not { } message) return;
         _state.DismissMessage();
         message.Dismissed?.Invoke();
         AppLauncher.OpenApp(message.AppId);
@@ -338,6 +354,9 @@ public partial class IslandWindow : Window
         Refresh();
     }
 
+    /// <summary>Dosya sürüklerken sekme düğmesinin üstüne gelince o sekmeye geçer.</summary>
+    private void OnTabDragEnter(object sender, DragEventArgs e) => SelectTab(TabBar.Children.IndexOf((UIElement)sender));
+
     private void OnDragOver(object sender, DragEventArgs e)
     {
         var files = e.Data.GetDataPresent(DataFormats.FileDrop);
@@ -347,7 +366,7 @@ public partial class IslandWindow : Window
         if (!files) return;
         _lastDragOver = Environment.TickCount64;
         SetWide(true);
-        if (_tab != ShelfIndex) SelectTab(ShelfIndex);
+        if (_tab is not (ShelfIndex or AppsIndex)) SelectTab(ShelfIndex);
         Refresh();
     }
 
@@ -355,7 +374,8 @@ public partial class IslandWindow : Window
     {
         e.Handled = true;
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
-        ((ShelfTab)_tabs[ShelfIndex]).Add(paths);
+        if (_tab == AppsIndex) ((AppsTab)_tabs[AppsIndex]).Add(paths);
+        else ((ShelfTab)_tabs[ShelfIndex]).Add(paths);
         _pinnedUntil = Environment.TickCount64 + 2000; // Bırakılanın eklendiği görülsün.
         Refresh();
     }

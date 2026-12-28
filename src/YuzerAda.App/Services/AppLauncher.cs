@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 
 namespace YuzerAda.App.Services;
 
@@ -26,7 +27,12 @@ internal static class AppLauncher
     /// <summary>Dosya, klasör veya ms-settings adresi açar.</summary>
     public static void Open(string target)
     {
-        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); }
+        try { Process.Start(new ProcessStartInfo(target)
+        {
+            UseShellExecute = true,
+            // Bazı programlar dosyalarını kendi klasöründe arar.
+            WorkingDirectory = File.Exists(target) ? Path.GetDirectoryName(target) : "",
+        })?.Dispose(); }
         catch (Exception e) { Log.Error("Açılamadı", e); }
     }
 }

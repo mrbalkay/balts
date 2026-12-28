@@ -23,6 +23,7 @@ public partial class App : Application
     private MonitorService? _monitors;
     private VolumeService? _volume;
     private PowerService? _power;
+    private OutlookService? _outlook;
     private NotificationService? _notifications;
     private ClipboardService? _clipboard;
     private HotkeyService? _hotkey;
@@ -73,7 +74,7 @@ public partial class App : Application
         var state = new IslandState(TimeProvider.System, timer);
         var media = new MediaService();
         _volume = new VolumeService();
-        _notifications = new NotificationService(settings.Notifications, Save);
+        _notifications = new NotificationService(settings.Notifications, _outlook = new OutlookService(), Save);
         _clipboard = new ClipboardService(settings.Island);
         var island = new IslandWindow(
             new IslandContext(settings, SaveFromIsland, state, timer, media, _volume, _notifications, _clipboard), _monitors);
@@ -104,6 +105,7 @@ public partial class App : Application
         if (settings.Island.Hotkey && !_hotkey.Set(true)) Log.Error("Kısayol açılamadı", new InvalidOperationException("Ctrl+Shift+Boşluk kullanımda"));
         _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island, _hotkey.Set, _clipboard.Clear);
         _ = media.StartAsync();
+        _outlook.Start();
         _ = _notifications.StartAsync();
     }
 
@@ -156,6 +158,7 @@ public partial class App : Application
         _hotkey?.Dispose();
         _clipboard?.Dispose();
         _notifications?.Dispose();
+        _outlook?.Dispose();
         _power?.Dispose();
         _volume?.Dispose();
         _monitors?.Dispose();

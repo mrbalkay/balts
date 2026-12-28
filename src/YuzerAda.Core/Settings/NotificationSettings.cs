@@ -13,8 +13,8 @@ public sealed class NotificationSettings
     public bool SenderOnly { get; set; }
     public bool ShowDuringDoNotDisturb { get; set; }
 
-    /// <summary>İzin gerektiği kullanıcıya bir kez söylenir.</summary>
-    public bool AccessHintShown { get; set; }
+    /// <summary>E-posta sessiz bir satırdır; Windows Rahatsız Etmeyin'i kendiliğinden açınca kaybolmasın.</summary>
+    public bool MailDuringDoNotDisturb { get; set; } = true;
 
     /// <summary>Şimdiye kadar bildirim gönderen uygulamalar.</summary>
     public List<NotificationApp> Apps { get; set; } = [];

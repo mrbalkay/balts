@@ -65,10 +65,7 @@ public sealed class NotificationsTab : ListTab
             var lines = new StackPanel { Children = { Text($"{m.Title}  ·  {m.App}", 12, 1, bold: true) } };
             if (m.Text.Length > 0) lines.Children.Add(Text(m.Text, 12, 0.75));
             AddRow(new DockPanel { Children = { time, lines } },
-                () =>
-                {
-                    if (AppLauncher.OpenApp(entry.AppId)) service.Remove(entry.Id);
-                },
+                () => service.Open(entry),
                 () => service.Remove(entry.Id));
         }
     }

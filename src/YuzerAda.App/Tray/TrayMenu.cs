@@ -147,6 +147,12 @@ public sealed class TrayMenu : IDisposable
             i.Hotkey = false;
             _island.ShowMessage(new IslandMessage("Yüzer Ada", "Kısayol açılamadı", "Başka bir uygulama Ctrl+Shift+Boşluk kullanıyor"));
         }));
+        group.Items.Add(Item("Süre dolunca melodi çal", i.TimerMelody, () =>
+        {
+            i.TimerMelody = !i.TimerMelody;
+            if (i.TimerMelody) MelodyPlayer.Play(); // Nasıl olduğu hemen duyulsun.
+            else MelodyPlayer.Stop();
+        }));
         group.Items.Add(Item("Caps Lock uyarısı", i.CapsLockAlert, () => i.CapsLockAlert = !i.CapsLockAlert));
         group.Items.Add(Item("Pano geçmişi", i.ClipboardHistory, () =>
         {
@@ -162,7 +168,8 @@ public sealed class TrayMenu : IDisposable
         var group = Group("Bildirimler",
             Item("Adada göster", n.Enabled, () => n.Enabled = !n.Enabled),
             Item("Yalnızca göndereni göster", n.SenderOnly, () => n.SenderOnly = !n.SenderOnly),
-            Item("Rahatsız Etmeyin açıkken de göster", n.ShowDuringDoNotDisturb, () => n.ShowDuringDoNotDisturb = !n.ShowDuringDoNotDisturb));
+            Item("E-postayı Rahatsız Etmeyin açıkken de göster", n.MailDuringDoNotDisturb, () => n.MailDuringDoNotDisturb = !n.MailDuringDoNotDisturb),
+            Item("Hepsini Rahatsız Etmeyin açıkken de göster", n.ShowDuringDoNotDisturb, () => n.ShowDuringDoNotDisturb = !n.ShowDuringDoNotDisturb));
         if (!_notifications.HasAccess)
             group.Items.Insert(0, Item("İzin ver (Windows ayarını aç)…", false, NotificationService.OpenWindowsSettings));
         if (n.Apps.Count > 0) group.Items.Add(new Separator());

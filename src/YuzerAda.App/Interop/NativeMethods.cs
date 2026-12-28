@@ -111,6 +111,16 @@ internal static class NativeMethods
     public static extern nint GetWindow(nint hwnd, uint command);
 
     [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool AllowSetForegroundWindow(int processId);
+
+    [DllImport("ole32.dll", CharSet = CharSet.Unicode)]
+    public static extern int CLSIDFromProgID(string progId, out Guid clsid);
+
+    [DllImport("oleaut32.dll")]
+    public static extern int GetActiveObject(in Guid clsid, nint reserved, [MarshalAs(UnmanagedType.IUnknown)] out object? value);
+
+    [DllImport("user32.dll")]
     public static extern short GetKeyState(int key);
 
     [DllImport("user32.dll")]

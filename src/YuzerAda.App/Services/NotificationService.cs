@@ -4,24 +4,29 @@ using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 using YuzerAda.Core.Island;
+using YuzerAda.Core.Mail;
 using YuzerAda.Core.Notifications;
 using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Services;
 
-public sealed record NotificationEntry(uint Id, string? AppId, string App, IReadOnlyList<string> Lines, DateTime Time);
+public sealed record NotificationEntry(uint Id, string? AppId, string App, IReadOnlyList<string> Lines, DateTime Time, InboxMail? Mail = null);
 
 /// <summary>
 /// Diğer uygulamaların bildirimlerini okur. NotificationChanged olayı paketsiz uygulamada çalışmadığı için yoklama yapar.
 /// </summary>
 public sealed class NotificationService : IDisposable
 {
+    private const string OutlookId = "yuzerada:outlook";
+    private static readonly TimeSpan SameMail = TimeSpan.FromMinutes(3);
     private const string OwnAppId = "YuzerAda.Ada";
     private static readonly TimeSpan Normal = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan Waiting = TimeSpan.FromSeconds(5);
 
     private readonly NotificationSettings _settings;
+    private readonly OutlookService _outlook;
     private readonly Action _save;
+    private uint _nextMailId = uint.MaxValue;
     private readonly NotificationFeed _feed = new();
     private readonly Dictionary<uint, NotificationEntry> _entries = [];
     private readonly HashSet<uint> _unread = [];
@@ -31,9 +36,10 @@ public sealed class NotificationService : IDisposable
     private bool _busy;
     private int _failures;
 
-    public NotificationService(NotificationSettings settings, Action save)
+    public NotificationService(NotificationSettings settings, OutlookService outlook, Action save)
     {
-        (_settings, _save) = (settings, save);
+        (_settings, _outlook, _save) = (settings, outlook, save);
+        outlook.Received += OnMail;
         _timer.Tick += async (_, _) => await PollAsync();
     }
 
@@ -66,12 +72,46 @@ public sealed class NotificationService : IDisposable
         await PollAsync();
         _timer.Start();
 
-        if (_settings.Enabled && !HasAccess && !_settings.AccessHintShown)
+        // Outlook'a bağlanmasına süre tanı; yalnızca hiçbir yol açık değilse izin iste.
+        await Task.Delay(TimeSpan.FromSeconds(15));
+        if (_settings.Enabled && !HasAccess && _outlook.State != OutlookState.Connected)
         {
-            _settings.AccessHintShown = true;
-            _save();
-            Received?.Invoke(new IslandMessage("Yüzer Ada", "E-postaları burada görmek için", "adanın üzerine gel → zil → İzin ver"));
+            Received?.Invoke(new IslandMessage("İzin ver", "E-posta ve mesajlar için Windows izni gerekli", "", Sticky: true,
+                Dismissed: OpenWindowsSettings));
         }
+    }
+
+    private void OnMail(InboxMail mail)
+    {
+        if (_settings.Remember(OutlookId, "Outlook"))
+        {
+            _save();
+            Changed?.Invoke();
+        }
+        if (!_settings.IsAllowed(OutlookId)) return;
+        // Aynı e-posta Windows bildirimi olarak daha önce gösterilmiş olabilir.
+        if (_entries.Values.Any(e => e.Mail is null && IsRecent(e) && MailRules.IsMail(e.App) && MailRules.IsSame(e.Lines, mail.Subject))) return;
+
+        string[] lines = [mail.Sender.Length > 0 ? mail.Sender : "Yeni e-posta", mail.Subject.Length > 0 ? mail.Subject : "(Konu yok)"];
+        var entry = new NotificationEntry(_nextMailId--, null, "Outlook", lines, DateTime.Now, mail);
+        _entries[entry.Id] = entry;
+        _unread.Add(entry.Id);
+        EntriesChanged?.Invoke();
+        if (IsQuiet(isMail: true)) return;
+        Received?.Invoke(NotificationText.ToMessage(entry.App, lines, _settings.SenderOnly)! with { Dismissed = () => Open(entry) });
+    }
+
+    private static bool IsRecent(NotificationEntry e) => (DateTime.Now - e.Time).Duration() < SameMail;
+
+    private bool IsQuiet(bool isMail) =>
+        !_settings.ShowDuringDoNotDisturb && !(isMail && _settings.MailDuringDoNotDisturb) && DoNotDisturb.IsOn();
+
+    /// <summary>E-postayı veya bildirimi gönderen uygulamayı açar; açılabildiyse listeden siler.</summary>
+    public void Open(NotificationEntry entry)
+    {
+        if (entry.Mail is { } mail) OutlookService.Open(mail);
+        else if (!AppLauncher.OpenApp(entry.AppId)) return;
+        Remove(entry.Id);
     }
 
     public void Dispose() => _timer.Stop();
@@ -88,7 +128,7 @@ public sealed class NotificationService : IDisposable
     /// <summary>Windows bildirim merkezinden de siler.</summary>
     public void Remove(uint id)
     {
-        try { _listener?.RemoveNotification(id); }
+        try { if (_entries.TryGetValue(id, out var entry) && entry.Mail is null) _listener?.RemoveNotification(id); }
         catch (Exception) { /* Zaten silinmiş olabilir. */ }
         _entries.Remove(id);
         _unread.Remove(id);
@@ -133,7 +173,9 @@ public sealed class NotificationService : IDisposable
                 _test = null;
             }
         }
-        return NotificationDiagnosis.Explain(HasAccess, windowsOn, received, DoNotDisturb.IsOn(), _settings.ShowDuringDoNotDisturb);
+        var outlook = NotificationDiagnosis.ExplainOutlook(_outlook.State);
+        if (_outlook.State == OutlookState.Connected) return outlook;
+        return (outlook + " " + NotificationDiagnosis.Explain(HasAccess, windowsOn, received, DoNotDisturb.IsOn(), _settings.ShowDuringDoNotDisturb)).Trim();
     }
 
     private async Task PollAsync()
@@ -151,12 +193,13 @@ public sealed class NotificationService : IDisposable
             else
             {
                 _feed.Reset(); // Yeniden açılınca eskiler birden dökülmesin.
-                if (_entries.Count > 0)
+                var toasts = _entries.Values.Where(e => e.Mail is null || !_settings.Enabled).Select(e => e.Id).ToList();
+                foreach (var id in toasts)
                 {
-                    _entries.Clear();
-                    _unread.Clear();
-                    EntriesChanged?.Invoke();
+                    _entries.Remove(id);
+                    _unread.Remove(id);
                 }
+                if (toasts.Count > 0) EntriesChanged?.Invoke();
             }
 
             if (access != HasAccess)
@@ -184,11 +227,10 @@ public sealed class NotificationService : IDisposable
         var isBaseline = !_feed.HasBaseline;
         var fresh = _feed.TakeNew([.. all.Select(n => n.Id)]).ToHashSet();
         var current = all.Select(n => n.Id).ToHashSet();
-        var quiet = !_settings.ShowDuringDoNotDisturb && DoNotDisturb.IsOn();
         var appsChanged = false;
         var listChanged = false;
 
-        foreach (var gone in _entries.Keys.Where(id => !current.Contains(id)).ToList())
+        foreach (var gone in _entries.Values.Where(e => e.Mail is null && !current.Contains(e.Id)).Select(e => e.Id).ToList())
         {
             _entries.Remove(gone);
             _unread.Remove(gone);
@@ -220,11 +262,15 @@ public sealed class NotificationService : IDisposable
             if (NotificationText.ToMessage(name, entry.Lines, _settings.SenderOnly) is not { } message) return;
             if (appId is not null && !_settings.IsAllowed(appId)) return;
 
+            // Outlook'tan doğrudan okunan e-postanın bildirimi ikinci kez gösterilmez.
+            var isMail = MailRules.IsMail(name);
+            if (isMail && _entries.Values.Any(e => e.Mail is { } m && IsRecent(e) && MailRules.IsSame(entry.Lines, m.Subject))) return;
+
             _entries[n.Id] = entry;
             listChanged = true;
             if (isBaseline) return;
             _unread.Add(n.Id);
-            if (!quiet) Received?.Invoke(message with { AppId = appId });
+            if (!IsQuiet(isMail)) Received?.Invoke(message with { AppId = appId });
         }
     }
 
