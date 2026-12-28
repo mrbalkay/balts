@@ -41,8 +41,8 @@ public sealed class ToolSettings
 
     public EventAlerts EventAlerts { get; set; } = EventAlerts.Important;
 
-    /// <summary>Olay günlüğünün nereye kadar okunduğu; uygulama kapalıyken yazılanlar açılışta haber verilir.</summary>
-    public DateTimeOffset? EventsReadUntil { get; set; }
+    /// <summary>Her olay günlüğünün nereye kadar okunduğu; uygulama kapalıyken yazılanlar açılışta haber verilir.</summary>
+    public Dictionary<string, DateTimeOffset> EventsReadUntil { get; set; } = [];
 
     public List<QuickCommand> Commands { get; set; } = [];
 
@@ -64,6 +64,7 @@ public sealed class ToolSettings
             .DistinctBy(m => EndpointParser.Key(m.Address)).Take(MonitorTargets.Limit).ToList();
         Expiries = (Expiries ?? []).Select(e => ExpiryTargets.Parse(e, true)?.Name).OfType<string>().Distinct().Take(ExpiryTargets.Limit).ToList();
         ExpiryAlerts ??= [];
+        EventsReadUntil ??= [];
         Services = (Services ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxServices).ToList();
         if (!Enum.IsDefined(EventAlerts)) EventAlerts = EventAlerts.Important;
         MonitorIntervalSeconds = Math.Clamp(MonitorIntervalSeconds, 10, 3600);

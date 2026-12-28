@@ -13,6 +13,7 @@ public sealed class CalendarWatch : IDisposable
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(10) };
     private readonly MeetingReminder _reminder = new();
     private int _minute = -1;
+    private DateTime? _hiddenSince;
 
     public CalendarWatch(NotificationSettings settings, OutlookService outlook)
     {
@@ -39,12 +40,23 @@ public sealed class CalendarWatch : IDisposable
 
     public event Action<Meeting, string, string>? Reminder;
 
+    /// <summary>Ada tam ekran yüzünden gizliyken true döner; hatırlatmalar o zaman bekletilir.</summary>
+    public Func<bool>? IsIslandHidden { get; set; }
+
     public void Dispose() => _timer.Stop();
 
     private void Check(bool changed)
     {
         var now = DateTime.Now;
-        foreach (var (meeting, title, text) in _reminder.Due(Meetings ?? [], now, _settings.MeetingLead)) Reminder?.Invoke(meeting, title, text);
+        if (IsIslandHidden?.Invoke() == true)
+        {
+            _hiddenSince ??= now;
+        }
+        else
+        {
+            foreach (var (meeting, title, text) in _reminder.Due(Meetings ?? [], now, _settings.MeetingLead, _hiddenSince)) Reminder?.Invoke(meeting, title, text);
+            _hiddenSince = null;
+        }
         if (!changed && now.Minute == _minute) return;
         _minute = now.Minute;
         Changed?.Invoke();

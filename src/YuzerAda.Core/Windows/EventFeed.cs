@@ -34,8 +34,8 @@ public static class EventRules
         [("Microsoft-Windows-Resource-Exhaustion-Detector", 2004)] = "Bellek tükenmek üzere",
     };
 
-    /// <summary>Uyarı düzeyinde olsa da okunması gereken kayıt numaraları.</summary>
-    public static IReadOnlyList<int> WarningIds { get; } = [51, 52, 153, 157, 2004];
+    /// <summary>Düzeyi ne olursa olsun okunması gereken kayıt numaraları.</summary>
+    public static IReadOnlyList<int> ImportantIds { get; } = [.. Known.Keys.Select(k => k.Id).Distinct()];
 
     public static bool IsImportant(LogEvent e) => e.Level == 1 || Known.ContainsKey((e.Source, e.EventId));
 
@@ -52,6 +52,7 @@ public static class EventRules
 public sealed class EventFeed(TimeProvider time)
 {
     public const int Kept = 20;
+    private const int KeptImportant = 10;
     private static readonly TimeSpan Quiet = TimeSpan.FromMinutes(30);
 
     private readonly Dictionary<(string, int), DateTimeOffset> _told = [];
@@ -63,7 +64,10 @@ public sealed class EventFeed(TimeProvider time)
     public IReadOnlyList<(string Title, string Detail)> Announce(IReadOnlyList<LogEvent> events, EventAlerts alerts)
     {
         var problems = events.Where(EventRules.IsProblem).ToList();
-        _recent = [.. problems.Concat(_recent).OrderByDescending(e => e.At).Take(Kept)];
+        // Sık yinelenen hatalar önemli kayıtları listeden düşürmesin.
+        var all = problems.Concat(_recent).OrderByDescending(e => e.At).ToList();
+        var important = all.Where(EventRules.IsImportant).Take(KeptImportant).ToList();
+        _recent = [.. important.Concat(all.Except(important).Take(Kept - important.Count)).OrderByDescending(e => e.At)];
         if (alerts == EventAlerts.Off) return [];
 
         var now = time.GetUtcNow();

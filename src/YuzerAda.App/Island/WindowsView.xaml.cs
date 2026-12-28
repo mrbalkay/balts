@@ -18,7 +18,7 @@ public partial class WindowsView : UserControl
     private readonly WindowsWatch _watch;
     // Yazmaya başlanınca bir kez okunur; sekme kapanınca bırakılır.
     private IReadOnlyList<PaletteItem>? _installed;
-    private bool _loading;
+    private Task? _loading;
     private string? _shown;
 
     public WindowsView(IslandContext ctx)
@@ -99,7 +99,12 @@ public partial class WindowsView : UserControl
     {
         try
         {
-            var error = await Task.Run(() => CommandRunner.Run(command));
+            var (error, started) = await Task.Run(() => (CommandRunner.Run(command, out var ok), ok));
+            if (error is null && !started)
+            {
+                Say("Yönetici onayı verilmedi.", true);
+                return;
+            }
             Say(error ?? $"İstek gönderildi: {entry.Title}", error is not null);
             await Task.Delay(TimeSpan.FromSeconds(3));
             _watch.CheckNow();
@@ -140,10 +145,12 @@ public partial class WindowsView : UserControl
 
     private void OnBoxPress(object sender, MouseButtonEventArgs e) => TypingRequested?.Invoke();
 
-    private void OnKey(object sender, KeyEventArgs e)
+    private async void OnKey(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || string.IsNullOrWhiteSpace(Input.Text) || _installed is null) return;
+        if (e.Key != Key.Enter || string.IsNullOrWhiteSpace(Input.Text)) return;
         e.Handled = true;
+        await LoadAsync();
+        if (_installed is null) return; // Okunamadı; nedeni yazıldı.
         if (Matches() is [var first, ..]) Add(first.Id);
         else Say("Bu adla bir hizmet bulunamadı.", true);
     }
@@ -157,27 +164,37 @@ public partial class WindowsView : UserControl
         return [.. exact.Concat(PaletteSearch.Find(_installed, text, [], MaxSuggestions)).DistinctBy(i => i.Id).Take(MaxSuggestions)];
     }
 
-    private async void OnTextChanged(object sender, TextChangedEventArgs e)
+    /// <summary>Kurulu hizmetleri bir kez okur; okuma sürüyorsa onu bekler.</summary>
+    private async Task LoadAsync()
     {
-        Hint.Visibility = Input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Say("", false);
-        if (_installed is null && !_loading && Input.Text.Length > 0)
+        if (_installed is not null) return;
+        _loading ??= ReadAsync();
+        await _loading;
+
+        async Task ReadAsync()
         {
-            _loading = true;
+            await Task.Yield(); // _loading atanmadan bitmesin.
             try
             {
                 _installed = await Task.Run(() => WindowsServices.All().Select(s => new PaletteItem(s.Name, s.Title, s.Name, PaletteKind.Command, s.Name)).ToList());
             }
-            catch (Exception ex)
+            catch (Exception e)
             {
-                Log.Error("Hizmetler okunamadı", ex);
+                Log.Error("Hizmetler okunamadı", e);
                 Say("Hizmetler okunamadı.", true);
             }
             finally
             {
-                _loading = false;
+                _loading = null;
             }
         }
+    }
+
+    private async void OnTextChanged(object sender, TextChangedEventArgs e)
+    {
+        Hint.Visibility = Input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Say("", false);
+        if (Input.Text.Length > 0) await LoadAsync();
         Suggestions.Children.Clear();
         foreach (var item in Matches())
         {

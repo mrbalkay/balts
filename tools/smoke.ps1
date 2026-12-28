@@ -44,13 +44,14 @@ $settings = @{ Theme = "Dark"; Opacity = 0.9; Notes = "Süt al`nİlaçları unut
    City = "İstanbul, Türkiye"; Latitude = 41.01; Longitude = 28.97
    Shelf = @("C:\Windows\notepad.exe", "C:\yok\kayip.txt"); MoreNotes = @("İkinci sayfa"); Island = @{ PomodoroWork = 1; PomodoroBreak = 2 }; Apps = @(@{ Name = "Not Defteri"; Target = "C:\Windows\notepad.exe" })
    Widgets = @("Clock", "System", "Weather", "Notes", "Todo" | ForEach-Object { @{ Kind = $_; Visible = $true } })
+   Tools = @{ EventAlerts = "Off" } # Makinenin gerçek hizmet hataları denetimlerin arasına girmesin; 5. bölüm açık dener.
 }
 if ($Part -eq 4) {
   # Araçlar denemesi: yerelde bir web sunucusu izlenir; ping, kapı ve site olarak üç ayrı yoldan.
   $site = Join-Path $env:TEMP "yuzerada-site"; New-Item -ItemType Directory -Force $site | Out-Null
   function StartSite { Start-Process python -PassThru -WindowStyle Hidden -RedirectStandardError (Join-Path $site "istek-$([guid]::NewGuid()).txt") -ArgumentList "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", $site }
   $web = StartSite; Start-Sleep 2
-  $settings.Tools = @{ MonitorIntervalSeconds = 10
+  $settings.Tools = @{ EventAlerts = "Off"; MonitorIntervalSeconds = 10
     Monitors = @(@{ Name = "Yerel"; Address = "127.0.0.1" }, @{ Name = "Site"; Address = "http://127.0.0.1:8765/" }, @{ Name = "Kapi"; Address = "127.0.0.1:8765" })
     Commands = @(@{ Name = "Deneme Defteri"; Target = "C:\Windows\notepad.exe"; Arguments = ""; Admin = $false })
     Hotkeys = @{ "tab:tools" = "Ctrl+Alt+T" } }
@@ -125,6 +126,7 @@ function PressButton($name) {
 }
 function MaxWidth($quarters) { $h = 0; foreach ($i in 1..$quarters) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }; $h }
 function Tab($i) { Click ($mid - 176 + 35 * $i) 33; Start-Sleep -Milliseconds 600 }
+function Hover { [Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1 }
 function Away { [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1 }
 # Widget gerçekten en üstte görünen pencere mi? (Duvar kâğıdının altında kalan da "görünür" sayılır.)
 function OnTop($kind) {
@@ -515,7 +517,6 @@ Stop-Process -Id $fake.Id
 }
 elseif ($Part -eq 4) {
 function Saved { Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json }
-function Hover { [Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1 }
 # Yazı kutusunun içeriği (ekran okuyucuların okuduğu değer).
 function Value($name) {
   $c = New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ProcessIdProperty), $p.Id), (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $name)
@@ -682,7 +683,13 @@ Check "sertifika ve alan adı süreleri okunuyor" ($t -match "SSL \d+ gün · Al
 PressButton "Süresi izlenecek adres"; [System.Windows.Forms.SendKeys]::SendWait("expired.badssl.com{ENTER}")
 $t = WaitText 40 "SSL \d+ gün önce bitti"; Shot "22b-suresi-dolan"
 Check "süresi dolmuş sertifika görülüyor" ($t -match "SSL \d+ gün önce bitti")
-Check "bitiş haberi yinelenmesin diye kaydediliyor" ([string](((Saved).Tools.ExpiryAlerts) | ConvertTo-Json) -match "expired.badssl.com")
+Check "görülmeyen bitiş haberi söylendi sayılmıyor" ([string](((Saved).Tools.ExpiryAlerts) | ConvertTo-Json) -notmatch "expired.badssl.com")
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Away; Start-Sleep 9
+$seen = WaitMessage 10 "expired.badssl.com"; Shot "22c-sure-haberi"
+Check "bitiş haberi tıklanana kadar adada kalıyor" ($seen -match "Süre takibi" -and $seen -match "expired.badssl.com")
+Click $mid 26; Start-Sleep 2; $t = Texts; Shot "22d-haberden-sureler"
+Check "habere tıklayınca süreler açılıyor" ($t -match "Süresi izlenecek adres" -or $t -match "SSL \d+ gün önce bitti")
+Check "görülen bitiş haberi yinelenmesin diye kaydediliyor" ([string](((Saved).Tools.ExpiryAlerts) | ConvertTo-Json) -match "expired.badssl.com")
 PressButton "Süreyi kaldır: expired.badssl.com"; Start-Sleep 1
 Check "süre listeden kaldırılıyor" (@((Saved).Tools.Expiries).Count -eq 2)
 

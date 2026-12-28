@@ -60,18 +60,20 @@ public sealed class MeetingReminder
     private static readonly TimeSpan StartWindow = TimeSpan.FromMinutes(2);
     private readonly HashSet<(string Id, DateTime Start, bool AtStart)> _told = [];
 
-    public IReadOnlyList<(Meeting Meeting, string Title, string Text)> Due(IEnumerable<Meeting> meetings, DateTime now, int leadMinutes)
+    /// <param name="hiddenSince">Ada tam ekran yüzünden gizliydiyse gizlendiği an: o sırada başlayan ve süren randevu da söylenir.</param>
+    public IReadOnlyList<(Meeting Meeting, string Title, string Text)> Due(IEnumerable<Meeting> meetings, DateTime now, int leadMinutes, DateTime? hiddenSince = null)
     {
         if (leadMinutes <= 0) return [];
         List<(Meeting, string, string)> due = [];
-        foreach (var m in Agenda.Upcoming(meetings, now).Where(m => !m.AllDay))
+        foreach (var m in meetings.Where(m => !m.AllDay && (m.End > now || m.Start == m.End))
+            .DistinctBy(m => (m.Title, m.Start, m.End)).OrderBy(m => m.Start).ThenBy(m => m.End))
         {
             var left = m.Start - now;
             var atStart = left <= TimeSpan.Zero;
-            if (atStart ? -left >= StartWindow : left > TimeSpan.FromMinutes(leadMinutes)) continue;
+            if (atStart ? -left >= StartWindow && !(m.Start >= hiddenSince && m.End > now) : left > TimeSpan.FromMinutes(leadMinutes)) continue;
             if (!_told.Add((m.Id, m.Start, atStart))) continue;
             var place = string.IsNullOrWhiteSpace(m.Location) ? "" : $" · {m.Location.Trim()}";
-            due.Add((m, m.Title, $"{(atStart ? "şimdi başlıyor" : Agenda.Span(left) + " sonra")} · {Agenda.Clock(m.Start)}{place}"));
+            due.Add((m, m.Title, $"{(-left >= StartWindow ? Agenda.Span(-left) + " önce başladı" : atStart ? "şimdi başlıyor" : Agenda.Span(left) + " sonra")} · {Agenda.Clock(m.Start)}{place}"));
         }
         _told.RemoveWhere(t => t.Start < now.AddDays(-1));
         return due;

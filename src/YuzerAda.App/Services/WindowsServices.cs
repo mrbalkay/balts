@@ -54,7 +54,7 @@ internal static class WindowsServices
     /// <summary>Hizmeti yönetici olarak başlatan komut.</summary>
     public static QuickCommand StartCommand(ServiceEntry service) => new()
     {
-        Name = service.Title, Target = "sc.exe", Arguments = $"start \"{service.Name}\"", Admin = true,
+        Name = service.Title, Target = "sc.exe", Arguments = $"{(service.State == ServiceState.Paused ? "continue" : "start")} \"{service.Name}\"", Admin = true,
     };
 
     /// <summary>Hizmeti ve ona bağlı olanları yönetici olarak yeniden başlatan komut.</summary>
@@ -64,9 +64,9 @@ internal static class WindowsServices
         Arguments = $"-NoProfile -WindowStyle Hidden -Command \"Restart-Service -Force -Name '{service.Name.Replace("'", "''")}'\"", Admin = true,
     };
 
-    /// <summary>Ad komut satırına yazılacak; tırnak ya da denetim karakteri taşıyan ad (olağan değildir) çalıştırılmaz.</summary>
+    /// <summary>Ad komut satırına yazılacak; tırnak, % ya da denetim karakteri taşıyan ad (olağan değildir) çalıştırılmaz.</summary>
     public static bool CanControl(ServiceEntry service) =>
-        service.State != ServiceState.Missing && service.Name.All(c => c is not ('"' or '\\' or '`' or '$' or '’' or '‘' or '‚' or '‛') && !char.IsControl(c));
+        service.State != ServiceState.Missing && service.Name.All(c => c is not ('"' or '\\' or '%' or '’' or '‘' or '‚' or '‛') && !char.IsControl(c));
 
     [StructLayout(LayoutKind.Sequential)]
     private struct ServiceStatus

@@ -63,6 +63,38 @@ public class WindowsWatchTests
         Assert.Equal("Durdu · 12 dk", ServiceBoard.Status(board.Entries[0], _time.GetUtcNow()));
     }
 
+    [Fact]
+    public void Service_StartingAfterTheFirstReading_IsNotARecovery()
+    {
+        var board = new ServiceBoard(_time);
+        board.Update([Spooler(ServiceState.Stopped)]); // oturum açılışında henüz başlamamış, gecikmeli hizmet
+        Assert.Empty(board.Update([Spooler(ServiceState.Running)]));
+        Assert.Equal(0, board.DownCount);
+        Assert.Single(board.Update([Spooler(ServiceState.Stopped)]));
+    }
+
+    [Fact]
+    public void ManyServices_BecomeOneMessagePerDirection()
+    {
+        var board = new ServiceBoard(_time);
+        ServiceReading[] Read(ServiceState a, ServiceState b, ServiceState c) => [new("a", "SQL", a), new("b", "IIS", b), new("c", "DNS", c)];
+        board.Update(Read(ServiceState.Running, ServiceState.Running, ServiceState.Running));
+        board.Update(Read(ServiceState.Running, ServiceState.Running, ServiceState.Stopped));
+        var news = ServiceBoard.Announce(board.Update(Read(ServiceState.Stopped, ServiceState.Stopped, ServiceState.Running)));
+        Assert.Equal([("2 hizmet durdu", "SQL, IIS"), ("DNS yeniden çalışıyor", "1 dk'dan kısa durmuştu")], news.Select(n => (n.Title, n.Title.StartsWith("DNS") ? "1 dk'dan kısa durmuştu" : n.Detail)));
+        Assert.Equal("Windows hizmeti", ServiceBoard.Announce(board.Update(Read(ServiceState.Stopped, ServiceState.Stopped, ServiceState.Stopped))).Single().Detail);
+        Assert.Empty(ServiceBoard.Announce([]));
+    }
+
+    [Fact]
+    public void Recent_KeepsImportantOnes_AmongTheNoise()
+    {
+        var feed = new EventFeed(_time);
+        feed.Announce([Event("disk", 7), .. Enumerable.Range(1, 40).Select(i => Event("Schannel", i, minutes: i))], EventAlerts.Off);
+        Assert.Equal(EventFeed.Kept, feed.Recent.Count);
+        Assert.Equal((40, 7), (feed.Recent[0].EventId, feed.Recent[^1].EventId));
+    }
+
     private LogEvent Event(string source, int id, int level = 2, string message = "Ayrıntı.\r\nİkinci satır", int minutes = 0, string log = "System") =>
         new(log, _time.GetUtcNow().AddMinutes(minutes), source, id, level, message);
 

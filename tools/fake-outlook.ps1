@@ -26,7 +26,8 @@ using System; using System.IO; using System.Linq; using System.Runtime.InteropSe
   public object Restrict(string f) { File.WriteAllText(Fake.Dir + "\\filter.txt", f + " " + Sorted + " " + IncludeRecurrences); var x = new FakeItems(); if (File.Exists(Fake.Dir + "\\meetings.txt")) x.l = File.ReadAllLines(Fake.Dir + "\\meetings.txt"); return x; }
   public object GetFirst() { i = 0; return GetNext(); } public object GetNext() { return i < l.Length ? new FakeMeeting { P = l[i++].Split('|') } : null; } }
 [ComVisible(true), ClassInterface(ClassInterfaceType.AutoDispatch)] public class FakeCalendar { public object Items { get { return new FakeItems(); } } }
-[ComVisible(true), ClassInterface(ClassInterfaceType.AutoDispatch)] public class FakePattern { public string Id; public object GetOccurrence(DateTime d) { return new FakeItem { Id = Id + "@" + d.ToString("HH:mm") }; } }
+[ComVisible(true), ClassInterface(ClassInterfaceType.AutoDispatch)] public class FakeExceptions { public int Count { get { return 0; } } }
+[ComVisible(true), ClassInterface(ClassInterfaceType.AutoDispatch)] public class FakePattern { public string Id; public object Exceptions { get { return new FakeExceptions(); } } public object GetOccurrence(DateTime d) { return new FakeItem { Id = Id + "@" + d.ToString("HH:mm") }; } }
 [ComVisible(true), ClassInterface(ClassInterfaceType.AutoDispatch)] public class FakeSession { public object GetDefaultFolder(int n) { if (n != 9) throw new ArgumentException(); return new FakeCalendar(); } public object Stores { get { return new FakeStores(); } }
   public object GetItemFromID(string id, [Optional] object store) { return new FakeItem { Id = (store is string ? store + "/" : "") + id }; } }
 [ComVisible(true), ClassInterface(ClassInterfaceType.AutoDispatch)] public class FakeApp { public object Session { get { return new FakeSession(); } } }

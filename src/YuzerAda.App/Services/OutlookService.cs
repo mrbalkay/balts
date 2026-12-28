@@ -59,15 +59,11 @@ public sealed class OutlookService : IDisposable
             var used = new List<object>();
             try
             {
-                if (Connect() is not { } app) return;
+                if (Connect(start: true) is not { } app) return;
                 used.Add(app);
                 dynamic session = Use(used, ((dynamic)app).Session);
                 dynamic item = Use(used, store is null ? session.GetItemFromID(id) : session.GetItemFromID(id, store));
-                if (occurrence is { } day)
-                {
-                    dynamic pattern = Use(used, item.GetRecurrencePattern());
-                    item = Use(used, pattern.GetOccurrence(day));
-                }
+                if (occurrence is { } start) item = FindOccurrence(used, item, start) ?? item;
                 item.Display();
             }
             catch (Exception e)
@@ -81,6 +77,31 @@ public sealed class OutlookService : IDisposable
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
+    }
+
+    /// <summary>Dizinin o saatteki örneği; bulunamazsa null (o zaman dizinin kendisi açılır).</summary>
+    private static object? FindOccurrence(List<object> used, dynamic series, DateTime start)
+    {
+        dynamic pattern = Use(used, series.GetRecurrencePattern());
+        // Saati değiştirilmiş örnekler dizinin kuralında değil, ayrı bir listededir.
+        try
+        {
+            dynamic exceptions = Use(used, pattern.Exceptions);
+            int count = exceptions.Count;
+            for (var i = 1; i <= count; i++)
+            {
+                dynamic exception = Use(used, exceptions.Item(i));
+                if ((bool)exception.Deleted) continue;
+                dynamic moved = Use(used, exception.AppointmentItem);
+                if ((DateTime)moved.Start == start) return moved;
+            }
+        }
+        catch (Exception e) when (!IsBusy(e))
+        {
+            // Bozuk bir örnek ötekinin açılmasını engellemesin.
+        }
+        try { return Use(used, pattern.GetOccurrence(start)); }
+        catch (Exception e) when (!IsBusy(e)) { return null; }
     }
 
     private void Run()
@@ -215,12 +236,13 @@ public sealed class OutlookService : IDisposable
         return mails;
     }
 
-    private static object? Connect()
+    /// <param name="start">Kullanıcı bir öğeye tıkladıysa kapalı Outlook açılır; arka plandaki okuma onu asla açmaz.</param>
+    private static object? Connect(bool start = false)
     {
         if (NativeMethods.CLSIDFromProgID("Outlook.Application", out var clsid) != 0) return null; // Klasik Outlook kurulu değil.
         if (NativeMethods.GetActiveObject(clsid, 0, out var app) == 0) return app;
         // Outlook kendini ancak bir kez arka plana geçince kaydeder. Penceresi açıksa oluşturma isteği o kopyaya bağlanır.
-        return HasWindow("OUTLOOK") ? Activator.CreateInstance(Type.GetTypeFromCLSID(clsid)!) : null;
+        return start || HasWindow("OUTLOOK") ? Activator.CreateInstance(Type.GetTypeFromCLSID(clsid)!) : null;
     }
 
     private static bool IsRunning(string name) => Any(name, _ => true);

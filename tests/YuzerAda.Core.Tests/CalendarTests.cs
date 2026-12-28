@@ -63,6 +63,25 @@ public class CalendarTests
     }
 
     [Fact]
+    public void Reminder_ZeroLengthMeeting_IsAlsoToldAtItsStart()
+    {
+        var reminder = new MeetingReminder();
+        var meeting = At(0, 0);
+        Assert.StartsWith("şimdi başlıyor", Assert.Single(reminder.Due([meeting], Now.AddSeconds(5), 10)).Text);
+        Assert.Empty(reminder.Due([meeting], Now.AddSeconds(15), 10));
+        Assert.Empty(new MeetingReminder().Due([meeting], Now.AddMinutes(2), 10));
+    }
+
+    [Fact]
+    public void Reminder_AfterFullScreen_TellsWhatStartedMeanwhile()
+    {
+        var hidden = Now.AddMinutes(-20);
+        Assert.StartsWith("6 dk önce başladı", Assert.Single(new MeetingReminder().Due([At(-6)], Now, 10, hidden)).Text);
+        Assert.Empty(new MeetingReminder().Due([At(-30, 60)], Now, 10, hidden)); // gizlenmeden önce başlamış
+        Assert.Empty(new MeetingReminder().Due([At(-19, 10)], Now, 10, hidden)); // bitmiş
+    }
+
+    [Fact]
     public void Reminder_FollowsAMovedMeeting()
     {
         var reminder = new MeetingReminder();

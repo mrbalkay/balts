@@ -67,7 +67,23 @@ public class ExpiryTests
     [InlineData("Expiration Date: 2027/03/05 10:00:00", "2027-03-05")]
     [InlineData("expires............: 5.3.2027 10:12:13", "2027-03-05")] // .fi: gün önce yazılır
     public void Whois_ReadsExpiry(string text, string expected) =>
-        Assert.Equal(expected, DomainRecords.WhoisExpiry(text)?.UtcDateTime.ToString("yyyy-MM-dd"));
+        Assert.Equal(expected, DomainRecords.WhoisExpiry(text)?.ToString("yyyy-MM-dd"));
+
+    [Fact]
+    public void Whois_WithoutATime_LastsUntilTheEveningOfThatDay()
+    {
+        var at = DomainRecords.WhoisExpiry("Expires on..............: 2027-Sep-30.")!.Value;
+        var morning = new DateTimeOffset(at.Date.AddHours(9), at.Offset);
+        Assert.Equal(0, ExpiryRules.Threshold(at, morning));
+        Assert.Equal(-1, ExpiryRules.Threshold(at, morning.AddDays(1)));
+    }
+
+    [Theory]
+    [InlineData("Registry Expiry Date: 2027-08-13T04:05:00Z", "2027-08-13T04:05:00Z")]
+    [InlineData("paid-till: 2027-03-05T21:00:00+03:00", "2027-03-05T18:00:00Z")]
+    [InlineData("Expiration Date: 2027/03/05 10:00:00", "2027-03-05T10:00:00Z")]
+    [InlineData("Expiry date: 2027-03-05 10:00:00 UTC", "2027-03-05T10:00:00Z")]
+    public void Whois_ReadsTheTime(string text, string expected) => Assert.Equal(DateTimeOffset.Parse(expected), DomainRecords.WhoisExpiry(text));
 
     [Theory]
     [InlineData("")]

@@ -21,7 +21,8 @@ public sealed class ExpiryWatch : IDisposable
     private const int MaxAnswer = 256 * 1024;
     private static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan Interval = TimeSpan.FromHours(12);
-    private static readonly TimeSpan RetryInterval = TimeSpan.FromHours(1); // Bir kısmı yanıt vermediyse.
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromHours(1); // Bir kısmı yanıt vermediyse yalnızca onlar için.
+    private const int MaxRetries = 3;
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(12);
 
     private readonly ToolSettings _settings;
@@ -31,12 +32,16 @@ public sealed class ExpiryWatch : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Dictionary<ExpiryTarget, ExpiryResult> _results = [];
     private string? _rdapList;
+    private readonly HashSet<ExpiryTarget> _failed = []; // Geçici bir nedenle öğrenilemeyenler.
+    private readonly Dictionary<string, int> _told;
+    private int _retries;
     private bool _again;
 
     public ExpiryWatch(ToolSettings settings, HttpClient http, Action save)
     {
         (_settings, _http, _save) = (settings, http, save);
-        _timer.Tick += (_, _) => CheckNow();
+        _told = new(settings.ExpiryAlerts);
+        _timer.Tick += (_, _) => Check(onlyFailed: _retries > 0);
     }
 
     public IReadOnlyList<ExpiryTarget> Targets => ExpiryTargets.Build(_settings);
@@ -48,8 +53,11 @@ public sealed class ExpiryWatch : IDisposable
 
     public event Action? Changed;
 
-    /// <summary>Bir sürenin bitişi yaklaştı ya da geçti.</summary>
-    public event Action<string, string>? Alert;
+    /// <summary>
+    /// Bir sürenin bitişi yaklaştı ya da geçti: başlık, ayrıntı ve kullanıcı görünce çağrılacak eylem. Çağrılana kadar
+    /// söylendi sayılmaz; uygulama yeniden açılınca bir daha haber verilir.
+    /// </summary>
+    public event Action<string, string, Action>? Alert;
 
     public void Start() => _timer.Start();
 
@@ -60,7 +68,9 @@ public sealed class ExpiryWatch : IDisposable
     }
 
     /// <summary>Hepsini yeniden denetler. Denetim sürerken çağrılırsa bitince bir kez daha yapılır.</summary>
-    public async void CheckNow()
+    public void CheckNow() => Check(onlyFailed: false);
+
+    private async void Check(bool onlyFailed)
     {
         if (_stop.IsCancellationRequested) return;
         _again = true;
@@ -71,8 +81,11 @@ public sealed class ExpiryWatch : IDisposable
             while (_again && !_stop.IsCancellationRequested)
             {
                 _again = false;
-                await CheckAsync(Targets);
+                await CheckAsync(onlyFailed);
+                onlyFailed = false;
             }
+            // Hiç yanıt alınamayan adres (kapalı 43. port gibi) sonsuza dek her saat denenmesin.
+            _retries = _failed.Count > 0 && _retries < MaxRetries ? _retries + 1 : 0;
         }
         catch (OperationCanceledException)
         {
@@ -85,24 +98,28 @@ public sealed class ExpiryWatch : IDisposable
         finally
         {
             IsBusy = false;
-            _timer.Interval = _results.Values.Any(r => r.CertificateError is not null || r.DomainError is not null) ? RetryInterval : Interval;
+            _timer.Interval = _retries > 0 ? RetryInterval : Interval;
             Changed?.Invoke();
         }
     }
 
-    private async Task CheckAsync(IReadOnlyList<ExpiryTarget> targets)
+    private async Task CheckAsync(bool onlyFailed)
     {
+        var targets = Targets;
+        _failed.IntersectWith(targets);
         foreach (var gone in _results.Keys.Except(targets).ToList()) _results.Remove(gone);
         Changed?.Invoke();
         // Aynı alan adındaki adresler için kayıt kuruluşuna bir kez sorulur; kuruluşlar sık soranı engeller.
-        Dictionary<string, Task<(DateTimeOffset? At, string? Error)>> domains = [];
-        foreach (var target in targets)
+        Dictionary<string, Task<Answer>> domains = [];
+        foreach (var target in onlyFailed ? [.. _failed] : targets)
         {
             var certificate = Task.Run(() => CertificateAsync(target, _stop.Token));
-            Task<(DateTimeOffset? At, string? Error)>? domain = null;
+            Task<Answer>? domain = null;
             if (target.Domain is { } name && !domains.TryGetValue(name, out domain)) domains[name] = domain = Task.Run(() => DomainAsync(name, _stop.Token));
-            var (cert, certError) = await certificate;
-            var (at, error) = domain is null ? (null, null) : await domain;
+            var (cert, certError, certRetry) = await certificate;
+            var (at, error, domainRetry) = domain is null ? new Answer(null, null) : await domain;
+            if (certRetry || domainRetry) _failed.Add(target);
+            else _failed.Remove(target);
             // Bu kez öğrenilemeyen tarih, öğrenilmiş olanı silmez.
             var old = _results.GetValueOrDefault(target);
             _results[target] = new ExpiryResult(cert ?? old?.Certificate, cert is null && old?.Certificate is not null ? null : certError,
@@ -115,13 +132,22 @@ public sealed class ExpiryWatch : IDisposable
             r.Value.Certificate is { } c ? new(ExpiryKind.Certificate, r.Key.Name, c) : null,
             r.Value.Domain is { } d ? new(ExpiryKind.Domain, r.Key.Domain!, d) : null,
         }).OfType<ExpiryDate>().Distinct();
-        var news = ExpiryRules.Announce(dates, _settings.ExpiryAlerts, DateTimeOffset.Now);
-        if (news.Count == 0) return;
-        _save();
-        foreach (var (title, detail) in news) Alert?.Invoke(title, detail);
+        var news = ExpiryRules.Announce(dates, _told, DateTimeOffset.Now);
+        var told = new Dictionary<string, int>(_told);
+        foreach (var (title, detail) in news)
+        {
+            Alert?.Invoke(title, detail, () =>
+            {
+                _settings.ExpiryAlerts = told;
+                _save();
+            });
+        }
     }
 
-    private static async Task<(DateTimeOffset? At, string? Error)> CertificateAsync(ExpiryTarget target, CancellationToken stop)
+    /// <param name="Retry">Neden geçici olabilir; yeniden denemeye değer.</param>
+    private sealed record Answer(DateTimeOffset? At, string? Error, bool Retry = false);
+
+    private static async Task<Answer> CertificateAsync(ExpiryTarget target, CancellationToken stop)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(Limit);
@@ -133,16 +159,16 @@ public sealed class ExpiryWatch : IDisposable
             // Yalnızca bitiş tarihi okunur ve bağlantı kapatılır; süresi geçmiş ya da kendinden imzalı sertifika da okunabilmelidir.
             await using var tls = new SslStream(client.GetStream(), false, (_, _, _, _) => true);
             await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = host }, limit.Token);
-            if (tls.RemoteCertificate is not { } certificate) return (null, "sertifika yok");
+            if (tls.RemoteCertificate is not { } certificate) return new(null, "sertifika yok");
             using var full = new System.Security.Cryptography.X509Certificates.X509Certificate2(certificate);
-            return (new DateTimeOffset(full.NotAfter), null);
+            return new(new DateTimeOffset(full.NotAfter), null);
         }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { return (null, "yanıt vermedi"); }
-        catch (SocketException e) { return (null, e.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData ? "ad çözülemedi" : "bağlanılamadı"); }
-        catch (Exception e) when (e is AuthenticationException or IOException) { return (null, "okunamadı"); }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { return new(null, "yanıt vermedi", true); }
+        catch (SocketException e) { return new(null, e.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData ? "ad çözülemedi" : "bağlanılamadı", true); }
+        catch (Exception e) when (e is AuthenticationException or IOException) { return new(null, "okunamadı", true); }
     }
 
-    private async Task<(DateTimeOffset? At, string? Error)> DomainAsync(string domain, CancellationToken stop)
+    private async Task<Answer> DomainAsync(string domain, CancellationToken stop)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(Limit * 2);
@@ -152,21 +178,21 @@ public sealed class ExpiryWatch : IDisposable
             if (DomainRecords.RdapUrl(_rdapList, domain) is { } url)
             {
                 using var response = await _http.GetAsync(url, limit.Token);
-                if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return (null, "kayıtlı değil");
-                if (response.IsSuccessStatusCode && DomainRecords.RdapExpiry(await response.Content.ReadAsStringAsync(limit.Token)) is { } at) return (at, null);
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new(null, "kayıtlı değil");
+                if (response.IsSuccessStatusCode && DomainRecords.RdapExpiry(await response.Content.ReadAsStringAsync(limit.Token)) is { } at) return new(at, null);
             }
         }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { return (null, "yanıt vermedi"); }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { return new(null, "yanıt vermedi", true); }
         catch (HttpRequestException) { /* WHOIS denenir. */ }
 
         try
         {
             var server = DomainRecords.WhoisServer(await WhoisAsync(RootWhois, domain[(domain.LastIndexOf('.') + 1)..], limit.Token));
-            if (server is null) return (null, "sorgulanamıyor");
-            return DomainRecords.WhoisExpiry(await WhoisAsync(server, domain, limit.Token)) is { } at ? (at, null) : (null, "tarihi açıklanmıyor");
+            if (server is null) return new(null, "sorgulanamıyor");
+            return DomainRecords.WhoisExpiry(await WhoisAsync(server, domain, limit.Token)) is { } at ? new(at, null) : new(null, "tarihi açıklanmıyor");
         }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { return (null, "yanıt vermedi"); }
-        catch (Exception e) when (e is SocketException or IOException) { return (null, "sorgulanamadı (43. port)"); }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { return new(null, "yanıt vermedi", true); }
+        catch (Exception e) when (e is SocketException or IOException) { return new(null, "sorgulanamadı (43. port)", true); }
     }
 
     private static async Task<string> WhoisAsync(string server, string query, CancellationToken ct)

@@ -87,7 +87,7 @@ public partial class App : Application
         var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System), _calendar);
         _servers = new ServerWatch(settings.Tools);
         _expiry = new ExpiryWatch(settings.Tools, _http, Save);
-        _windows = new WindowsWatch(settings.Tools);
+        _windows = new WindowsWatch(settings.Tools, Save);
         var context = new IslandContext(settings, SaveFromIsland, state, timer, new Pomodoro(timer), media, _volume, _notifications, _clipboard, widgets,
             _servers, _expiry, _windows, _calendar, _http);
         var island = new IslandWindow(context, _monitors);
@@ -118,10 +118,16 @@ public partial class App : Application
             foreach (var (title, detail) in MonitorText.Announce(events)) island.ShowMessage(new IslandMessage("Sunucu izleme", title, detail));
         };
         _servers.Start();
-        _expiry.Alert += (title, detail) => island.ShowMessage(new IslandMessage("Süre takibi", title, detail, Dismissed: () => island.OpenTools(ToolsSection.Expiry)));
+        // Günler sürecek bir haber beş saniyede kaybolmasın: tıklanana kadar kalır.
+        _expiry.Alert += (title, detail, seen) => island.ShowMessage(new IslandMessage("Süre takibi", title, detail, Sticky: true, Dismissed: () =>
+        {
+            seen();
+            island.OpenTools(ToolsSection.Expiry);
+        }));
         _expiry.Start();
         _windows.Alert += (source, title, detail) => island.ShowMessage(new IslandMessage(source, title, detail, Dismissed: () => island.OpenTools(ToolsSection.Windows)));
         _windows.Start();
+        _calendar.IsIslandHidden = () => island.IsHiddenByFullscreen;
         _calendar.Reminder += (meeting, title, text) => island.ShowMessage(new IslandMessage("Takvim", title, text, Dismissed: () => OutlookService.Open(meeting)));
         _hotkeys = new GlobalHotkeys();
         _commands = new AppCommands(context, island, _monitors, _hotkeys, Save);

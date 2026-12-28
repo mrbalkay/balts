@@ -41,8 +41,13 @@ public static partial class DomainRecords
     {
         foreach (Match m in ExpiryLine().Matches(text))
         {
-            if (DateTime.TryParseExact(m.Groups[1].Value.TrimEnd('.'), Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
-                return new DateTimeOffset(at, TimeSpan.Zero);
+            if (!DateTime.TryParseExact(m.Groups[1].Value.TrimEnd('.'), Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) continue;
+            if (DateTimeOffset.TryParse($"{day:yyyy-MM-dd} {m.Groups[2].Value} {m.Groups[3].Value}", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) && m.Groups[2].Success)
+                return at;
+            // Yalnız gün yazıyorsa süre o günün akşamı biter; yoksa alan adı son gününün sabahında bitmiş görünürdü.
+            // 23:59 değildir: yaz saati farkı onu ertesi güne taşırdı.
+            var evening = day.AddHours(22.5);
+            return new DateTimeOffset(evening, TimeZoneInfo.Local.GetUtcOffset(evening));
         }
         return null;
     }
@@ -63,8 +68,7 @@ public static partial class DomainRecords
     [GeneratedRegex(@"^[ \t]*whois:[ \t]*(\S+)[ \t]*\r?$", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex ServerLine();
 
-    // Saat kısmı alınmaz; gün yeter.
-    [GeneratedRegex(@"^[ \t]*(?:registry expiry date|registrar registration expiration date|expir(?:es|es on|es at|y|y date|e date|ation|ation date|ation time)|paid-till|renewal date|validity)[ \t.]*:[ \t]*([0-9A-Za-z./-]+?)(?:T[0-9:.]+\S*)?(?:[ \t].*)?\r?$",
+    [GeneratedRegex(@"^[ \t]*(?:registry expiry date|registrar registration expiration date|expir(?:es|es on|es at|y|y date|e date|ation|ation date|ation time)|paid-till|renewal date|validity)[ \t.]*:[ \t]*([0-9A-Za-z./-]+?)(?:[T \t]+([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)(?:\.[0-9]+)?[ \t]*(Z\b|[+-][0-9]{2}:?[0-9]{2})?.*|[ \t].*)?\r?$",
         RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex ExpiryLine();
 }

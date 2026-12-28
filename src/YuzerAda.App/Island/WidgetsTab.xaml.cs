@@ -21,6 +21,7 @@ public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private Border? _card;
     private (WidgetKind Kind, Point At)? _pressed;
     private bool _dragging;
+    private HashSet<WidgetKind>? _inside;
 
     public WidgetsTab(WidgetManager widgets, Func<bool> isPointerOverIsland)
     {
@@ -60,6 +61,10 @@ public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private void Rebuild()
     {
         var kinds = WidgetManager.Names;
+        // Adaya yeni bırakılan widget, öncekinin yerine açılır.
+        var inside = kinds.Select(k => k.Kind).Where(k => !_widgets.IsOnDesktop(k)).ToHashSet();
+        if (_inside is not null && inside.Except(_inside).ToList() is [var came] && came != _selected) (_selected, _content) = (came, null);
+        _inside = inside;
         if (_selected is { } s && _widgets.IsOnDesktop(s)) _selected = null;
         if (_selected is null)
         {
