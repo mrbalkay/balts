@@ -43,6 +43,9 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
     `https://site.com` (web). Ad vermek için `Yazıcı = 192.168.1.50` yazın. Adresler arka planda 30 saniyede bir
     yoklanır (sıklık tepsi menüsünden değişir). Art arda iki yoklama yanıtsız kalırsa ada haber verir, dar adada
     kırmızı sayı durur; sunucu dönünce yine haber verir. En çok 30 adres izlenir.
+    Satıra tıklayınca sunucunun **web arayüzü** tarayıcıda açılır: site adresi doğrudan, diğerlerinde yazdığınız port,
+    443, 80 ve sık kullanılan yönetim portları denenip yanıt veren açılır. Arayüzü başka bir porttaysa adresi
+    `sunucu:9000` gibi portuyla ekleyin. Sağ tık adresi kopyalar.
   - **Ağ:** Ping, DNS, port denetimi (`sunucu:80,443`; port yazılmazsa sık kullanılanlar), yol izleme, bu
     bilgisayarın IP bilgisi ve dış IP. Sonuç tek tıkla kopyalanır.
   - **Komutlar:** Hizmetler, Olay Görüntüleyicisi, Görev Yöneticisi, Aygıt Yöneticisi gibi 22 yönetim aracı hazır

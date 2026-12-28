@@ -26,7 +26,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private const string Busy = "Çalışıyor…";
     private const string CopyGlyph = "\uE8C8";
     private const string DoneGlyph = "\uE73E";
-    private const long FlashMilliseconds = 1500;
+    private const long FlashMilliseconds = 2500;
 
     private static readonly Brush SelectedBrush = Fixed(0x66, 0xFF, 0xFF, 0xFF);
     private static readonly Brush MutedBrush = Fixed(0xB3, 0xFF, 0xFF, 0xFF);
@@ -51,6 +51,8 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private long _refreshedAt;
     private string? _commandsShown;
     private ContextMenu? _removeMenu;
+    private ContextMenu? _serverMenu;
+    private bool _searching;
     private CommandEditWindow? _editor;
 
     public ToolsTab(IslandContext ctx, ServerWatch watch, HttpClient http)
@@ -72,6 +74,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
             _watch.Changed -= OnWatchChanged;
             EndFlash();
             if (_removeMenu is { IsOpen: true }) _removeMenu.IsOpen = false;
+            if (_serverMenu is { IsOpen: true }) _serverMenu.IsOpen = false;
             CancelTool();
         };
     }
@@ -250,25 +253,77 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
 
         var view = new Border
         {
-            Style = (Style)FindResource("Row"), Padding = new Thickness(10, 3, 3, 3), ToolTip = $"{name}\n{address}\nTıkla: adresi kopyala",
+            Style = (Style)FindResource("Row"), Padding = new Thickness(10, 3, 3, 3), ToolTip = $"{name}\n{address}\nTıkla: web arayüzünü aç · Sağ tık: diğer seçenekler", Tag = address,
             Child = new DockPanel { Children = { remove, status, dot, label } },
         };
         view.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            if (!Copy(address)) return;
-            Flash(() =>
-            {
-                _summaryNote = "Kopyalandı";
-                RenderSummary();
-            }, () =>
-            {
-                _summaryNote = null;
-                RenderSummary();
-            });
+            OpenWeb(name, address);
         };
+        view.ContextMenu = _serverMenu ??= ServerMenu();
+        view.ContextMenuOpening += (_, _) => TypingRequested?.Invoke(); // Menü adanın dışına taşar; fare menüye geçince ada kapanmasın.
         return new ServerRow(entry, name, address, view, dot, status);
     }
+
+    /// <summary>Bütün satırlar tek menüyü paylaşır; hangisine tıklandığı menünün hedefinden okunur.</summary>
+    private ContextMenu ServerMenu()
+    {
+        var menu = new ContextMenu();
+        menu.Closed += (_, _) => TypingEnded?.Invoke();
+        void Add(string header, Action<string> action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) =>
+            {
+                if ((menu.PlacementTarget as FrameworkElement)?.Tag is string address) action(address);
+            };
+            menu.Items.Add(item);
+        }
+        Add("Aramadan tarayıcıda aç", WebConsole.OpenDirectly);
+        Add("Adresi kopyala", address =>
+        {
+            if (Copy(address)) Note("Kopyalandı");
+        });
+        return menu;
+    }
+
+    private async void OpenWeb(string name, string address)
+    {
+        if (_searching) return; // Çift tıklama iki sekme açmasın.
+        _searching = true;
+        try
+        {
+            if (WebConsole.NeedsSearch(address))
+            {
+                EndFlash();
+                _summaryNote = $"{name}: web arayüzü aranıyor…";
+                RenderSummary();
+            }
+            var opened = await WebConsole.OpenAsync(address);
+            Note(opened ? "Tarayıcıda açıldı" : $"{name}: web arayüzü bulunamadı");
+        }
+        catch (Exception e)
+        {
+            Log.Error("Web arayüzü açılamadı", e);
+            Note("Web arayüzü açılamadı");
+        }
+        finally
+        {
+            _searching = false;
+        }
+    }
+
+    /// <summary>Özet satırının yerinde kısa süre duran haber.</summary>
+    private void Note(string text) => Flash(() =>
+    {
+        _summaryNote = text;
+        RenderSummary();
+    }, () =>
+    {
+        _summaryNote = null;
+        RenderSummary();
+    });
 
     private void RemoveServer(string address)
     {

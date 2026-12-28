@@ -104,7 +104,7 @@ public sealed class AppCommands
     {
         if (id.StartsWith("timer:", StringComparison.Ordinal) && int.TryParse(id.AsSpan(6), out var minutes)) StartTimer(TimeSpan.FromMinutes(minutes));
         else if (id.StartsWith("tab:", StringComparison.Ordinal)) _island.Open(Array.IndexOf(Tabs, id[4..]));
-        else if (id.StartsWith("monitor:", StringComparison.Ordinal)) _island.OpenTools(ToolsSection.Servers);
+        else if (id.StartsWith("monitor:", StringComparison.Ordinal)) OpenWeb(id["monitor:".Length..]);
         else if (id.StartsWith("note:", StringComparison.Ordinal)) OpenNote(id);
         else if (id.StartsWith("app:", StringComparison.Ordinal))
         {
@@ -114,6 +114,20 @@ public sealed class AppCommands
         }
         else if (Commands.FirstOrDefault(c => PaletteCatalog.CommandId(c) == id) is { } command)
             RunCommand(command);
+    }
+
+    private async void OpenWeb(string address)
+    {
+        try
+        {
+            if (WebConsole.NeedsSearch(address)) Say("Web arayüzü aranıyor…");
+            if (await WebConsole.OpenAsync(address)) return;
+            _island.ShowMessage(new IslandMessage("Sunucu izleme", "Web arayüzü bulunamadı", address));
+        }
+        catch (Exception e)
+        {
+            Log.Error("Web arayüzü açılamadı", e);
+        }
     }
 
     private void OpenNote(string id)

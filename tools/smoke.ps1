@@ -48,7 +48,7 @@ $settings = @{ Theme = "Dark"; Opacity = 0.9; Notes = "Süt al`nİlaçları unut
 if ($Part -eq 4) {
   # Araçlar denemesi: yerelde bir web sunucusu izlenir; ping, kapı ve site olarak üç ayrı yoldan.
   $site = Join-Path $env:TEMP "yuzerada-site"; New-Item -ItemType Directory -Force $site | Out-Null
-  function StartSite { Start-Process python -PassThru -WindowStyle Hidden -ArgumentList "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", $site }
+  function StartSite { Start-Process python -PassThru -WindowStyle Hidden -RedirectStandardError (Join-Path $site "istek-$([guid]::NewGuid()).txt") -ArgumentList "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", $site }
   $web = StartSite; Start-Sleep 2
   $settings.Tools = @{ MonitorIntervalSeconds = 10
     Monitors = @(@{ Name = "Yerel"; Address = "127.0.0.1" }, @{ Name = "Site"; Address = "http://127.0.0.1:8765/" }, @{ Name = "Kapi"; Address = "127.0.0.1:8765" })
@@ -546,6 +546,20 @@ $web = StartSite
 $seen = WaitMessage 40
 Check "sunucu dönünce ada haber veriyor" ($seen -match "yeniden erişilebilir")
 Start-Sleep 12
+
+# Satıra tıklayınca web arayüzü tarayıcıda açılmalı. Tarayıcı, yoklamadan farklı olarak
+# sayfanın simgesini de ister; istek günlüğünde ona bakılır.
+function ClickServer($name) {
+  $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), "Kaldır: $name"
+  $q = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst("Descendants", $c).Current.BoundingRectangle
+  Click ([int]($q.X - 260)) ([int]($q.Y + $q.Height / 2))
+}
+function IconRequests { @(Get-ChildItem $site -Filter "istek-*.txt" | ForEach-Object { Select-String -Path $_.FullName -Pattern "favicon" }).Count }
+function CloseBrowsers { Get-Process msedge, chrome, firefox, iexplore -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
+Hover; Tab 6; ClickServer "Kapi"; Write-Host "özet: $(Texts)"
+Start-Sleep 14; Shot "16f-web-arayuzu"
+Check "sunucuya tıklayınca web arayüzü tarayıcıda açılıyor" ((IconRequests) -gt 0)
+CloseBrowsers; Away
 
 # Listeye adres ekle, kaldır.
 Hover; Tab 6
