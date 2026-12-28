@@ -50,8 +50,15 @@
                     <Border x:Name="Badge" Background="{StaticResource IslandAccent}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" Margin="8,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="BadgeText" FontSize="10" FontWeight="Bold" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <!-- Yanıt vermeyen sunucu sayısı; düzelene kadar durur. -->
-                    <Border x:Name="DownBadge" Background="#FF6B6B" CornerRadius="8" Height="16" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Yanıt vermeyen sunucu var">
+                    <!-- Hatırlatma süresine giren randevuya kalan dakika. -->
+                    <Border x:Name="MeetingBadge" Background="#6FE3F2" CornerRadius="8" Height="16" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="9" Foreground="Black" Margin="0,0,3,0" />
+                            <TextBlock x:Name="MeetingText" FontSize="10" FontWeight="Bold" Foreground="Black" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <!-- Yanıt vermeyen sunucu ve durmuş hizmet sayısı; düzelene kadar durur. -->
+                    <Border x:Name="DownBadge" Background="#FF6B6B" CornerRadius="8" Height="16" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Yanıt vermeyen sunucu ya da durmuş hizmet var">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="9" Foreground="Black" Margin="0,0,3,0" />
                             <TextBlock x:Name="DownText" FontSize="10" FontWeight="Bold" Foreground="Black" VerticalAlignment="Center" />

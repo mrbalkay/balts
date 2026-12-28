@@ -7,7 +7,7 @@ using YuzerAda.Core.Weather;
 namespace YuzerAda.App.Widgets;
 
 /// <summary>Ayarlarda görünür olan her widget için bir pencere tutar.</summary>
-public sealed class WidgetManager(AppSettings settings, Action save, MonitorService monitors, Func<WeatherClient> weather)
+public sealed class WidgetManager(AppSettings settings, Action save, MonitorService monitors, Func<WeatherClient> weather, CalendarWatch calendar)
 {
     private readonly Dictionary<WidgetKind, WidgetWindow> _open = [];
     private DispatcherTimer? _attach;
@@ -15,7 +15,7 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
     public static IReadOnlyList<(WidgetKind Kind, string Name)> Names { get; } =
     [
         (WidgetKind.Clock, "Saat ve takvim"), (WidgetKind.System, "Sistem durumu"), (WidgetKind.Weather, "Hava durumu"),
-        (WidgetKind.Notes, "Notlar"), (WidgetKind.Todo, "Yapılacaklar"),
+        (WidgetKind.Notes, "Notlar"), (WidgetKind.Todo, "Yapılacaklar"), (WidgetKind.Agenda, "Takvim"),
     ];
 
     /// <summary>Bir widget adadan masaüstüne veya masaüstünden adaya geçti.</summary>
@@ -117,6 +117,7 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
         WidgetKind.Weather => new WeatherWidget(settings, save, weather),
         WidgetKind.Notes => new NotesWidget(settings, save, this),
         WidgetKind.Todo => new TodoWidget(settings, save, this),
+        WidgetKind.Agenda => new AgendaWidget(calendar),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 }

@@ -28,6 +28,14 @@
             <TextBlock x:Name="DurationText" DockPanel.Dock="Right" FontSize="11" Opacity="0.7" MinWidth="34" TextAlignment="Right" VerticalAlignment="Center" />
             <local:LevelBar x:Name="PositionBar" />
         </DockPanel>
+        <!-- Şarkı çubuğu yokken yerinde sıradaki randevu durur. -->
+        <Border x:Name="MeetingRow" Grid.Row="1" Style="{StaticResource Row}" Margin="0" VerticalAlignment="Center" ToolTip="Tıkla: Outlook'ta aç" MouseLeftButtonDown="OnMeetingPress" MouseLeftButtonUp="OnMeeting">
+            <DockPanel LastChildFill="True">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="13" Foreground="#6FE3F2" Margin="0,0,9,0" />
+                <TextBlock x:Name="MeetingWhen" DockPanel.Dock="Right" FontSize="12" Opacity="0.7" Margin="10,0,8,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="MeetingTitle" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
         <DockPanel Grid.Row="2" LastChildFill="True">
             <TextBlock x:Name="TimerIcon" Style="{StaticResource Icon}" Text="&#xE916;" Foreground="{StaticResource IslandTimer}" Margin="0,0,10,0" />
             <TextBlock x:Name="TimerDone" Text="Süre doldu" Foreground="{StaticResource IslandTimer}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />

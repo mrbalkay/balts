@@ -9,6 +9,7 @@ using YuzerAda.App.Themes;
 using YuzerAda.App.Widgets;
 using YuzerAda.Core.Island;
 using YuzerAda.Core.Settings;
+using YuzerAda.Core.Windows;
 
 namespace YuzerAda.App.Tray;
 
@@ -173,6 +174,8 @@ public sealed class TrayMenu : IDisposable
                 tools.MonitorIntervalSeconds = o.Seconds;
                 _servers.Sync();
             }))]));
+        group.Items.Add(Group("Olay günlüğü uyarıları", [.. new (string Name, EventAlerts Value)[] { ("Kapalı", EventAlerts.Off), ("Önemli olanlar", EventAlerts.Important), ("Bütün hatalar", EventAlerts.All) }
+            .Select(o => Item(o.Name, tools.EventAlerts == o.Value, () => tools.EventAlerts = o.Value))]));
         return group;
     }
 
@@ -184,6 +187,8 @@ public sealed class TrayMenu : IDisposable
             Item("Yalnızca göndereni göster", n.SenderOnly, () => n.SenderOnly = !n.SenderOnly),
             Item("E-postayı Rahatsız Etmeyin açıkken de göster", n.MailDuringDoNotDisturb, () => n.MailDuringDoNotDisturb = !n.MailDuringDoNotDisturb),
             Item("Hepsini Rahatsız Etmeyin açıkken de göster", n.ShowDuringDoNotDisturb, () => n.ShowDuringDoNotDisturb = !n.ShowDuringDoNotDisturb));
+        group.Items.Add(Group("Outlook randevusunu hatırlat", [.. new (string Name, int Minutes)[] { ("Kapalı", 0), ("5 dakika önce", 5), ("10 dakika önce", 10), ("15 dakika önce", 15), ("30 dakika önce", 30) }
+            .Select(o => Item(o.Name, n.MeetingLead == o.Minutes, () => n.MeetingLead = o.Minutes))]));
         if (!_notifications.HasAccess)
             group.Items.Insert(0, Item("İzin ver (Windows ayarını aç)…", false, NotificationService.OpenWindowsSettings));
         if (n.Apps.Count > 0) group.Items.Add(new Separator());

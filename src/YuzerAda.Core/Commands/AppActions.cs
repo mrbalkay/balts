@@ -31,9 +31,12 @@ public static class AppActions
         new("tab:widgets", "Widget'lar", "masaüstü araç gadget"),
         new("tab:tools", "Araçlar", "bt tools"),
         new("tools:servers", "Sunucu izleme", "servis monitor server"),
+        new("tools:expiry", "SSL ve alan adı süreleri", "sertifika certificate domain bitiş expiry"),
+        new("tools:windows", "Windows hizmetleri ve olaylar", "servis service event log günlük"),
         new("tools:network", "Ağ araçları", "ping dns port tracert network"),
         new("tools:commands", "Hızlı komutlar", "yönetim araç commands"),
         new("watch:check", "Sunucuları şimdi denetle", "yokla yenile kontrol check"),
+        new("agenda", "Takvim: randevular", "toplantı outlook calendar meeting"),
         new("ip:copy", "IP adresimi kopyala", "adres pano address"),
         new("hotkeys", "Kısayol tuşlarını düzenle…", "klavye hotkey shortcut", Bindable: false),
     ];

@@ -36,6 +36,11 @@
         <GradientStop Color="#3C7C3AED" Offset="0" />
         <GradientStop Color="#007C3AED" Offset="1" />
     </RadialGradientBrush>
+    <SolidColorBrush x:Key="AgendaBrush" Color="#0E7490" />
+    <RadialGradientBrush x:Key="AgendaGlow" GradientOrigin="0.95,0" Center="0.95,0" RadiusX="0.95" RadiusY="0.8">
+        <GradientStop Color="#3C0E7490" Offset="0" />
+        <GradientStop Color="#000E7490" Offset="1" />
+    </RadialGradientBrush>
     <SolidColorBrush x:Key="SunBrush" Color="#D97706" />
     <RadialGradientBrush x:Key="SunGlow" GradientOrigin="0.95,0" Center="0.95,0" RadiusX="0.95" RadiusY="0.8">
         <GradientStop Color="#3CD97706" Offset="0" />

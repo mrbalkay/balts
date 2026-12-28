@@ -11,7 +11,7 @@ namespace YuzerAda.App.Island;
 /// <summary>Masaüstünde olmayan widget'lar burada açılır; dışarı sürüklenince masaüstüne çıkar.</summary>
 public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
 {
-    private const double MinHeightNeeded = 312;
+    private const double MinHeightNeeded = 344;
     private const double HeaderHeight = 72;
 
     private readonly WidgetManager _widgets;

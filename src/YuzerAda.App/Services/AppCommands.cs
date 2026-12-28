@@ -94,6 +94,10 @@ public sealed class AppCommands
             case "watch:check": _ctx.Servers.CheckNow(); _island.OpenTools(ToolsSection.Servers); break;
             case "ip:copy": CopyAddress(); break;
             case "tools:servers": _island.OpenTools(ToolsSection.Servers); break;
+            case "tools:expiry": _island.OpenTools(ToolsSection.Expiry); break;
+            case "tools:windows": _island.OpenTools(ToolsSection.Windows); break;
+            case "agenda" when _ctx.Widgets.IsOnDesktop(WidgetKind.Agenda): Say("Takvim masaüstünde"); break;
+            case "agenda": _island.OpenWidget(WidgetKind.Agenda); break;
             case "tools:network": _island.OpenTools(ToolsSection.Network); break;
             case "tools:commands": _island.OpenTools(ToolsSection.Commands); break;
             default: RunOther(id); break;

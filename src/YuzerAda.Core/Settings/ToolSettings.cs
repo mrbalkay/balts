@@ -1,4 +1,6 @@
+using YuzerAda.Core.Expiry;
 using YuzerAda.Core.Monitoring;
+using YuzerAda.Core.Windows;
 
 namespace YuzerAda.Core.Settings;
 
@@ -28,6 +30,20 @@ public sealed class ToolSettings
     /// <summary>İzlenenlerin kaç saniyede bir yoklandığı.</summary>
     public int MonitorIntervalSeconds { get; set; } = 30;
 
+    /// <summary>Sertifikası ve alan adı izlenen adresler: "site.com", "posta.site.com:993".</summary>
+    public List<string> Expiries { get; set; } = [];
+
+    /// <summary>Hangi süre için hangi eşikte haber verildiği (ExpiryRules.Announce).</summary>
+    public Dictionary<string, int> ExpiryAlerts { get; set; } = [];
+
+    /// <summary>İzlenen Windows hizmetlerinin kısa adları.</summary>
+    public List<string> Services { get; set; } = [];
+
+    public EventAlerts EventAlerts { get; set; } = EventAlerts.Important;
+
+    /// <summary>Olay günlüğünün nereye kadar okunduğu; uygulama kapalıyken yazılanlar açılışta haber verilir.</summary>
+    public DateTimeOffset? EventsReadUntil { get; set; }
+
     public List<QuickCommand> Commands { get; set; } = [];
 
     /// <summary>
@@ -40,11 +56,16 @@ public sealed class ToolSettings
     public List<string> Recent { get; set; } = [];
 
     public const int MaxCommands = 100;
+    public const int MaxServices = 30;
 
     internal void Normalize()
     {
         Monitors = (Monitors ?? []).Where(m => m is { Name: not null } && !string.IsNullOrWhiteSpace(m.Address))
             .DistinctBy(m => EndpointParser.Key(m.Address)).Take(MonitorTargets.Limit).ToList();
+        Expiries = (Expiries ?? []).Select(e => ExpiryTargets.Parse(e, true)?.Name).OfType<string>().Distinct().Take(ExpiryTargets.Limit).ToList();
+        ExpiryAlerts ??= [];
+        Services = (Services ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxServices).ToList();
+        if (!Enum.IsDefined(EventAlerts)) EventAlerts = EventAlerts.Important;
         MonitorIntervalSeconds = Math.Clamp(MonitorIntervalSeconds, 10, 3600);
         Commands = (Commands ?? [])
             .Where(c => c is { Arguments: not null } && !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.Target)).Take(MaxCommands).ToList();

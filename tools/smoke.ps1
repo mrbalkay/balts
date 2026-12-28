@@ -55,6 +55,9 @@ if ($Part -eq 4) {
     Commands = @(@{ Name = "Deneme Defteri"; Target = "C:\Windows\notepad.exe"; Arguments = ""; Admin = $false })
     Hotkeys = @{ "tab:tools" = "Ctrl+Alt+T" } }
 }
+if ($Part -eq 5) {
+  $settings.Tools = @{ Expiries = @("github.com", "google.com.tr"); Services = @("Spooler") }
+}
 $settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
 # Bildirim izni: gerçek kullanımda bunu kullanıcı Windows ayarlarından verir.
@@ -144,7 +147,7 @@ function QuietMode {
   powershell -NoProfile -Command '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "$([Windows.UI.Notifications.ToastNotificationManager]::GetDefault().NotificationMode)"'
 }
 Write-Host "bildirim kipi: $(QuietMode)"
-if ($Part -ne 3 -and (QuietMode) -ne "Unrestricted") {
+if ($Part -notin 3, 5 -and (QuietMode) -ne "Unrestricted") {
   Toast "Sessiz bildirim" "Rahatsız Etmeyin açık"
   $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }
   Check "Rahatsız Etmeyin açıkken gösterilmiyor" ($h -lt 230)
@@ -642,6 +645,74 @@ Key 0x11, 0x12, 0x50; Start-Sleep 2; Hover; Tab 0; $t = Texts; Shot "20e-pomodor
 Check "yeni kısayol Pomodoro'yu başlatıyor" ($t -match "1\. tur")
 Away
 Stop-Process -Id $web.Id
+}
+elseif ($Part -eq 5) {
+function Saved { Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json }
+function WaitMessage($seconds, $pattern) { foreach ($i in 1..($seconds * 3)) { Start-Sleep -Milliseconds 330; if ((PillWidth) -gt 270) { $t = Texts; if ($t -match $pattern) { return $t } } }; "" }
+function WaitText($seconds, $pattern) { foreach ($i in 1..$seconds) { $t = Texts; if ($t -match $pattern) { return $t }; Start-Sleep 1 }; $t }
+
+# Takvim: biri birazdan başlayan yinelenen bir randevu, biri iptal edilmiş, biri yarın.
+$dir = Join-Path $env:TEMP "outlook"; New-Item -ItemType Directory -Force $dir | Out-Null
+$key = "HKCU:\Software\Classes\Outlook.Application\CLSID"
+New-Item $key -Force | Out-Null; Set-Item $key "{0006F03A-0000-0000-C000-000000000046}"
+"10|Eski Gönderen|Eski konu" | Set-Content -Encoding utf8 "$dir\mails.txt"
+$soon = (Get-Date).AddMinutes(9); $inv = [cultureinfo]::InvariantCulture
+@("m1|Bütçe toplantısı|$($soon.ToString('yyyy-MM-dd HH:mm', $inv))|45|Toplantı Odası 2|1|0"
+  "m2|İptal edilen görüşme|$($soon.ToString('yyyy-MM-dd HH:mm', $inv))|30||0|5"
+  "m3|Yedekleme denetimi|$((Get-Date).Date.AddDays(1).AddHours(9).ToString('yyyy-MM-dd HH:mm', $inv))|30|Teams|0|0") | Set-Content -Encoding utf8 "$dir\meetings.txt"
+$fake = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput "$dir\out.txt" -RedirectStandardError "$dir\err.txt" -ArgumentList "-NoProfile", "-MTA", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "fake-outlook.ps1"), "-Dir", $dir
+$seen = WaitMessage 40 "Bütçe toplantısı"; Shot "21a-randevu-uyari"
+Get-Content "$dir\out.txt", "$dir\err.txt"; Write-Host "süzgeç: $(Get-Content "$dir\filter.txt" -ErrorAction SilentlyContinue)"
+Check "yaklaşan randevu adada haber veriliyor" ($seen -match "dk sonra" -and $seen -match "Toplantı Odası 2")
+Click $mid 26; Start-Sleep 3; Away
+$opened = Get-Content "$dir\opened.txt" -ErrorAction SilentlyContinue; Write-Host "açılan: $opened"
+Check "tıklayınca randevunun o günkü örneği açılıyor" ($opened -eq "m1@$($soon.ToString('HH:mm'))")
+Start-Sleep 8; $t = Texts; Shot "21b-geri-sayim"
+Check "randevuya kalan dakika adada duruyor" ($t -match "Randevuya kalan: \d+ dk")
+Hover; Tab 0; Start-Sleep 1; $t = Texts; Shot "21c-ana"
+Check "Ana sekmede sıradaki randevu yazıyor" ($t -match "Bütçe toplantısı" -and $t -match "dk sonra")
+Tab 5; Start-Sleep 1; $t = Texts; Shot "21d-takvim"
+Check "takvim widget'ı günleri gösteriyor" ($t -match "Bugün" -and $t -match "Yarın" -and $t -match "Yedekleme denetimi")
+Check "iptal edilen randevu görünmüyor" ($t -notmatch "İptal edilen")
+
+# Süreler: gerçek internet; .com RDAP'tan, .tr WHOIS'ten okunur.
+Tab 6; PressButton "Süreler"; $t = WaitText 60 "SSL \d+ gün · Alan adı \d+ gün.*SSL \d+ gün · Alan adı \d+ gün"; Shot "22a-sureler"
+Write-Host "süre: $([regex]::Matches($t, 'SSL[^|]+').Value -join ' / ')"
+Check "sertifika ve alan adı süreleri okunuyor" ($t -match "SSL \d+ gün · Alan adı \d+ gün.*SSL \d+ gün · Alan adı \d+ gün")
+PressButton "Süresi izlenecek adres"; [System.Windows.Forms.SendKeys]::SendWait("expired.badssl.com{ENTER}")
+$t = WaitText 40 "SSL \d+ gün önce bitti"; Shot "22b-suresi-dolan"
+Check "süresi dolmuş sertifika görülüyor" ($t -match "SSL \d+ gün önce bitti")
+Check "bitiş haberi yinelenmesin diye kaydediliyor" ([string](((Saved).Tools.ExpiryAlerts) | ConvertTo-Json) -match "expired.badssl.com")
+PressButton "Süreyi kaldır: expired.badssl.com"; Start-Sleep 1
+Check "süre listeden kaldırılıyor" (@((Saved).Tools.Expiries).Count -eq 2)
+
+# Windows hizmetleri.
+PressButton "Windows hizmetleri"; $t = WaitText 20 "Çalışıyor"; Shot "23a-hizmetler"
+Check "izlenen hizmet çalışıyor görünüyor" ($t -match "Print Spooler" -and $t -match "Çalışıyor")
+PressButton "İzlenecek hizmet"; [System.Windows.Forms.SendKeys]::SendWait("windows time"); $t = WaitText 6 "Ekle"; Shot "23b-hizmet-arama"
+Check "hizmet adıyla bulunuyor" ($t -match "Windows Time")
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 3
+Check "hizmet listeye ekleniyor" (@((Saved).Tools.Services) -contains "W32Time")
+PressButton "Hizmeti kaldır: W32Time"; Start-Sleep 2
+Check "hizmet listeden kaldırılıyor" (@((Saved).Tools.Services).Count -eq 1)
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Away; Start-Sleep 2
+Stop-Service Spooler -Force
+$seen = WaitMessage 40 "Print Spooler durdu"; Shot "23c-hizmet-durdu"
+Check "hizmet durunca ada haber veriyor" ($seen -match "Print Spooler durdu")
+Start-Sleep 8; $t = Texts
+Check "duran hizmet adada sayılıyor" ($t -match "durmuş hizmet: 1")
+Start-Service Spooler
+Check "hizmet dönünce ada haber veriyor" ((WaitMessage 40 "yeniden çalışıyor") -match "Print Spooler yeniden çalışıyor")
+
+# Olay günlüğü: gerçek kaynakla yazılmış bir disk hatası.
+Start-Sleep 7
+powershell -NoProfile -Command "Write-EventLog -LogName System -Source disk -EventId 7 -EntryType Error -Message 'Deneme kaydi'"
+$seen = WaitMessage 40 "Diskte bozuk bölüm"; Shot "24a-olay"
+Check "önemli olay adada haber veriliyor" ($seen -match "Diskte bozuk bölüm bulundu")
+Start-Sleep 7; Hover; Tab 6; PressButton "Windows hizmetleri"; $t = WaitText 5 "Diskte bozuk"; Shot "24b-olay-liste"
+Check "olay listede görünüyor" ($t -match "Olay günlüğündeki son sorunlar" -and $t -match "Diskte bozuk bölüm bulundu")
+Away
+Stop-Process -Id $fake.Id
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

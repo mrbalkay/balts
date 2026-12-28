@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using YuzerAda.App.Services;
+using YuzerAda.Core.Calendar;
 using YuzerAda.Core.Display;
 using YuzerAda.Core.Island;
 
@@ -13,6 +15,7 @@ public partial class HomeTab : UserControl, IIslandTab
     private Brush WorkBrush => (Brush)FindResource("IslandTimer");
     private Brush BreakBrush => (Brush)FindResource("IslandBreak");
     private bool _settingUp;
+    private Meeting? _meeting;
 
     public HomeTab(IslandContext ctx)
     {
@@ -43,6 +46,13 @@ public partial class HomeTab : UserControl, IIslandTab
             PositionText.Text = Format.Track(t.Position);
             DurationText.Text = Format.Track(t.Duration);
         }
+
+        // Uzaktaki randevu burada yer tutmasın; bugünkü ve yarınki görünür.
+        var now = DateTime.Now;
+        _meeting = Agenda.Next(_ctx.Calendar.Meetings ?? [], now) is { } next && next.Start.Date <= now.Date.AddDays(1) ? next : null;
+        MeetingRow.Visibility = When(_meeting is not null && timeline is null);
+        MeetingTitle.Text = _meeting?.Title;
+        MeetingWhen.Text = _meeting is null ? "" : Agenda.When(_meeting, now);
 
         var timer = _ctx.Timer;
         var pomodoro = _ctx.Pomodoro.Phase;
@@ -75,6 +85,14 @@ public partial class HomeTab : UserControl, IIslandTab
     private async void OnPlayPause(object sender, RoutedEventArgs e) => await _ctx.Media.PlayPauseAsync();
     private async void OnNext(object sender, RoutedEventArgs e) => await _ctx.Media.NextAsync();
     private async void OnPrevious(object sender, RoutedEventArgs e) => await _ctx.Media.PreviousAsync();
+    private void OnMeetingPress(object sender, MouseButtonEventArgs e) => e.Handled = true; // Adayı taşımaya başlamasın.
+
+    private void OnMeeting(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (_meeting is { } meeting) OutlookService.Open(meeting);
+    }
+
     private void OnMute(object sender, RoutedEventArgs e) => _ctx.Volume.ToggleMute();
 
     private void OnStartTimer(object sender, RoutedEventArgs e)

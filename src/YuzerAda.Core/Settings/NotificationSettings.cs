@@ -19,6 +19,9 @@ public sealed class NotificationSettings
     /// <summary>E-posta sessiz bir satırdır; Windows Rahatsız Etmeyin'i kendiliğinden açınca kaybolmasın.</summary>
     public bool MailDuringDoNotDisturb { get; set; } = true;
 
+    /// <summary>Outlook randevusu başlamadan kaç dakika önce hatırlatılacağı; 0 kapalıdır.</summary>
+    public int MeetingLead { get; set; } = 10;
+
     /// <summary>Şimdiye kadar bildirim gönderen uygulamalar.</summary>
     public List<NotificationApp> Apps { get; set; } = [];
 

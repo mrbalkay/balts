@@ -30,6 +30,9 @@ public partial class App : Application
     private ClipboardService? _clipboard;
     private GlobalHotkeys? _hotkeys;
     private ServerWatch? _servers;
+    private ExpiryWatch? _expiry;
+    private WindowsWatch? _windows;
+    private CalendarWatch? _calendar;
     private AppCommands? _commands;
     private BackgroundWatch? _watch;
     private TrayMenu? _tray;
@@ -80,10 +83,13 @@ public partial class App : Application
         _volume = new VolumeService();
         _notifications = new NotificationService(settings.Notifications, _outlook = new OutlookService(), Save);
         _clipboard = new ClipboardService(settings.Island);
-        var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System));
+        _calendar = new CalendarWatch(settings.Notifications, _outlook);
+        var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System), _calendar);
         _servers = new ServerWatch(settings.Tools);
+        _expiry = new ExpiryWatch(settings.Tools, _http, Save);
+        _windows = new WindowsWatch(settings.Tools);
         var context = new IslandContext(settings, SaveFromIsland, state, timer, new Pomodoro(timer), media, _volume, _notifications, _clipboard, widgets,
-            _servers, _http);
+            _servers, _expiry, _windows, _calendar, _http);
         var island = new IslandWindow(context, _monitors);
         media.Changed += info =>
         {
@@ -112,6 +118,11 @@ public partial class App : Application
             foreach (var (title, detail) in MonitorText.Announce(events)) island.ShowMessage(new IslandMessage("Sunucu izleme", title, detail));
         };
         _servers.Start();
+        _expiry.Alert += (title, detail) => island.ShowMessage(new IslandMessage("Süre takibi", title, detail, Dismissed: () => island.OpenTools(ToolsSection.Expiry)));
+        _expiry.Start();
+        _windows.Alert += (source, title, detail) => island.ShowMessage(new IslandMessage(source, title, detail, Dismissed: () => island.OpenTools(ToolsSection.Windows)));
+        _windows.Start();
+        _calendar.Reminder += (meeting, title, text) => island.ShowMessage(new IslandMessage("Takvim", title, text, Dismissed: () => OutlookService.Open(meeting)));
         _hotkeys = new GlobalHotkeys();
         _commands = new AppCommands(context, island, _monitors, _hotkeys, Save);
         if (_commands.ApplyHotkeys() is { Count: > 0 } taken)
@@ -173,6 +184,9 @@ public partial class App : Application
         _watch?.Dispose();
         _hotkeys?.Dispose();
         _servers?.Dispose();
+        _expiry?.Dispose();
+        _windows?.Dispose();
+        _calendar?.Dispose();
         _clipboard?.Dispose();
         _notifications?.Dispose();
         _outlook?.Dispose();

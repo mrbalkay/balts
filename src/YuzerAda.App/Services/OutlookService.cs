@@ -1,30 +1,40 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using YuzerAda.App.Interop;
+using YuzerAda.Core.Calendar;
 using YuzerAda.Core.Mail;
 
 namespace YuzerAda.App.Services;
 
 /// <summary>
-/// Açık olan klasik Outlook'a bağlanıp Gelen Kutusu'na düşen e-postaları okur; Windows bildirimlerine gerek kalmaz.
-/// Outlook çağrıları bekletebileceği için kendi iş parçacığında çalışır. Yalnızca gönderen, konu ve tarih okunur.
+/// Açık olan klasik Outlook'a bağlanıp Gelen Kutusu'na düşen e-postaları ve takvimi okur; Windows bildirimlerine gerek kalmaz.
+/// Outlook çağrıları bekletebileceği için kendi iş parçacığında çalışır. E-postanın yalnızca göndereni, konusu ve tarihi; randevunun konusu, saati ve yeri okunur.
 /// </summary>
 public sealed class OutlookService : IDisposable
 {
     private const int Inbox = 6;
+    private const int Calendar = 9;
     private const int Newest = 15;
+    private const int MaxMeetings = 80;
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan CalendarInterval = TimeSpan.FromMinutes(1);
     private static readonly string[] Columns = ["EntryID", "SenderName", "Subject", "ReceivedTime", "UnRead"];
 
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly ManualResetEventSlim _stop = new();
     private readonly MailFeed _feed = new();
     private bool _logged;
+    private bool _calendarLogged;
+    private long _calendarAt = long.MinValue;
 
     public OutlookState State { get; private set; }
 
     public event Action<InboxMail>? Received;
+
+    /// <summary>Bugünün ve gelecek yedi günün randevuları; dakikada bir okunur.</summary>
+    public event Action<IReadOnlyList<Meeting>>? CalendarRead;
 
     public void Start()
     {
@@ -36,7 +46,12 @@ public sealed class OutlookService : IDisposable
     public void Dispose() => _stop.Set();
 
     /// <summary>E-postayı Outlook'ta açar.</summary>
-    public static void Open(InboxMail mail)
+    public static void Open(InboxMail mail) => Show(mail.Id, mail.Store, null);
+
+    /// <summary>Randevuyu Outlook'ta açar; yinelenen randevunun yalnızca o günkü örneğini.</summary>
+    public static void Open(Meeting meeting) => Show(meeting.Id, null, meeting.Recurring ? meeting.Start : null);
+
+    private static void Show(string id, string? store, DateTime? occurrence)
     {
         NativeMethods.AllowSetForegroundWindow(-1); // Tıklama bize geldi; öne geçme hakkını Outlook'a bırak.
         var thread = new Thread(() =>
@@ -47,12 +62,17 @@ public sealed class OutlookService : IDisposable
                 if (Connect() is not { } app) return;
                 used.Add(app);
                 dynamic session = Use(used, ((dynamic)app).Session);
-                dynamic item = Use(used, session.GetItemFromID(mail.Id, mail.Store));
+                dynamic item = Use(used, store is null ? session.GetItemFromID(id) : session.GetItemFromID(id, store));
+                if (occurrence is { } day)
+                {
+                    dynamic pattern = Use(used, item.GetRecurrencePattern());
+                    item = Use(used, pattern.GetOccurrence(day));
+                }
                 item.Display();
             }
             catch (Exception e)
             {
-                Log.Error("E-posta açılamadı", e);
+                Log.Error("Outlook öğesi açılamadı", e);
             }
             finally
             {
@@ -111,12 +131,68 @@ public sealed class OutlookService : IDisposable
                 foreach (var mail in _feed.TakeNew(storeId, ReadNewest(used, folder, storeId)))
                     _dispatcher.BeginInvoke(() => Received?.Invoke(mail));
             }
+            if (_calendarAt == long.MinValue || Environment.TickCount64 - _calendarAt >= CalendarInterval.TotalMilliseconds) ReadCalendar(used, session);
             return OutlookState.Connected;
         }
         finally
         {
             Release(used);
         }
+    }
+
+    /// <summary>Takvimdeki bir sorun e-postaları etkilemez.</summary>
+    private void ReadCalendar(List<object> used, dynamic session)
+    {
+        try
+        {
+            var from = DateTime.Today;
+            dynamic folder = Use(used, session.GetDefaultFolder(Calendar));
+            List<Meeting>? meetings = null;
+            // Süzgeçteki tarih Windows'un bölge ayarına göre yazılır; Outlook bunu anlamazsa ABD biçimi denenir.
+            foreach (var (culture, format) in new[] { (CultureInfo.CurrentCulture, "g"), (CultureInfo.InvariantCulture, "MM/dd/yyyy hh:mm tt") })
+            {
+                try { meetings = ReadMeetings(used, folder, from, from.AddDays(8), culture, format); }
+                catch (Exception e) when (!IsBusy(e) && culture != CultureInfo.InvariantCulture) { continue; }
+                break;
+            }
+            _calendarAt = Environment.TickCount64;
+            IReadOnlyList<Meeting> read = meetings ?? [];
+            _dispatcher.BeginInvoke(() => CalendarRead?.Invoke(read));
+        }
+        catch (Exception e) when (!IsBusy(e))
+        {
+            _calendarAt = Environment.TickCount64;
+            if (!_calendarLogged) Log.Error("Outlook takvimi okunamadı", e);
+            _calendarLogged = true;
+        }
+    }
+
+    private static List<Meeting> ReadMeetings(List<object> used, dynamic folder, DateTime from, DateTime to, CultureInfo culture, string format)
+    {
+        // Sıra önemlidir: yinelenen randevular ancak başlangıca göre sıralandıktan sonra tek tek açılır.
+        dynamic all = Use(used, folder.Items);
+        all.Sort("[Start]");
+        all.IncludeRecurrences = true;
+        dynamic items = Use(used, all.Restrict($"[Start] < '{to.ToString(format, culture)}' AND [End] > '{from.ToString(format, culture)}'"));
+        List<Meeting> meetings = [];
+        object? next = items.GetFirst();
+        for (var i = 0; i < MaxMeetings && next is not null; i++, next = items.GetNext())
+        {
+            dynamic item = Use(used, next);
+            try
+            {
+                DateTime start = item.Start, end = item.End;
+                if (start >= to || end < from) continue; // Tarihi yanlış anlamış bir süzgecin fazlası.
+                if ((int)item.MeetingStatus is 5 or 7 || (int)item.ResponseStatus == 4) continue; // İptal edilmiş ya da reddedilmiş.
+                meetings.Add(new Meeting((string)item.EntryID, item.Subject as string ?? "", start, end, item.Location as string ?? "",
+                    (bool)item.AllDayEvent, (bool)item.IsRecurring));
+            }
+            catch (Exception e) when (!IsBusy(e))
+            {
+                // Takvimdeki bozuk ya da farklı türden bir öğe ötekileri engellemesin.
+            }
+        }
+        return meetings;
     }
 
     private static List<InboxMail> ReadNewest(List<object> used, dynamic folder, string storeId)

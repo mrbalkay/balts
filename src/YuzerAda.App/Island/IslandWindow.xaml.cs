@@ -94,6 +94,8 @@ public partial class IslandWindow : Window
         _monitors.Changed += Reposition;
         ctx.Notifications.EntriesChanged += Refresh;
         ctx.Servers.Changed += Refresh;
+        ctx.Windows.Changed += Refresh;
+        ctx.Calendar.Changed += Refresh;
         Loaded += (_, _) =>
         {
             Refresh();
@@ -105,6 +107,8 @@ public partial class IslandWindow : Window
             _monitors.Changed -= Reposition;
             ctx.Notifications.EntriesChanged -= Refresh;
             ctx.Servers.Changed -= Refresh;
+            ctx.Windows.Changed -= Refresh;
+            ctx.Calendar.Changed -= Refresh;
         };
     }
 
@@ -333,10 +337,15 @@ public partial class IslandWindow : Window
         var unread = _ctx.Notifications.UnreadCount;
         Badge.Visibility = When(unread > 0 && mode != IslandMode.Alert);
         BadgeText.Text = unread > 99 ? "99+" : unread.ToString();
-        var down = _ctx.Servers.Board.DownCount;
+        var meeting = _ctx.Calendar.Badge;
+        MeetingBadge.Visibility = When(meeting.Length > 0 && mode != IslandMode.Alert);
+        MeetingText.Text = meeting;
+        System.Windows.Automation.AutomationProperties.SetName(MeetingText, $"Randevuya kalan: {meeting}");
+        var (servers, services) = (_ctx.Servers.Board.DownCount, _ctx.Windows.Services.DownCount);
+        var down = servers + services;
         DownBadge.Visibility = When(down > 0 && mode != IslandMode.Alert);
         DownText.Text = down.ToString();
-        System.Windows.Automation.AutomationProperties.SetName(DownText, $"Yanıt vermeyen sunucu: {down}");
+        System.Windows.Automation.AutomationProperties.SetName(DownText, services == 0 ? $"Yanıt vermeyen sunucu: {servers}" : $"Yanıt vermeyen sunucu: {servers}, durmuş hizmet: {services}");
 
         switch (mode)
         {
@@ -468,7 +477,7 @@ public partial class IslandWindow : Window
     private void RenderMessage(IslandMessage message)
     {
         _shownMessage = message;
-        MessageIcon.Text = message.Sticky ? "\uE916" : MailRules.IsMail(message.App) ? "\uE715" : "\uE8BD";
+        MessageIcon.Text = message.Sticky ? "\uE916" : MailRules.IsMail(message.App) ? "\uE715" : message.App == "Takvim" ? "\uE787" : "\uE8BD";
         MessageApp.Text = message.App;
         MessageTitle.Text = message.Title;
         MessageText.Text = message.Text;

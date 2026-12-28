@@ -77,4 +77,31 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <Style x:Key="Chip" TargetType="Button" BasedOn="{StaticResource PillButton}">
+        <Setter Property="Padding" Value="11,0" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <!-- Ada her temada siyahtır; FlatBox'ın tema renkleri burada beyaza sabitlenir. -->
+    <Style x:Key="Box" TargetType="TextBox" BasedOn="{StaticResource FlatBox}">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="CaretBrush" Value="White" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style x:Key="BoxBack" TargetType="Border">
+        <Setter Property="Background" Value="#14FFFFFF" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="8,5" />
+        <Style.Triggers>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="Background" Value="#26FFFFFF" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="BoxHint" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Opacity" Value="0.5" />
+        <Setter Property="Margin" Value="2,0" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
 </ResourceDictionary>

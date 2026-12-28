@@ -4,7 +4,7 @@ using YuzerAda.Core.Todo;
 
 namespace YuzerAda.Core.Settings;
 
-public enum WidgetKind { Clock, System, Weather, Notes, Todo }
+public enum WidgetKind { Clock, System, Weather, Notes, Todo, Agenda }
 
 public enum AppTheme { Dark, Light }
 
@@ -63,6 +63,7 @@ public sealed class AppSettings
         }
         PaletteCatalog.Prune(this);
         Notifications ??= new NotificationSettings();
+        Notifications.MeetingLead = Math.Clamp(Notifications.MeetingLead, 0, 120);
         Notifications.Apps = (Notifications.Apps ?? []).Where(a => a is { Id: not null, Name: not null }).ToList();
         Widgets = (Widgets ?? []).Where(w => w is not null && Enum.IsDefined(w.Kind)).DistinctBy(w => w.Kind).ToList();
         foreach (var kind in Enum.GetValues<WidgetKind>())

@@ -18,7 +18,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
   - **Bildirimler:** son bildirimler. Tıklayınca uygulama açılır, × siler.
   - **Raf:** dosyaları adaya bırakın, sonra istediğiniz yere geri sürükleyin. Dosyalar taşınmaz.
   - **Pano:** kopyaladığınız son 30 metin. Tıklayınca yeniden kopyalanır.
-  - **Araçlar:** BT yöneticileri için üç bölüm (aşağıda).
+  - **Araçlar:** BT yöneticileri için beş bölüm (aşağıda).
   - **Uygulamalar:** "+ Ekle" ile Başlat menüsünden seçin veya kısayolu bu sekmeye sürükleyin. "Düzenle" kaldırır.
   - **Widget'lar:** Masaüstünde olmayan bütün widget'lar burada açılır; notlar ve yapılacaklar burada da yazılır.
     Adanın dışına sürüklenen widget masaüstüne çıkar, adanın üstüne sürüklenen geri girer. Tepsi menüsünden hepsi birden alınabilir.
@@ -31,7 +31,10 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
   Etmeyin açıkken de görünür (tepsi menüsü → Bildirimler'den kapatılır), tam ekranda görünmez.
   Chrome, yeni Outlook ve diğer programlarda ada Windows bildirimini okur; bildirimler ve Windows izni açık olmalıdır.
   Görünmüyorsa: adanın üzerine gelin → zil → **Denetle**.
-- **Widget'lar:** Saat ve takvim, sistem durumu, hava durumu, notlar, yapılacaklar. Boş bir yerinden sürükleyin;
+- **Takvim:** Klasik Outlook açıkken randevular okunur. Başlamadan 10 dakika önce ve başlarken ada haber verir, dar adada
+  kalan dakika durur; tıklayınca randevu Outlook'ta açılır. Sıradaki randevu Ana sekmede, gelecek yedi gün Takvim
+  widget'ında görünür. Süre tepsi menüsü → Bildirimler'den değişir. Yeni Outlook takvimini başka programlara açmaz.
+- **Widget'lar:** Saat ve takvim, sistem durumu, hava durumu, notlar, yapılacaklar, Outlook takvimi. Boş bir yerinden sürükleyin;
   ekran kenarlarına ve birbirlerine hizalanırlar.
   Her widget'ın kendi rengi vardır; hava durumu kartı havaya göre renklenir. Sistem widget'ı işlemcinin son 80 saniyesini
   çizer, dolmaya yaklaşan bellek ve disk önce turuncu, sonra kırmızı olur. Görünüm yalnızca çizimle yapılır (resim ve
@@ -46,6 +49,12 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
     Satıra tıklayınca sunucunun **web arayüzü** tarayıcıda açılır: site adresi doğrudan, diğerlerinde yazdığınız port,
     443, 80 ve sık kullanılan yönetim portları denenip yanıt veren açılır. Arayüzü başka bir porttaysa adresi
     `sunucu:9000` gibi portuyla ekleyin. Sağ tık adresi kopyalar.
+  - **Süreler:** SSL sertifikası ve alan adı bitişleri. `site.com` ya da `posta.site.com:993` yazıp Enter'a basın; Sunucular'daki
+    https sitelerinin sertifikası kendiliğinden izlenir. Günde iki kez denetlenir; bitişe 30, 14, 7, 3, 1 gün kala ve
+    bittiğinde ada haber verir.
+  - **Windows:** Bu bilgisayarın seçtiğiniz hizmetleri ve olay günlüğü. Hizmet durunca ve dönünce ada haber verir; satırdaki
+    düğme hizmeti başlatır ya da yeniden başlatır (Windows onay sorar). Disk, dosya sistemi, donanım hatası, beklenmedik
+    kapanma ve çöken hizmet gibi önemli kayıtlar adada çıkar. Tepsi → Araçlar'dan kapatılabilir ya da bütün hatalara genişletilebilir.
   - **Ağ:** Ping, DNS, port denetimi (`sunucu:80,443`; port yazılmazsa sık kullanılanlar), yol izleme, bu
     bilgisayarın IP bilgisi ve dış IP. Sonuç tek tıkla kopyalanır.
   - **Komutlar:** Hizmetler, Olay Görüntüleyicisi, Görev Yöneticisi, Aygıt Yöneticisi gibi 22 yönetim aracı hazır
@@ -64,11 +73,13 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 ## Veriler
 
 Ayarlar, notlar, yapılacaklar ve raftaki dosyaların yolları `%LocalAppData%\YuzerAda\settings.json` içinde kalır, hatalar aynı klasördeki
-`error.log` dosyasına yazılır. Outlook'tan yalnızca gönderen, konu ve tarih okunur. Bildirim ve e-posta içerikleri diske yazılmaz ve bir yere gönderilmez;
+`error.log` dosyasına yazılır. Outlook'tan e-postanın göndereni, konusu ve tarihi, randevunun konusu, saati ve yeri okunur; metinleri okunmaz. Bildirim ve e-posta içerikleri diske yazılmaz ve bir yere gönderilmez;
 yalnızca bildirim gönderen uygulamaların adı ayarlarda tutulur.
 Pano geçmişi yalnızca bellektedir, uygulama kapanınca silinir; parola yöneticilerinin gizli işaretlediği metinler alınmaz.
 İzlenen adreslere yalnızca yoklama gider (ping, bağlantı denemesi ya da sayfa isteği); içerik okunmaz, sertifika
-denetlenmez. "Dış IP" düğmesine bastığınızda [ipify](https://www.ipify.org)'a tek bir istek gider.
+denetlenmez. Süreler bölümüne eklediğiniz adresin
+alan adı, bitiş tarihi için ilgili kayıt kuruluşuna (RDAP veya WHOIS, 43. port) sorulur; iç ağ adları sorulmaz.
+"Dış IP" düğmesine bastığınızda [ipify](https://www.ipify.org)'a tek bir istek gider.
 Bunların dışında internete yalnızca hava durumu widget'ı çıkar; aranan şehir adı ve
 koordinatları [Open-Meteo](https://open-meteo.com)'ya gönderilir. Open-Meteo'nun ücretsiz sürümü ticari
 olmayan kullanım içindir (veriler CC BY 4.0).

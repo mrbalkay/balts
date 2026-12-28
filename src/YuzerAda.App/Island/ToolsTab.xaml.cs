@@ -18,9 +18,9 @@ using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Island;
 
-public enum ToolsSection { Servers, Network, Commands }
+public enum ToolsSection { Servers, Expiry, Windows, Network, Commands }
 
-/// <summary>BT araçları: sunucu izleme, ağ sorguları ve hızlı komutlar.</summary>
+/// <summary>BT araçları: sunucu izleme, süre takibi, Windows hizmetleri ve olayları, ağ sorguları, hızlı komutlar.</summary>
 public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
 {
     private const string Busy = "Çalışıyor…";
@@ -98,6 +98,11 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         if (_section != section) TypingEnded?.Invoke();
         _section = section;
         ServersView.Visibility = When(section == ToolsSection.Servers);
+        ExpiryHost.Visibility = When(section == ToolsSection.Expiry);
+        WindowsHost.Visibility = When(section == ToolsSection.Windows);
+        // Bu iki bölüm yalnızca açıkken bellekte durur.
+        ExpiryHost.Content = section == ToolsSection.Expiry ? ExpiryHost.Content ?? NewExpiryView() : null;
+        WindowsHost.Content = section == ToolsSection.Windows ? WindowsHost.Content ?? NewWindowsView() : null;
         NetworkView.Visibility = When(section == ToolsSection.Network);
         CommandsView.Visibility = When(section == ToolsSection.Commands);
         for (var i = 0; i < Sections.Children.Count; i++)
@@ -108,6 +113,20 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         }
         if (section == ToolsSection.Servers) RenderServers();
         else if (section == ToolsSection.Commands) RenderCommands();
+    }
+
+    private ExpiryView NewExpiryView()
+    {
+        var view = new ExpiryView(_ctx);
+        view.TypingRequested += () => TypingRequested?.Invoke();
+        return view;
+    }
+
+    private WindowsView NewWindowsView()
+    {
+        var view = new WindowsView(_ctx);
+        view.TypingRequested += () => TypingRequested?.Invoke();
+        return view;
     }
 
     /// <summary>Ağ bölümüne geçer, hedefi kutuya yazar ve aracı çalıştırır.</summary>
@@ -348,6 +367,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         ServerInput.Clear();
         _ctx.Save();
         _watch.Sync();
+        _ctx.Expiry.CheckNow(); // https sitesinin sertifikası da izlenir.
     }
 
     private void OnServerTextChanged(object sender, TextChangedEventArgs e)
