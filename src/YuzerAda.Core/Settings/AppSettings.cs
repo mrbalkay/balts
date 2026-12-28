@@ -1,10 +1,12 @@
+using YuzerAda.Core.Clocks;
 using YuzerAda.Core.Commands;
 using YuzerAda.Core.Island;
+using YuzerAda.Core.Markets;
 using YuzerAda.Core.Todo;
 
 namespace YuzerAda.Core.Settings;
 
-public enum WidgetKind { Clock, System, Weather, Notes, Todo, Agenda }
+public enum WidgetKind { Clock, System, Weather, Notes, Todo, Agenda, World, Rates }
 
 public enum AppTheme { Dark, Light }
 
@@ -41,6 +43,15 @@ public sealed class AppSettings
     public ToolSettings Tools { get; set; } = new();
     public LookSettings Look { get; set; } = new();
 
+    /// <summary>Dünya saatleri widget'ındaki şehirler (WorldClock.All içindeki adlar).</summary>
+    public List<string> Cities { get; set; } = [.. WorldClock.Defaults];
+
+    /// <summary>Döviz ve altın widget'ındakiler (Currencies.All içindeki kodlar).</summary>
+    public List<string> Currencies { get; set; } = [.. Markets.Currencies.Defaults];
+
+    /// <summary>Pomodoro istatistiği (FocusLog).</summary>
+    public Dictionary<string, FocusDay> Focus { get; set; } = [];
+
     /// <summary>Elle düzenlenmiş veya eski dosyalardaki eksik ve sınır dışı değerleri düzeltir.</summary>
     internal AppSettings Normalize()
     {
@@ -64,6 +75,9 @@ public sealed class AppSettings
         }
         PaletteCatalog.Prune(this);
         (Look ??= new LookSettings()).Normalize();
+        Cities = (Cities ?? [.. WorldClock.Defaults]).Where(c => c is not null && WorldClock.Find(c) is not null).Distinct().Take(WorldClock.Limit).ToList();
+        Currencies = (Currencies ?? [.. Markets.Currencies.Defaults]).Where(c => c is not null && Markets.Currencies.Find(c) is not null).Distinct().ToList();
+        Focus = FocusLog.Clean(Focus);
         Notifications ??= new NotificationSettings();
         Notifications.MeetingLead = Math.Clamp(Notifications.MeetingLead, 0, 120);
         Notifications.Apps = (Notifications.Apps ?? []).Where(a => a is { Id: not null, Name: not null }).ToList();

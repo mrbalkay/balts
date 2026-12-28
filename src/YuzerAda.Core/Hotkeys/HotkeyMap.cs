@@ -40,6 +40,15 @@ public static class HotkeyMap
         else stored[id] = gesture?.ToString() ?? "";
     }
 
+    /// <summary>Sıradaki seçeneklerden hem uygulamada hem Windows'ta boş olan ilki; yoksa null.</summary>
+    public static HotkeyGesture? FirstFree(IReadOnlyDictionary<string, string> stored, IReadOnlyList<(string Id, string Default)> known, string id,
+        IEnumerable<string> choices, Func<HotkeyGesture, bool> isFree)
+    {
+        foreach (var choice in choices)
+            if (Usable(choice) is { } gesture && Conflict(stored, known, id, gesture) is null && isFree(gesture)) return gesture;
+        return null;
+    }
+
     private static HotkeyGesture? Usable(string? text) =>
         HotkeyGesture.TryParse(text, out var gesture) && gesture.IsValid ? gesture : null;
 }

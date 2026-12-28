@@ -1,3 +1,5 @@
+using YuzerAda.App.Services;
+
 namespace YuzerAda.App.Island;
 
 public sealed class ClipboardTab : ListTab
@@ -36,7 +38,7 @@ public sealed class ClipboardTab : ListTab
             var row = AddRow(Text(item == _copied ? "✓ " + line : line, 12, 0.95), () =>
             {
                 _copied = item;
-                _ctx.Clipboard.Copy(item);
+                ClipboardService.TryCopy(item);
                 Invalidate();
             }, () => _ctx.Clipboard.Remove(item));
             row.ToolTip = item.Length > 500 ? item[..500] + "…" : item;

@@ -1,0 +1,19 @@
+<UserControl x:Class="YuzerAda.App.Island.SubnetView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources><ResourceDictionary Source="IslandStyles.xaml" /></UserControl.Resources>
+    <DockPanel LastChildFill="True">
+        <Border DockPanel.Dock="Top" Style="{StaticResource BoxBack}" Margin="0,0,4,6">
+            <Grid>
+                <TextBlock x:Name="Hint" Style="{StaticResource BoxHint}" FontSize="11.5" Text="192.168.1.10/24  ya da  10.0.0.5 255.255.252.0" />
+                <TextBox x:Name="Input" Style="{StaticResource Box}" MaxLength="60" AutomationProperties.Name="Hesaplanacak alt ağ" TextChanged="OnTextChanged" PreviewMouseDown="OnBoxPress" />
+            </Grid>
+        </Border>
+        <Button x:Name="CopyButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" VerticalAlignment="Top" Content="&#xE8C8;"
+                ToolTip="Kopyala" AutomationProperties.Name="Alt ağı kopyala" Visibility="Collapsed" Click="OnCopy" />
+        <Grid>
+            <TextBlock x:Name="Message" FontSize="12" Opacity="0.6" TextWrapping="Wrap" Margin="2,2,4,0" />
+            <TextBox x:Name="Result" Style="{StaticResource Box}" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                     AutomationProperties.Name="Alt ağ sonucu" PreviewMouseDown="OnBoxPress" />
+        </Grid>
+    </DockPanel>
+</UserControl>

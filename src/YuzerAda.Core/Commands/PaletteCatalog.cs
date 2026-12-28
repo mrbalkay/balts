@@ -1,10 +1,11 @@
 using YuzerAda.Core.Monitoring;
 using YuzerAda.Core.Settings;
+using YuzerAda.Core.Tools;
 
 namespace YuzerAda.Core.Commands;
 
 /// <summary>Sıra, eşit sonuçların palette hangi türden başlayarak dizileceğini de belirler.</summary>
-public enum PaletteKind { Action, Command, App, Monitor, Note }
+public enum PaletteKind { Action, Command, App, Monitor, Note, Snippet, Wake }
 
 /// <summary>Palette bir satır. Keywords: aramada başlığa ek olarak bakılan yazı.</summary>
 public sealed record PaletteItem(string Id, string Title, string Subtitle, PaletteKind Kind, string Keywords = "");
@@ -36,6 +37,12 @@ public static class PaletteCatalog
         foreach (var m in settings.Tools.Monitors.DistinctBy(m => EndpointParser.Key(m.Address)))
             Add(new("monitor:" + m.Address, Named(m.Name, m.Address), m.Address, PaletteKind.Monitor, m.Address));
 
+        foreach (var s in settings.Tools.Snippets)
+            Add(new(SnippetId(s), s.Name, "Hazır metin · kopyala", PaletteKind.Snippet, Snippets.Preview(s.Text)));
+
+        foreach (var d in settings.Tools.WakeDevices)
+            Add(new("wake:" + d.Mac, "Uyandır: " + d.Name, "Wake-on-LAN", PaletteKind.Wake, d.Mac));
+
         string[] notes = [settings.Notes, .. settings.MoreNotes];
         for (var page = 0; page < notes.Length; page++)
         {
@@ -51,6 +58,8 @@ public static class PaletteCatalog
     /// Yönetici olarak çalışan, aynı hedefin olağan çalışanından ayrı bir komuttur.
     /// </summary>
     public static string CommandId(QuickCommand c) => $"cmd:{(c.Admin ? "admin:" : "")}{c.Target}|{c.Arguments}";
+
+    public static string SnippetId(Snippet s) => "text:" + s.Name;
 
     /// <summary>Hazır ve kullanıcının eklediği komutlar; aynı işi yapanın ilki.</summary>
     public static IEnumerable<QuickCommand> Commands(AppSettings settings) =>

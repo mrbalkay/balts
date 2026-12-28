@@ -10,7 +10,7 @@ internal static class ThemeManager
 {
     private const string TextFont = "Segoe UI Variable Text, Segoe UI";
     private const string DisplayFont = "Segoe UI Variable Display, Segoe UI";
-    private static readonly string[] OwnColors = ["Clock", "System", "Notes", "Todo", "Agenda"];
+    private static readonly string[] OwnColors = ["Clock", "System", "Notes", "Todo", "Agenda", "World", "Rates"];
     private static readonly string[] OtherBrushes = ["Sun", "Rain", "Cloud", "Snow", "Storm"];
     private static AppTheme? _loaded;
 

@@ -41,6 +41,16 @@
         <GradientStop Color="#556FE3F2" Offset="0" />
         <GradientStop Color="#006FE3F2" Offset="1" />
     </RadialGradientBrush>
+    <SolidColorBrush x:Key="WorldBrush" Color="#FF9EC4" />
+    <RadialGradientBrush x:Key="WorldGlow" GradientOrigin="0.95,0" Center="0.95,0" RadiusX="0.95" RadiusY="0.8">
+        <GradientStop Color="#55FF9EC4" Offset="0" />
+        <GradientStop Color="#00FF9EC4" Offset="1" />
+    </RadialGradientBrush>
+    <SolidColorBrush x:Key="RatesBrush" Color="#B9E36B" />
+    <RadialGradientBrush x:Key="RatesGlow" GradientOrigin="0.95,0" Center="0.95,0" RadiusX="0.95" RadiusY="0.8">
+        <GradientStop Color="#55B9E36B" Offset="0" />
+        <GradientStop Color="#00B9E36B" Offset="1" />
+    </RadialGradientBrush>
     <SolidColorBrush x:Key="SunBrush" Color="#FFC857" />
     <RadialGradientBrush x:Key="SunGlow" GradientOrigin="0.95,0" Center="0.95,0" RadiusX="0.95" RadiusY="0.8">
         <GradientStop Color="#55FFC857" Offset="0" />

@@ -11,7 +11,7 @@ namespace YuzerAda.App.Island;
 /// <summary>Masaüstünde olmayan widget'lar burada açılır; dışarı sürüklenince masaüstüne çıkar.</summary>
 public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
 {
-    private const double MinHeightNeeded = 344;
+    private const double MinHeightNeeded = 372;
     private const double HeaderHeight = 72;
 
     private readonly WidgetManager _widgets;
@@ -30,7 +30,7 @@ public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         widgets.Changed += Rebuild;
         Card.PreviewMouseLeftButtonDown += (_, _) =>
         {
-            if (_selected is WidgetKind.Notes or WidgetKind.Todo or WidgetKind.Weather) TypingRequested?.Invoke();
+            if (_selected is WidgetKind.Notes or WidgetKind.Todo or WidgetKind.Weather or WidgetKind.World) TypingRequested?.Invoke();
         };
         // Yazı kutusu ve düğmeler olayı kendileri işler; buraya yalnızca boş yere basış gelir.
         Card.MouseLeftButtonDown += (_, e) => { if (_selected is { } kind) Press(kind, e); };
@@ -95,7 +95,7 @@ public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         var outside = _widgets.IsOnDesktop(kind);
         var chip = new Border
         {
-            Height = 34, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 0, 6, 0), Margin = new Thickness(0, 0, 0, 4),
+            Height = 30, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 0, 6, 0), Margin = new Thickness(0, 0, 0, 3),
             Cursor = Cursors.Hand,
             ToolTip = outside ? "Masaüstünde. Tıkla, adaya gelsin." : "Tıkla: burada aç. Dışarı sürükle: masaüstüne koy.",
             Child = new TextBlock

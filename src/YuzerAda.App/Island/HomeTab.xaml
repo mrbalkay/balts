@@ -36,6 +36,11 @@
                 <TextBlock x:Name="MeetingTitle" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             </DockPanel>
         </Border>
+        <!-- Pomodoro kurulurken ve sürerken: biten turlar. -->
+        <DockPanel x:Name="FocusRow" Grid.Row="1" LastChildFill="True" VerticalAlignment="Center">
+            <StackPanel x:Name="FocusBars" DockPanel.Dock="Right" Orientation="Horizontal" Height="20" Margin="10,0,2,0" />
+            <TextBlock x:Name="FocusText" FontSize="12" Opacity="0.75" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
         <DockPanel Grid.Row="2" LastChildFill="True">
             <TextBlock x:Name="TimerIcon" Style="{StaticResource Icon}" Text="&#xE916;" Foreground="{DynamicResource IslandTimer}" Margin="0,0,10,0" />
             <TextBlock x:Name="TimerDone" Text="Süre doldu" Foreground="{DynamicResource IslandTimer}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />

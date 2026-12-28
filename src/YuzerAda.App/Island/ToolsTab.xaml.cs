@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -18,9 +17,9 @@ using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Island;
 
-public enum ToolsSection { Servers, Expiry, Windows, Network, Commands }
+public enum ToolsSection { Servers, Expiry, Windows, Network, Commands, Processes, Snippets, Password, Subnet, Wake }
 
-/// <summary>BT araçları: sunucu izleme, süre takibi, Windows hizmetleri ve olayları, ağ sorguları, hızlı komutlar.</summary>
+/// <summary>BT araçları: sunucu izleme, süre takibi, Windows hizmetleri ve olayları, ağ sorguları, hızlı komutlar, süreçler ve küçük yardımcılar.</summary>
 public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
 {
     private const string Busy = "Çalışıyor…";
@@ -47,6 +46,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private ContextMenu? _removeMenu;
     private ContextMenu? _serverMenu;
     private bool _searching;
+    private ToolsSection? _hosted;
     private CommandEditWindow? _editor;
 
     public ToolsTab(IslandContext ctx, ServerWatch watch, HttpClient http)
@@ -81,7 +81,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     // Yükseklik sabittir; haber verilecek bir değişim olmaz.
     public event Action? IslandHeightChanged { add { } remove { } }
 
-    public double IslandHeight => 320;
+    public double IslandHeight => 354;
 
     /// <summary>Bir ağ aracı çalışıyor. Sekme kapanınca araç iptal edilir; ada isterse o sırada açık kalabilir.</summary>
     public bool IsBusy => _run is not null;
@@ -92,11 +92,9 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         if (_section != section) TypingEnded?.Invoke();
         _section = section;
         ServersView.Visibility = When(section == ToolsSection.Servers);
-        ExpiryHost.Visibility = When(section == ToolsSection.Expiry);
-        WindowsHost.Visibility = When(section == ToolsSection.Windows);
-        // Bu iki bölüm yalnızca açıkken bellekte durur.
-        ExpiryHost.Content = section == ToolsSection.Expiry ? ExpiryHost.Content ?? NewExpiryView() : null;
-        WindowsHost.Content = section == ToolsSection.Windows ? WindowsHost.Content ?? NewWindowsView() : null;
+        // Bu bölümler yalnızca açıkken bellekte durur.
+        if (_hosted != section) (Host.Content, _hosted) = (Create(section), section);
+        Host.Visibility = When(Host.Content is not null);
         NetworkView.Visibility = When(section == ToolsSection.Network);
         CommandsView.Visibility = When(section == ToolsSection.Commands);
         for (var i = 0; i < Sections.Children.Count; i++)
@@ -109,18 +107,20 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         else if (section == ToolsSection.Commands) RenderCommands();
     }
 
-    private ExpiryView NewExpiryView()
+    private UserControl? Create(ToolsSection section)
     {
-        var view = new ExpiryView(_ctx);
-        view.TypingRequested += () => TypingRequested?.Invoke();
-        return view;
-    }
-
-    private WindowsView NewWindowsView()
-    {
-        var view = new WindowsView(_ctx);
-        view.TypingRequested += () => TypingRequested?.Invoke();
-        return view;
+        void Type() => TypingRequested?.Invoke();
+        switch (section)
+        {
+            case ToolsSection.Expiry: { var view = new ExpiryView(_ctx); view.TypingRequested += Type; return view; }
+            case ToolsSection.Windows: { var view = new WindowsView(_ctx); view.TypingRequested += Type; return view; }
+            case ToolsSection.Processes: return new ProcessesView();
+            case ToolsSection.Snippets: { var view = new SnippetsView(_ctx); view.TypingRequested += Type; return view; }
+            case ToolsSection.Password: return new PasswordView(_ctx);
+            case ToolsSection.Subnet: { var view = new SubnetView(); view.TypingRequested += Type; return view; }
+            case ToolsSection.Wake: { var view = new WakeView(_ctx); view.TypingRequested += Type; return view; }
+            default: return null;
+        }
     }
 
     /// <summary>Ağ bölümüne geçer, hedefi kutuya yazar ve aracı çalıştırır.</summary>
@@ -145,19 +145,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
 
     private static Visibility When(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>Pano başka bir programın elindeyken Windows hata verir; kopyalama sessizce atlanır.</summary>
-    private static bool Copy(string text)
-    {
-        try
-        {
-            Clipboard.SetText(text);
-            return true;
-        }
-        catch (ExternalException)
-        {
-            return false;
-        }
-    }
+    private static bool Copy(string text) => ClipboardService.TryCopy(text);
 
     /// <summary>Kısa süreli bir bildirim gösterir. Geri almayı Refresh yapar; ayrı zamanlayıcı kurulmaz.</summary>
     private void Flash(Action show, Action restore)

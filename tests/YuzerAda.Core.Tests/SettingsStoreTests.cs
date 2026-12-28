@@ -166,7 +166,7 @@ public sealed class SettingsStoreTests : IDisposable
         Write("{ \"Widgets\": [ { \"Kind\": \"Notes\", \"Visible\": true, \"X\": 5, \"Y\": 6 } ] }");
 
         var s = Store.Load();
-        Assert.Equal(6, s.Widgets.Count);
+        Assert.Equal(8, s.Widgets.Count);
         Assert.Equal(5, s.Widgets.Single(w => w.Kind == WidgetKind.Notes).X);
     }
 
@@ -176,7 +176,7 @@ public sealed class SettingsStoreTests : IDisposable
         Write("{ \"Widgets\": null, \"Notes\": null }");
 
         var s = Store.Load();
-        Assert.Equal(6, s.Widgets.Count);
+        Assert.Equal(8, s.Widgets.Count);
         Assert.Equal("", s.Notes);
     }
 

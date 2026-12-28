@@ -15,6 +15,7 @@ public partial class HomeTab : UserControl, IIslandTab
     private Brush WorkBrush => (Brush)FindResource("IslandTimer");
     private Brush BreakBrush => (Brush)FindResource("IslandBreak");
     private bool _settingUp;
+    private string? _focusShown;
     private Meeting? _meeting;
 
     public HomeTab(IslandContext ctx)
@@ -39,7 +40,8 @@ public partial class HomeTab : UserControl, IIslandTab
             Art.Background = art is null ? null : new ImageBrush(art) { Stretch = Stretch.UniformToFill };
 
         var timeline = media is null ? null : _ctx.Media.Timeline;
-        PositionRow.Visibility = When(timeline is not null);
+        var setup = _settingUp && !_ctx.Timer.IsActive;
+        PositionRow.Visibility = When(timeline is not null && !setup);
         if (timeline is { } t)
         {
             if (!PositionBar.IsDragging) PositionBar.Value = t.Position / t.Duration;
@@ -50,13 +52,14 @@ public partial class HomeTab : UserControl, IIslandTab
         // Uzaktaki randevu burada yer tutmasın; bugünkü ve yarınki görünür.
         var now = DateTime.Now;
         _meeting = Agenda.Next(_ctx.Calendar.Meetings ?? [], now) is { } next && next.Start.Date <= now.Date.AddDays(1) ? next : null;
-        MeetingRow.Visibility = When(_meeting is not null && timeline is null);
+        MeetingRow.Visibility = When(_meeting is not null && timeline is null && !setup);
         MeetingTitle.Text = _meeting?.Title;
         MeetingWhen.Text = _meeting is null ? "" : Agenda.When(_meeting, now);
 
         var timer = _ctx.Timer;
         var pomodoro = _ctx.Pomodoro.Phase;
-        var setup = _settingUp && !timer.IsActive;
+        FocusRow.Visibility = When(setup || (pomodoro != PomodoroPhase.Off && timeline is null && _meeting is null));
+        if (FocusRow.Visibility == Visibility.Visible) ShowFocus(now);
         TimerDone.Visibility = When(_ctx.State.IsTimerFinished && !timer.IsActive && !setup);
         TimerPresets.Visibility = When(!timer.IsActive && !setup);
         PomodoroSetup.Visibility = When(setup);
@@ -78,6 +81,32 @@ public partial class HomeTab : UserControl, IIslandTab
         VolumeRow.Visibility = When(_ctx.Volume.IsAvailable && !setup); // Ayar satırı bütün genişliği kullanır.
         MuteButton.Content = _ctx.Volume.IsMuted ? "\uE74F" : "\uE767";
         if (!VolumeBar.IsDragging) VolumeBar.Value = _ctx.Volume.IsMuted ? 0 : _ctx.Volume.Level;
+    }
+
+    private void ShowFocus(DateTime now)
+    {
+        var week = FocusLog.Week(_ctx.Settings.Focus, now);
+        var signature = string.Join('|', week.Select(d => $"{d.Date:d}:{d.Day.Rounds}:{d.Day.Minutes}"));
+        if (signature == _focusShown) return;
+        _focusShown = signature;
+        var today = FocusLog.On(_ctx.Settings.Focus, now);
+        var total = week.Sum(d => d.Day.Rounds);
+        FocusText.Text = total == 0 ? "Biten çalışma turların burada sayılır"
+            : $"{FocusLog.Text("Bugün", today.Rounds, today.Minutes)}   ·   {FocusLog.Text("Bu hafta", total, week.Sum(d => d.Day.Minutes))}";
+        FocusBars.Visibility = When(total > 0);
+        FocusBars.Children.Clear();
+        var most = Math.Max(1, week.Max(d => d.Day.Minutes));
+        foreach (var (date, day) in week)
+        {
+            var bar = new Border
+            {
+                Width = 6, Height = day.Rounds == 0 ? 3 : 5 + 15.0 * day.Minutes / most, CornerRadius = new CornerRadius(2),
+                Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Bottom,
+                ToolTip = FocusLog.Text(date.ToString("dddd", Format.Turkish) + ":", day.Rounds, day.Minutes),
+            };
+            bar.SetResourceReference(Border.BackgroundProperty, day.Rounds == 0 ? "IslandTrack" : date == now.Date ? "IslandTimer" : "IslandMuted");
+            FocusBars.Children.Add(bar);
+        }
     }
 
     private static Visibility When(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;

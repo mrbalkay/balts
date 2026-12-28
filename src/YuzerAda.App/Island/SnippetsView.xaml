@@ -1,0 +1,39 @@
+<UserControl x:Class="YuzerAda.App.Island.SnippetsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources><ResourceDictionary Source="IslandStyles.xaml" /></UserControl.Resources>
+    <Grid>
+        <DockPanel x:Name="ListView" LastChildFill="True">
+            <DockPanel DockPanel.Dock="Top" LastChildFill="True" Height="28" Margin="0,0,4,4">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="8,0,0,0" Content="+ Yeni" AutomationProperties.Name="Yeni metin" Click="OnNew" />
+                <TextBlock x:Name="StatusText" FontSize="12" Opacity="0.7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel x:Name="Rows" />
+                </ScrollViewer>
+                <TextBlock x:Name="EmptyText" TextWrapping="Wrap" FontSize="12" Opacity="0.7" Margin="2,4,4,0"
+                           Text="Sık yazdığın yanıtları, imzanı, komutlarını buraya ekle; tıklayınca kopyalanır, komut paletinden adıyla bulunur. Parola saklama: metinler ayar dosyasında açık durur." />
+            </Grid>
+        </DockPanel>
+        <DockPanel x:Name="EditView" LastChildFill="True" Visibility="Collapsed">
+            <Border DockPanel.Dock="Top" Style="{StaticResource BoxBack}" Margin="0,0,4,4">
+                <Grid>
+                    <TextBlock x:Name="NameHint" Style="{StaticResource BoxHint}" FontSize="11.5" Text="Ad  (boşsa ilk satır)" />
+                    <TextBox x:Name="NameBox" Style="{StaticResource Box}" MaxLength="60" AutomationProperties.Name="Metnin adı" TextChanged="OnTextChanged" PreviewMouseDown="OnBoxPress" />
+                </Grid>
+            </Border>
+            <DockPanel DockPanel.Dock="Bottom" LastChildFill="True" Margin="0,4,4,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="0" Content="Kaydet" ToolTip="Ctrl+Enter" AutomationProperties.Name="Metni kaydet" Click="OnSave" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="Vazgeç" AutomationProperties.Name="Metinden vazgeç" Click="OnCancel" />
+                <TextBlock x:Name="ErrorText" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <Border Style="{StaticResource BoxBack}" Margin="0,0,4,0">
+                <Grid>
+                    <TextBlock x:Name="TextHint" Style="{StaticResource BoxHint}" FontSize="11.5" TextWrapping="Wrap" Text="Metin. {tarih} ve {saat} kopyalarken bugünün değerleriyle yazılır." />
+                    <TextBox x:Name="TextBoxBody" Style="{StaticResource Box}" MaxLength="10000" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Metin" TextChanged="OnTextChanged" PreviewKeyDown="OnBodyKey" PreviewMouseDown="OnBoxPress" />
+                </Grid>
+            </Border>
+        </DockPanel>
+    </Grid>
+</UserControl>

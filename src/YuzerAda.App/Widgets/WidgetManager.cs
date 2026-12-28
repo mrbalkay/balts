@@ -1,13 +1,14 @@
 using System.Windows.Controls;
 using System.Windows.Threading;
 using YuzerAda.App.Services;
+using YuzerAda.Core.Markets;
 using YuzerAda.Core.Settings;
 using YuzerAda.Core.Weather;
 
 namespace YuzerAda.App.Widgets;
 
 /// <summary>Ayarlarda görünür olan her widget için bir pencere tutar.</summary>
-public sealed class WidgetManager(AppSettings settings, Action save, MonitorService monitors, Func<WeatherClient> weather, CalendarWatch calendar)
+public sealed class WidgetManager(AppSettings settings, Action save, MonitorService monitors, Func<WeatherClient> weather, Func<RatesClient> rates, CalendarWatch calendar)
 {
     private readonly Dictionary<WidgetKind, WidgetWindow> _open = [];
     private DispatcherTimer? _attach;
@@ -16,6 +17,7 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
     [
         (WidgetKind.Clock, "Saat ve takvim"), (WidgetKind.System, "Sistem durumu"), (WidgetKind.Weather, "Hava durumu"),
         (WidgetKind.Notes, "Notlar"), (WidgetKind.Todo, "Yapılacaklar"), (WidgetKind.Agenda, "Takvim"),
+        (WidgetKind.World, "Dünya saatleri"), (WidgetKind.Rates, "Döviz ve altın"),
     ];
 
     /// <summary>Bir widget adadan masaüstüne veya masaüstünden adaya geçti.</summary>
@@ -118,6 +120,8 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
         WidgetKind.Notes => new NotesWidget(settings, save, this),
         WidgetKind.Todo => new TodoWidget(settings, save, this),
         WidgetKind.Agenda => new AgendaWidget(calendar),
+        WidgetKind.World => new WorldWidget(settings, save),
+        WidgetKind.Rates => new RatesWidget(settings, save, rates),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 }

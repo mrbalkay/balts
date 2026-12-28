@@ -33,14 +33,24 @@ public static class AppActions
         new("tools:servers", "Sunucu izleme", "servis monitor server"),
         new("tools:expiry", "SSL ve alan adı süreleri", "sertifika certificate domain bitiş expiry"),
         new("tools:windows", "Windows hizmetleri ve olaylar", "servis service event log günlük"),
+        new("tools:processes", "Süreçler: işlemci ve bellek", "program sonlandır process task kill"),
         new("tools:network", "Ağ araçları", "ping dns port tracert network"),
         new("tools:commands", "Hızlı komutlar", "yönetim araç commands"),
+        new("tools:snippets", "Hazır metinler", "şablon kopyala snippet text"),
+        new("tools:password", "Parola üret", "şifre password"),
+        new("tools:subnet", "Alt ağ hesapla", "maske ip cidr subnet"),
+        new("tools:wake", "Bilgisayar uyandır (Wake-on-LAN)", "wol mac ağdan aç"),
         new("watch:check", "Sunucuları şimdi denetle", "yokla yenile kontrol check"),
         new("agenda", "Takvim: randevular", "toplantı outlook calendar meeting"),
+        new("world", "Dünya saatleri", "şehir saat dilimi clock"),
+        new("rates", "Döviz ve altın", "kur dolar euro sterlin gold"),
         new("ip:copy", "IP adresimi kopyala", "adres pano address"),
         new("look", "Görünümü düzenle…", "renk yazı font tema"),
         new("hotkeys", "Kısayol tuşlarını düzenle…", "klavye hotkey shortcut", Bindable: false),
     ];
+
+    /// <summary>Paletin varsayılan kısayolu başka bir programdaysa sırayla denenenler. Harf ve rakam yoktur: Ctrl+Alt, AltGr'dir.</summary>
+    public static IReadOnlyList<string> PaletteAlternatives { get; } = ["Ctrl+Alt+Shift+Space", "Ctrl+Alt+Home", "Ctrl+Alt+F10", "Ctrl+Shift+F10"];
 
     public static AppAction? Find(string id) => All.FirstOrDefault(a => a.Id == id);
 }

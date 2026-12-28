@@ -1,0 +1,15 @@
+<UserControl x:Class="YuzerAda.App.Island.ProcessesView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources><ResourceDictionary Source="IslandStyles.xaml" /></UserControl.Resources>
+    <DockPanel LastChildFill="True">
+        <DockPanel DockPanel.Dock="Top" LastChildFill="True" Height="28" Margin="0,0,4,4">
+            <Button x:Name="ByMemory" DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="0" Content="Bellek" AutomationProperties.Name="Belleğe göre sırala" Click="OnSort" />
+            <Button x:Name="ByCpu" DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="İşlemci" AutomationProperties.Name="İşlemciye göre sırala" Click="OnSort" />
+            <TextBlock x:Name="SummaryText" FontSize="12" Opacity="0.7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Okunuyor…" />
+        </DockPanel>
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="2,4,4,0" Visibility="Collapsed" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel x:Name="Rows" />
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

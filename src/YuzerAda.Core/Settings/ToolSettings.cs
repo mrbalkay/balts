@@ -1,5 +1,7 @@
 using YuzerAda.Core.Expiry;
 using YuzerAda.Core.Monitoring;
+using YuzerAda.Core.Net;
+using YuzerAda.Core.Tools;
 using YuzerAda.Core.Windows;
 
 namespace YuzerAda.Core.Settings;
@@ -46,6 +48,14 @@ public sealed class ToolSettings
 
     public List<QuickCommand> Commands { get; set; } = [];
 
+    /// <summary>Tek tıkla kopyalanan hazır metinler.</summary>
+    public List<Snippet> Snippets { get; set; } = [];
+
+    /// <summary>Ağdan uyandırılacak cihazlar (Wake-on-LAN).</summary>
+    public List<WakeDevice> WakeDevices { get; set; } = [];
+
+    public PasswordOptions Password { get; set; } = new();
+
     /// <summary>
     /// Eylem kimliği → kısayol ("Ctrl+Alt+Space"). Kaydı olmayan eylem varsayılan kısayolunu kullanır;
     /// boş metin kısayolun kaldırıldığını gösterir.
@@ -70,6 +80,9 @@ public sealed class ToolSettings
         MonitorIntervalSeconds = Math.Clamp(MonitorIntervalSeconds, 10, 3600);
         Commands = (Commands ?? [])
             .Where(c => c is { Arguments: not null } && !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.Target)).Take(MaxCommands).ToList();
+        Snippets = Core.Tools.Snippets.Clean(Snippets);
+        WakeDevices = WakeOnLan.Clean(WakeDevices);
+        (Password ??= new PasswordOptions()).Normalize();
         Hotkeys = (Hotkeys ?? []).ToDictionary(p => p.Key, p => p.Value ?? "");
         Recent = (Recent ?? []).Where(id => !string.IsNullOrEmpty(id)).Distinct().Take(20).ToList();
     }

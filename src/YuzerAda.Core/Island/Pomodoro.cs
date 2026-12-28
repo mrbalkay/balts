@@ -23,8 +23,17 @@ public sealed class Pomodoro(CountdownTimer timer)
         timer.Start(work);
     }
 
+    /// <summary>Bir çalışma turu sonuna kadar sürdü; atlanan ve durdurulan turlar sayılmaz.</summary>
+    public event Action<TimeSpan>? WorkFinished;
+
     /// <summary>Geri sayım dolunca çağrılır. Döngü açıksa sıradaki evreyi başlatır ve true döner.</summary>
     public bool Advance()
+    {
+        if (Phase == PomodoroPhase.Work) WorkFinished?.Invoke(_work);
+        return Next();
+    }
+
+    private bool Next()
     {
         if (Phase == PomodoroPhase.Off) return false;
         if (Phase == PomodoroPhase.Work)
@@ -41,7 +50,7 @@ public sealed class Pomodoro(CountdownTimer timer)
     }
 
     /// <summary>Kalan süreyi beklemeden sıradaki evreye geçer.</summary>
-    public void Skip() => Advance();
+    public void Skip() => Next();
 
     public void Stop()
     {

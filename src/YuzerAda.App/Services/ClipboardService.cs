@@ -40,10 +40,25 @@ public sealed class ClipboardService : IDisposable
         Changed?.Invoke();
     }
 
-    public void Copy(string text)
+    /// <summary>Pano başka bir programın elindeyken Windows hata verir; o zaman false döner.</summary>
+    /// <param name="isSecret">Parola: adanın ve Windows'un pano geçmişine, buluttaki panoya girmez.</param>
+    public static bool TryCopy(string text, bool isSecret = false)
     {
-        try { Clipboard.SetDataObject(text, copy: true); }
-        catch (ExternalException e) { Log.Error("Panoya kopyalanamadı", e); }
+        var data = new DataObject();
+        data.SetData(DataFormats.UnicodeText, text);
+        if (isSecret)
+            foreach (var mark in new[] { "ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard" })
+                data.SetData(mark, new MemoryStream(new byte[4]));
+        try
+        {
+            Clipboard.SetDataObject(data, copy: true);
+            return true;
+        }
+        catch (ExternalException e)
+        {
+            Log.Error("Panoya kopyalanamadı", e);
+            return false;
+        }
     }
 
     private nint OnMessage(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)

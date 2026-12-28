@@ -78,10 +78,17 @@ public class AppActionTests
             "tools:servers|Sunucu izleme",
             "tools:expiry|SSL ve alan adı süreleri",
             "tools:windows|Windows hizmetleri ve olaylar",
+            "tools:processes|Süreçler: işlemci ve bellek",
             "tools:network|Ağ araçları",
             "tools:commands|Hızlı komutlar",
+            "tools:snippets|Hazır metinler",
+            "tools:password|Parola üret",
+            "tools:subnet|Alt ağ hesapla",
+            "tools:wake|Bilgisayar uyandır (Wake-on-LAN)",
             "watch:check|Sunucuları şimdi denetle",
             "agenda|Takvim: randevular",
+            "world|Dünya saatleri",
+            "rates|Döviz ve altın",
             "ip:copy|IP adresimi kopyala",
             "look|Görünümü düzenle…",
             "hotkeys|Kısayol tuşlarını düzenle…",
@@ -90,7 +97,7 @@ public class AppActionTests
     }
 
     [Fact]
-    public void Ids_AreUnique() => Assert.Equal(28, AppActions.All.Select(a => a.Id).Distinct().Count());
+    public void Ids_AreUnique() => Assert.Equal(35, AppActions.All.Select(a => a.Id).Distinct().Count());
 
     [Fact]
     public void Find_ReturnsTheAction_OrNull()

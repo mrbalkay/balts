@@ -59,6 +59,12 @@ if ($Part -eq 4) {
 if ($Part -eq 5) {
   $settings.Tools = @{ Expiries = @("github.com", "google.com.tr"); Services = @("Spooler") }
 }
+if ($Part -eq 7) {
+  $settings.Focus = @{ (Get-Date).ToString("yyyy-MM-dd") = @{ Rounds = 2; Minutes = 50 } }
+  # Paletin varsayılan tuşunu başka bir program tutsun.
+  $holder = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "hold-hotkey.ps1")
+  Start-Sleep 5
+}
 $settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
 # Bildirim izni: gerçek kullanımda bunu kullanıcı Windows ayarlarından verir.
@@ -137,6 +143,8 @@ function Widgets { @([Smoke.Win]::Titles($p.Id) | Where-Object { $_ -eq "Yüzer 
 function Island { @([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada" }
 
 (New-Object -ComObject Shell.Application).MinimizeAll()
+$firstTexts = ""
+if ($Part -eq 7) { foreach ($i in 1..20) { Start-Sleep -Milliseconds 500; $firstTexts += Texts; if ($firstTexts -match "Komut paleti:") { Shot "0-kisayol"; break } } }
 Start-Sleep 10
 Check "açık kalıyor" (-not $p.HasExited)
 Check "ada görünüyor" (Island)
@@ -149,7 +157,7 @@ function QuietMode {
   powershell -NoProfile -Command '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "$([Windows.UI.Notifications.ToastNotificationManager]::GetDefault().NotificationMode)"'
 }
 Write-Host "bildirim kipi: $(QuietMode)"
-if ($Part -notin 3, 5, 6 -and (QuietMode) -ne "Unrestricted") {
+if ($Part -notin 3, 5, 6, 7 -and (QuietMode) -ne "Unrestricted") {
   Toast "Sessiz bildirim" "Rahatsız Etmeyin açık"
   $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }
   Check "Rahatsız Etmeyin açıkken gösterilmiyor" ($h -lt 230)
@@ -787,6 +795,92 @@ Check "görünüm adanın sağ tık menüsünden açılıyor" (LookOpen)
 Do-Invoke "Varsayılana dön"; Start-Sleep 2; $c = Pixel ($mid - 205) 60; $t = Texts; Shot "25j-varsayilan"
 Check "varsayılana dönülüyor" ($c -eq "#000000" -and $t -match "Raf sekmesi" -and (Saved).Look.Font -eq "" -and (Saved).Look.IslandScale -eq 1)
 Check "saklanan görünüm varsayılana dönünce kalıyor" ($t -match "Görünüm: Ofis")
+}
+
+elseif ($Part -eq 7) {
+# Üçüncü paket: süreçler, hazır metinler, parola, alt ağ, uyandırma, dünya saatleri, kurlar, Pomodoro sayacı, dolu kısayol.
+function Saved { Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json }
+function WaitText($seconds, $pattern) { foreach ($i in 1..$seconds) { $t = Texts; if ($t -match $pattern) { return $t }; Start-Sleep 1 }; $t }
+function Value($name) {
+  $c = New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ProcessIdProperty), $p.Id), (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $name)
+  $e = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst("Descendants", $c)
+  if ($e) { $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } }
+function Send($keys) { [System.Windows.Forms.SendKeys]::SendWait($keys); Start-Sleep -Milliseconds 700 }
+
+# Paletin tuşu açılıştan önce başka bir programa verilmişti.
+Write-Host "palet tuşu: $((Saved).Tools.Hotkeys.palette)"
+Check "dolu palet kısayolu yerine boş bir tuş saklanıyor" ((Saved).Tools.Hotkeys.palette -eq "Ctrl+Alt+Shift+Space")
+Check "yeni palet kısayolu adada haber veriliyor" ($firstTexts -match "Komut paleti: Ctrl\+Alt\+Shift\+Boşluk")
+Key 0x11, 0x12, 0x10, 0x20; Start-Sleep 2
+Check "palet yeni tuşla açılıyor" (@([Smoke.Win]::Titles($p.Id)) -contains "Yüzer Ada Komut Paleti")
+Send "{ESC}"; Start-Sleep 1
+
+# Süreçler: işlemciyi yoran bir program listede görünmeli ve iki adımda sonlanmalı.
+$busy = Start-Process python -PassThru -WindowStyle Hidden -ArgumentList "-c", "`"while True: pass`""
+Hover; Tab 6; PressButton "Süreçler"; Away; Hover; Tab 6; $t = WaitText 15 "python"; Start-Sleep 3; $t = Texts; Shot "30a-surecler"
+Write-Host "süreç: $([regex]::Match($t, 'python[^|]*\|?[^|]*').Value)"
+Check "işlemciyi yoran program listede" ($t -match "python")
+Check "işlemci ve bellek yazıyor" ($t -match "%\d+,\d  ·  \d+(,\d)? [MG]B")
+Check "Windows süreçlerinde sonlandırma düğmesi yok" ($t -notmatch "Sonlandır: (svchost|System|explorer|dwm|YuzerAda)")
+PressButton "Sonlandır: python"; $t = Texts; Shot "30b-onay"
+Check "sonlandırmadan önce soruluyor" ($t -match "Sonlandırılsın mı" -and -not $busy.HasExited)
+PressButton "Sonlandırmayı onayla: python"; Start-Sleep 2; $t = Texts
+Check "onaylanınca program sonlanıyor" ($busy.HasExited -and $t -match "python sonlandırıldı")
+PressButton "Belleğe göre sırala"; Start-Sleep 1; Shot "30c-bellek"
+
+# Hazır metinler.
+PressButton "Metinler"; PressButton "Yeni metin"; Send "Kapanis"; Send "{TAB}"; Send "Saygilarimla {{}tarih{}}"; Shot "31a-metin"
+Send "^{ENTER}"; Start-Sleep 1; $t = Texts; Shot "31b-metinler"
+Check "hazır metin kaydediliyor" (@((Saved).Tools.Snippets)[0].Name -eq "Kapanis" -and $t -match "Kapanis")
+Send "{ESC}"; Away; Start-Sleep 1
+Key 0x11, 0x12, 0x10, 0x20; Start-Sleep 2; Send "kapanis"; Shot "31c-palet"; Send "{ENTER}"; Start-Sleep 1
+$clip = Get-Clipboard -Raw; Write-Host "pano: $clip"
+Check "metin paletten kopyalanıyor, tarih yazılıyor" ($clip -match "^Saygilarimla $((Get-Date).ToString('dd\.MM\.yyyy'))$")
+
+# Parola: kopyalanır ama adanın pano listesine girmez.
+Hover; Tab 6; PressButton "Parola"; Start-Sleep 1; Shot "32a-parola"
+PressButton "Parolayı kopyala"; $clip = Get-Clipboard -Raw
+Check "parola kopyalanıyor" ($clip.Length -eq 16)
+Tab 3; Start-Sleep 1; $t = Texts; Shot "32b-pano"
+Check "parola pano geçmişine girmiyor" (-not $t.Contains($clip) -and $t -match "Saygilarimla")
+Set-Clipboard "bos"
+
+# Alt ağ.
+Tab 6; PressButton "Alt ağ"; Start-Sleep 1
+PressButton "Hesaplanacak alt ağ"; Send "10.1.2.3 255.255.252.0"; $r = Value "Alt ağ sonucu"; Shot "33a-alt-ag"; Write-Host "$r"
+Check "alt ağ hesaplanıyor" ($r -match "10\.1\.0\.0/22" -and $r -match "10\.1\.0\.1 – 10\.1\.3\.254" -and $r -match "1\.022")
+
+# Wake-on-LAN: paket yerel ağa çıkmalı.
+$udp = New-Object System.Net.Sockets.UdpClient 9; $udp.Client.ReceiveTimeout = 5000
+PressButton "Uyandır"; PressButton "Uyandırılacak cihaz"; Send "NAS = 02-11-22-33-44-55{ENTER}"; Start-Sleep 1; Shot "34a-uyandir"
+Check "uyandırılacak cihaz ekleniyor" (@((Saved).Tools.WakeDevices)[0].Mac -eq "02:11:22:33:44:55")
+Send "{ESC}"; Away; Key 0x11, 0x12, 0x10, 0x20; Start-Sleep 2; Send "uyandir nas"; Send "{ENTER}"; Start-Sleep 1; $t = Texts
+$from = New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Any), 0
+try { $packet = $udp.Receive([ref]$from) } catch { $packet = @() }; $udp.Dispose(); Write-Host "sihirli paket: $($packet.Count) bayt"
+Check "uyandırma isteği adada bildiriliyor" ($t -match "NAS: uyandırma isteği gönderildi")
+Check "sihirli paket ağa çıkıyor" ($packet.Count -eq 102 -and $packet[5] -eq 255 -and $packet[6] -eq 2 -and $packet[101] -eq 0x55)
+
+# Dünya saatleri ve kurlar (gerçek internet).
+Hover; Tab 5; PressButton "Dünya saatleri"; Start-Sleep 1
+$t = WaitText 5 "Tokyo"; Shot "35a-dunya"
+Check "dünya saatleri görünüyor" ($t -match "Londra" -and $t -match "New York" -and $t -match "Tokyo" -and $t -match "[+−]\d+ sa|aynı saat")
+PressButton "Şehirleri seç"; Start-Sleep 1; PressButton "Şehir ara"; Send "berlin{ENTER}"; Shot "35b-sehir"; PressButton "Şehirleri seç"; $t = Texts; Shot "35c-dunya"
+Check "aranan şehir ekleniyor" (@((Saved).Cities) -contains "Berlin" -and $t -match "Berlin")
+Send "{ESC}"; Away; Hover; Tab 5
+PressButton "Döviz ve altın"; $t = WaitText 30 "TCMB \d"; Start-Sleep 1; Shot "36a-kurlar"
+Write-Host "kurlar: $([regex]::Match($t, 'USD.{0,120}').Value)"
+Check "döviz kurları okunuyor" ($t -match "USD" -and $t -match "\d+,\d{4} ₺")
+Check "gram altın hesaplanıyor" ($t -match "Gram altın" -and $t -match "\d+\.\d{3},\d{2} ₺")
+Check "önceki güne göre değişim yazıyor" ($t -match "%\d+,\d{2}")
+
+# Pomodoro sayacı: bir dakikalık tur sonuna kadar sürer.
+Tab 0; PressButton "Pomodoro"; Start-Sleep 1; $t = Texts; Shot "37a-pomodoro"
+Check "haftanın turları görünüyor" ($t -match "Bugün 2 tur · 50 dk" -and $t -match "Bu hafta \d+ tur")
+PressButton "Başlat"; Away; Start-Sleep 64; Hover; Tab 0; Start-Sleep 1; $t = Texts; Shot "37b-tur"
+Check "biten tur sayılıyor" ($t -match "Bugün 3 tur · 51 dk" -and (Saved).Focus.((Get-Date).ToString("yyyy-MM-dd")).Rounds -eq 3)
+PressButton "Sıradaki"; PressButton "Sıradaki"; Start-Sleep 1
+Check "atlanan tur sayılmıyor" ((Saved).Focus.((Get-Date).ToString("yyyy-MM-dd")).Rounds -eq 3)
+PressButton "İptal"; Away
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

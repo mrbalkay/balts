@@ -11,6 +11,7 @@ using YuzerAda.App.Widgets;
 using YuzerAda.Core.Commands;
 using YuzerAda.Core.Island;
 using YuzerAda.Core.Monitoring;
+using YuzerAda.Core.Markets;
 using YuzerAda.Core.Settings;
 using YuzerAda.Core.Weather;
 
@@ -84,11 +85,17 @@ public partial class App : Application
         _notifications = new NotificationService(settings.Notifications, _outlook = new OutlookService(), Save);
         _clipboard = new ClipboardService(settings.Island);
         _calendar = new CalendarWatch(settings.Notifications, _outlook);
-        var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System), _calendar);
+        var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System), () => new RatesClient(_http, TimeProvider.System), _calendar);
         _servers = new ServerWatch(settings.Tools);
         _expiry = new ExpiryWatch(settings.Tools, _http, Save);
         _windows = new WindowsWatch(settings.Tools, Save);
-        var context = new IslandContext(settings, SaveFromIsland, state, timer, new Pomodoro(timer), media, _volume, _notifications, _clipboard, widgets,
+        var pomodoro = new Pomodoro(timer);
+        pomodoro.WorkFinished += work =>
+        {
+            FocusLog.Record(settings.Focus, DateTime.Now, work);
+            Save();
+        };
+        var context = new IslandContext(settings, SaveFromIsland, state, timer, pomodoro, media, _volume, _notifications, _clipboard, widgets,
             _servers, _expiry, _windows, _calendar, _http);
         var island = new IslandWindow(context, _monitors);
         media.Changed += info =>
@@ -132,8 +139,7 @@ public partial class App : Application
         _calendar.Reminder += (meeting, title, text) => island.ShowMessage(new IslandMessage("Takvim", title, text, Dismissed: () => OutlookService.Open(meeting)));
         _hotkeys = new GlobalHotkeys();
         _commands = new AppCommands(context, island, _monitors, _hotkeys, Save);
-        if (_commands.ApplyHotkeys() is { Count: > 0 } taken)
-            island.ShowMessage(new IslandMessage("Yüzer Ada", "Kısayol alınamadı", string.Join(", ", taken) + ": başka bir program kullanıyor"));
+        _commands.Start();
         _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island, _commands, _servers, _clipboard.Clear);
         _commands.HotkeysChanged += _tray.RebuildWhenClosed;
         _commands.LookSaved += _tray.RebuildWhenClosed;
