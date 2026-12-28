@@ -381,7 +381,7 @@ Check "bildirime tıklayınca uygulama açılıyor" (@(Get-Process powershell -E
 Check "açılan bildirim listeden siliniyor" (-not ((Texts) -match "Tıklanacak"))
 Check "ikinci çalıştırma açık" (-not $p.HasExited)
 }
-else {
+elseif ($Part -eq 3) {
 # Sahte Outlook: kayıtlı ama Windows bildirimi yollamayan bir posta programı. Rahatsız Etmeyin açık bırakılır.
 $dir = Join-Path $env:TEMP "outlook"; New-Item -ItemType Directory -Force $dir | Out-Null
 $key = "HKCU:\Software\Classes\Outlook.Application\CLSID"
