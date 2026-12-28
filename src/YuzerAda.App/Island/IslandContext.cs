@@ -9,6 +9,21 @@ namespace YuzerAda.App.Island;
 public sealed record IslandContext(AppSettings Settings, Action Save, IslandState State, CountdownTimer Timer, Pomodoro Pomodoro,
     MediaService Media, VolumeService Volume, NotificationService Notifications, ClipboardService Clipboard, WidgetManager Widgets);
 
+/// <summary>İçine yazı yazılabilen sekme. Ada normalde klavyeyi almaz; sekme isteyince alır.</summary>
+public interface ITypingTab
+{
+    event Action? TypingRequested;
+}
+
+/// <summary>Yüksekliği içeriğine göre değişen sekme.</summary>
+public interface ISizedTab
+{
+    double IslandHeight { get; }
+
+    /// <summary>Yükseklik değişti; ada yeniden boyutlanmalı.</summary>
+    event Action? IslandHeightChanged;
+}
+
 public interface IIslandTab
 {
     /// <summary>Sekme görünürken saniyede birkaç kez çağrılır.</summary>

@@ -1,0 +1,45 @@
+namespace YuzerAda.Core.Hotkeys;
+
+/// <summary>
+/// Ayarlardaki kısayol kayıtlarını (eylem kimliği → kısayol) yorumlar. Kaydı olmayan eylem varsayılanını kullanır;
+/// boş, okunamayan ya da kaydedilemeyen değer kısayolun kaldırıldığını gösterir.
+/// </summary>
+public static class HotkeyMap
+{
+    /// <summary>Eylemin geçerli kısayolu; yoksa null.</summary>
+    public static HotkeyGesture? Resolve(IReadOnlyDictionary<string, string> stored, string id, string defaultGesture) =>
+        Usable(stored.TryGetValue(id, out var text) ? text : defaultGesture);
+
+    /// <summary>
+    /// Windows'a kaydedilecek kısayollar, <paramref name="known"/> sırasıyla. Aynı birleşimi iki eylem isterse
+    /// ilki alır; artık bilinmeyen eylemlerin kayıtları yok sayılır.
+    /// </summary>
+    public static IReadOnlyList<(string Id, HotkeyGesture Gesture)> Effective(
+        IReadOnlyDictionary<string, string> stored, IEnumerable<(string Id, string Default)> known)
+    {
+        List<(string, HotkeyGesture)> result = [];
+        HashSet<HotkeyGesture> taken = [];
+        foreach (var (id, fallback) in known)
+            if (Resolve(stored, id, fallback) is { } gesture && taken.Add(gesture)) result.Add((id, gesture));
+        return result;
+    }
+
+    /// <summary>Bu birleşimi kullanan başka eylemin kimliği; yoksa null.</summary>
+    public static string? Conflict(
+        IReadOnlyDictionary<string, string> stored, IEnumerable<(string Id, string Default)> known, string id, HotkeyGesture gesture) =>
+        known.Where(k => k.Id != id && Resolve(stored, k.Id, k.Default) == gesture).Select(k => k.Id).FirstOrDefault();
+
+    /// <summary>
+    /// Kısayolu atar (null: kaldırır). Sonuç varsayılanla aynıysa kayıt silinir; ayarlarda yalnızca
+    /// varsayılandan farklı olanlar tutulur.
+    /// </summary>
+    public static void Assign(Dictionary<string, string> stored, string id, HotkeyGesture? gesture, string defaultGesture)
+    {
+        if (gesture is { IsValid: false }) gesture = null;
+        if (gesture == Usable(defaultGesture)) stored.Remove(id);
+        else stored[id] = gesture?.ToString() ?? "";
+    }
+
+    private static HotkeyGesture? Usable(string? text) =>
+        HotkeyGesture.TryParse(text, out var gesture) && gesture.IsValid ? gesture : null;
+}

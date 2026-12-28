@@ -9,7 +9,7 @@ using YuzerAda.Core.Settings;
 namespace YuzerAda.App.Island;
 
 /// <summary>Masaüstünde olmayan widget'lar burada açılır; dışarı sürüklenince masaüstüne çıkar.</summary>
-public partial class WidgetsTab : UserControl, IIslandTab
+public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
 {
     private const double MinHeightNeeded = 312;
     private const double HeaderHeight = 72;
@@ -38,6 +38,9 @@ public partial class WidgetsTab : UserControl, IIslandTab
 
     /// <summary>Yazı yazılabilen bir widget'a tıklandı; ada klavyeyi almalı.</summary>
     public event Action? TypingRequested;
+
+    // Widget değişince ada zaten yenilenir; ayrıca haber vermeye gerek yoktur.
+    public event Action? IslandHeightChanged { add { } remove { } }
 
     public double IslandHeight => Math.Max(MinHeightNeeded, (_content?.Height ?? 0) + HeaderHeight);
 

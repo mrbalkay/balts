@@ -1,0 +1,42 @@
+namespace YuzerAda.Core.Commands;
+
+/// <summary>
+/// Uygulamanın kendi yapabildiği iş; palette görünür, Bindable ise genel kısayola bağlanabilir.
+/// Keywords: aramada başlığa ek olarak bakılan sözcükler.
+/// </summary>
+public sealed record AppAction(string Id, string Title, string Keywords = "", string DefaultHotkey = "", bool Bindable = true);
+
+public static class AppActions
+{
+    private const string TimerKeywords = "zamanlayıcı sayaç timer countdown";
+
+    public static IReadOnlyList<AppAction> All { get; } =
+    [
+        new("island", "Adayı aç / kapat", "göster gizle island toggle", "Ctrl+Shift+Space"),
+        new("palette", "Komut paleti", "ara arama palette search", "Ctrl+Alt+Space"),
+        new("pomodoro", "Pomodoro'yu başlat / durdur", "çalışma mola odak focus"),
+        new("timer:1", "Geri sayım: 1 dk", TimerKeywords),
+        new("timer:3", "Geri sayım: 3 dk", TimerKeywords),
+        new("timer:5", "Geri sayım: 5 dk", TimerKeywords),
+        new("timer:15", "Geri sayım: 15 dk", TimerKeywords),
+        new("timer:25", "Geri sayım: 25 dk", TimerKeywords),
+        new("timer:stop", "Geri sayımı iptal et", "zamanlayıcı sayaç durdur timer stop"),
+        new("note", "Not ekle…", "yeni yaz note"),
+        new("todo", "Yapılacak ekle…", "görev hatırlatma todo task"),
+        new("tab:home", "Ana sekme", "anasayfa giriş home"),
+        new("tab:notifications", "Bildirimler", "uyarı notifications"),
+        new("tab:shelf", "Raf", "dosya bırak shelf"),
+        new("tab:clipboard", "Pano geçmişi", "kopyala yapıştır clipboard"),
+        new("tab:apps", "Uygulamalar", "program kısayol apps"),
+        new("tab:widgets", "Widget'lar", "masaüstü araç gadget"),
+        new("tab:tools", "Araçlar", "bt tools"),
+        new("tools:servers", "Sunucu izleme", "servis monitor server"),
+        new("tools:network", "Ağ araçları", "ping dns port tracert network"),
+        new("tools:commands", "Hızlı komutlar", "yönetim araç commands"),
+        new("watch:check", "Sunucuları şimdi denetle", "yokla yenile kontrol check"),
+        new("ip:copy", "IP adresimi kopyala", "adres pano address"),
+        new("hotkeys", "Kısayol tuşlarını düzenle…", "klavye hotkey shortcut", Bindable: false),
+    ];
+
+    public static AppAction? Find(string id) => All.FirstOrDefault(a => a.Id == id);
+}

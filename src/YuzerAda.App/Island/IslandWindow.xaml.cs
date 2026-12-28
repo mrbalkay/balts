@@ -44,7 +44,6 @@ public partial class IslandWindow : Window
     private readonly FullscreenService _fullscreen = new();
     private readonly DispatcherTimer _tick;
     private readonly UserControl[] _tabs;
-    private readonly WidgetsTab _widgetsTab;
     private Point? _pressedAt;
     private bool _isMoving;
     private bool _isTyping;
@@ -68,8 +67,12 @@ public partial class IslandWindow : Window
     {
         (_ctx, _state, _timer, _monitors) = (ctx, ctx.State, ctx.Timer, monitors);
         InitializeComponent();
-        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx), _widgetsTab = new WidgetsTab(ctx.Widgets, IsPointerOverPill)];
-        _widgetsTab.TypingRequested += StartTyping;
+        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx), new WidgetsTab(ctx.Widgets, IsPointerOverPill)];
+        foreach (var tab in _tabs)
+        {
+            if (tab is ITypingTab typing) typing.TypingRequested += StartTyping;
+            if (tab is ISizedTab sized) sized.IslandHeightChanged += UpdateShape;
+        }
         ctx.Widgets.IsOverIsland = OnWidgetDragged;
         PreviewKeyDown += OnKey;
         SelectTab(0);
@@ -181,6 +184,17 @@ public partial class IslandWindow : Window
         if (!IsVisible) return;
         _pinnedUntil = _isWide ? 0 : Environment.TickCount64 + (long)PinTime.TotalMilliseconds;
         SetWide(!_isWide);
+        Refresh();
+    }
+
+    /// <summary>Adayı verilen sekmede açar ve bir süre açık tutar (kısayol tuşu, komut paleti).</summary>
+    public void Open(int tab)
+    {
+        if (!IsVisible || tab < 0 || tab >= _tabs.Length) return;
+        _pinnedUntil = Environment.TickCount64 + (long)PinTime.TotalMilliseconds;
+        SetWide(true);
+        SelectTab(tab);
+        UpdateShape();
         Refresh();
     }
 
@@ -381,7 +395,7 @@ public partial class IslandWindow : Window
         var message = _isMessage = current is not null;
         if (current is not null && current != _shownMessage) RenderMessage(current);
         Wide.Visibility = When(_isWide);
-        Wide.Height = _isWide && _tabs[_tab] == _widgetsTab ? _widgetsTab.IslandHeight : WideSize.Height;
+        Wide.Height = _isWide && _tabs[_tab] is ISizedTab sized ? sized.IslandHeight : WideSize.Height;
         MessageView.Visibility = When(message);
         Compact.Visibility = When(!_isWide && !message);
         var size = _isWide ? new Size(WideSize.Width, Wide.Height)
