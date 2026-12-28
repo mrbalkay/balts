@@ -64,6 +64,7 @@ public partial class IslandWindow : Window
     private IslandMessage? _shownMessage;
     private double _messageWidth;
     private bool _isTucked;
+    private bool _menuOwnsTyping; // Pencere yalnızca üst şeridin menüsü için etkin yapıldı.
     private bool _timerSeen;
     private long _lastShellCheck;
     private long _lastActive = Environment.TickCount64;
@@ -81,7 +82,11 @@ public partial class IslandWindow : Window
         {
             if (tab is ITypingTab typing)
             {
-                typing.TypingRequested += StartTyping;
+                typing.TypingRequested += () =>
+                {
+                    _menuOwnsTyping = false;
+                    StartTyping();
+                };
                 typing.TypingEnded += StopTyping;
             }
             if (tab is ISizedTab sized) sized.IslandHeightChanged += UpdateShape;
@@ -224,10 +229,17 @@ public partial class IslandWindow : Window
     private void OnEditLook(object sender, RoutedEventArgs e) => LookRequested?.Invoke();
 
     /// <summary>Menü adanın dışına taşar; fare menüye geçince ada kapanmasın, dışarı tıklanınca menü kapansın.</summary>
-    private void OnStripMenuOpening(object sender, ContextMenuEventArgs e) => StartTyping();
+    private void OnStripMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        _menuOwnsTyping |= !(_isTyping && IsActive);
+        StartTyping();
+    }
 
-    // Seçilen iş önce yapılır; açtığı pencerenin odağı geri alınmasın.
-    private void OnStripMenuClosed(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(StopTyping, DispatcherPriority.Background);
+    // Seçilen iş önce yapılır; açtığı pencerenin odağı geri alınmasın. Menüden önce yazı yazılıyorduysa yazma sürer.
+    private void OnStripMenuClosed(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        if (_menuOwnsTyping) StopTyping();
+    }, DispatcherPriority.Background);
 
     /// <summary>Büyüklük, köşeler ve sekmeler. Renkler ve yazı tipi kaynaklardan kendiliğinden değişir.</summary>
     public void ApplyLook()
@@ -466,6 +478,7 @@ public partial class IslandWindow : Window
 
     private void StopTyping()
     {
+        _menuOwnsTyping = false;
         // Düğmeye tıklamak da pencereyi etkin yapabilir; yalnızca yazı yazıldıysa geri alınacak bir şey vardır.
         if (!_isTyping) return;
         _isTyping = false;

@@ -400,7 +400,9 @@ Start-Sleep 14
 Get-Content "$dir\out.txt", "$dir\err.txt"
 Check "Outlook'taki eski e-posta gösterilmiyor" ((PillWidth) -lt 230)
 "11|Zeynep Kaya|Aralık ayı teklif dosyası`n10|Eski Gönderen|Eski konu" | Set-Content -Encoding utf8 "$dir\mails.txt"
-$h = 0; foreach ($i in 1..32) { Start-Sleep -Milliseconds 250; $h = PillWidth; if ($h -gt 270) { break } }
+$watch = [Diagnostics.Stopwatch]::StartNew(); $trace = @()
+$h = 0; foreach ($i in 1..32) { Start-Sleep -Milliseconds 250; $h = PillWidth; $trace += "$($watch.ElapsedMilliseconds):$h"; if ($h -gt 270) { break } }
+Write-Host "e-posta genişliği (ms:piksel): $($trace -join ' ')"
 Start-Sleep -Milliseconds 400
 $t = Texts; Shot "11a-outlook"
 Check "Outlook e-postası adada tek satırda" ($h -gt 270 -and $t -match "Zeynep Kaya" -and $t -match "Aralık ayı teklif dosyası")

@@ -75,6 +75,7 @@ public partial class ExpiryView : UserControl
     {
         _ctx.Settings.Tools.Expiries.RemoveAll(e => e == target.Name);
         _ctx.Save();
+        _watch.CheckNow(); // Kaldırılan adresin adada bekleyen haberi de geri çekilsin.
         Render();
     }
 

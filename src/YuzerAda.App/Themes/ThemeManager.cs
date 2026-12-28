@@ -93,6 +93,7 @@ internal static class ThemeManager
         look["IslandSelected"] = Brush(text, 0x66);
         look["IslandTrack"] = Brush(text, 0x40);
         look["IslandEdge"] = Brush(text, 0x2E);
+        look["IslandHandleEdge"] = Brush(text, 0x59); // Gizli adanın çizgisi yalnızca kenarıyla seçilir.
         look["IslandMuted"] = Brush(text, 0xB3);
         look["IslandIdle"] = Brush(text, 0x80);
         look["IslandAccent"] = Brush(accent.ReadableOn(back));

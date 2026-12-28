@@ -11,7 +11,7 @@
     </Window.Resources>
     <Grid x:Name="Root">
         <!-- Ada gizliyken yerini gösteren ince çizgi. -->
-        <Border x:Name="Handle" Width="72" Height="4" CornerRadius="2" Background="{DynamicResource IslandBack}" BorderBrush="{DynamicResource IslandEdge}" BorderThickness="0.5"
+        <Border x:Name="Handle" Width="72" Height="4" CornerRadius="2" Background="{DynamicResource IslandBack}" BorderBrush="{DynamicResource IslandHandleEdge}" BorderThickness="0.5"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,2,0,0" Opacity="0" IsHitTestVisible="False">
             <Border.RenderTransform>
                 <TranslateTransform x:Name="HandleSlide" />
