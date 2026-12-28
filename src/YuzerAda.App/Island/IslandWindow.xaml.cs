@@ -188,9 +188,12 @@ public partial class IslandWindow : Window
     {
         if (_timer.TryConsumeFinished())
         {
-            _state.ShowTimerFinished();
             if (_ctx.Settings.Island.TimerMelody) MelodyPlayer.Play();
             else SystemSounds.Exclamation.Play();
+            // Pomodoro döngüsündeyse sıradaki evre kendiliğinden başlar; değilse "Süre doldu" kalır.
+            var pomodoro = _ctx.Pomodoro;
+            if (!pomodoro.Advance()) _state.ShowTimerFinished();
+            else if (!_isWide) _state.ShowAlert(new IslandAlert("timer", Pomodoro.Announce(pomodoro.Phase, pomodoro.Round, _timer.Remaining), null));
         }
 
         CheckWindowsBelow();
@@ -282,6 +285,7 @@ public partial class IslandWindow : Window
             case IslandMode.Timer:
                 TimerIcon.Visibility = When(_timer.IsPaused);
                 TimerText.Text = Format.Countdown(_timer.Remaining);
+                TimerText.Foreground = (Brush)FindResource(_ctx.Pomodoro.Phase == PomodoroPhase.Break ? "IslandBreak" : "IslandTimer");
                 break;
             case IslandMode.Alert when _state.CurrentAlert is { } alert:
                 AlertIcon.Text = Glyph(alert.Icon);

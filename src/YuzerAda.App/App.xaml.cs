@@ -78,7 +78,7 @@ public partial class App : Application
         _clipboard = new ClipboardService(settings.Island);
         var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System));
         var island = new IslandWindow(
-            new IslandContext(settings, SaveFromIsland, state, timer, media, _volume, _notifications, _clipboard, widgets), _monitors);
+            new IslandContext(settings, SaveFromIsland, state, timer, new Pomodoro(timer), media, _volume, _notifications, _clipboard, widgets), _monitors);
         media.Changed += info =>
         {
             state.Media = info;

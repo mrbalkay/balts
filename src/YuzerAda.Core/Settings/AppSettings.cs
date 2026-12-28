@@ -51,6 +51,7 @@ public sealed class AppSettings
         WidgetScale = Math.Clamp(WidgetScale, 0.75, 2);
         Island ??= new IslandSettings();
         (Island.X, Island.Y) = (Math.Clamp(Island.X, 0, 1), Math.Clamp(Island.Y, 0, 1));
+        (Island.PomodoroWork, Island.PomodoroBreak) = (Math.Clamp(Island.PomodoroWork, 1, 180), Math.Clamp(Island.PomodoroBreak, 1, 60));
         if (!Enum.IsDefined(Island.AutoHide)) Island.AutoHide = AutoHideMode.Never;
         Notifications ??= new NotificationSettings();
         Notifications.Apps = (Notifications.Apps ?? []).Where(a => a is { Id: not null, Name: not null }).ToList();

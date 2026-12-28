@@ -41,14 +41,33 @@
                     <Button Style="{StaticResource PillButton}" Padding="9,0" Content="45" Tag="45" ToolTip="45 dakika" Click="OnStartTimer" />
                 </StackPanel>
                 <TextBlock Text="dk" Opacity="0.7" VerticalAlignment="Center" />
+                <Button Style="{StaticResource IconButton}" Width="32" Margin="8,0,0,0" Content="&#xE8EE;" ToolTip="Pomodoro: çalışma ve mola döngüsü"
+                        AutomationProperties.Name="Pomodoro" Click="OnPomodoroSetup" />
+            </StackPanel>
+            <!-- Pomodoro: süreleri seç, başlat; durdurulana kadar çalışma ve mola art arda döner. -->
+            <StackPanel x:Name="PomodoroSetup" Orientation="Horizontal" Visibility="Collapsed">
+                <TextBlock Text="Çalışma" Foreground="{StaticResource IslandTimer}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <RepeatButton Style="{StaticResource Step}" Content="−" Tag="-1" ToolTip="Azalt (basılı tut)" AutomationProperties.Name="Çalışmayı azalt" Click="OnWorkStep" />
+                <TextBlock x:Name="WorkText" Width="26" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Background="Transparent" MouseWheel="OnWorkWheel" />
+                <RepeatButton Style="{StaticResource Step}" Content="+" Tag="1" ToolTip="Artır (basılı tut)" AutomationProperties.Name="Çalışmayı artır" Click="OnWorkStep" />
+                <TextBlock Text="Mola" Foreground="{StaticResource IslandBreak}" VerticalAlignment="Center" Margin="14,0,6,0" />
+                <RepeatButton Style="{StaticResource Step}" Content="−" Tag="-1" ToolTip="Azalt (basılı tut)" AutomationProperties.Name="Molayı azalt" Click="OnBreakStep" />
+                <TextBlock x:Name="BreakText" Width="26" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Background="Transparent" MouseWheel="OnBreakWheel" />
+                <RepeatButton Style="{StaticResource Step}" Content="+" Tag="1" ToolTip="Artır (basılı tut)" AutomationProperties.Name="Molayı artır" Click="OnBreakStep" />
+                <TextBlock Text="dk" Opacity="0.7" VerticalAlignment="Center" Margin="6,0,10,0" />
+                <Button Style="{StaticResource PillButton}" Padding="12,0" Content="Başlat" Click="OnPomodoroStart" />
+                <Button Style="{StaticResource GhostButton}" Content="&#xE711;" FontSize="10" ToolTip="Vazgeç" AutomationProperties.Name="Vazgeç" Click="OnPomodoroSetup" />
             </StackPanel>
             <StackPanel x:Name="TimerControls" Orientation="Horizontal">
+                <TextBlock x:Name="PhaseText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,1,8,0" />
                 <TextBlock x:Name="TimerText" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource IslandTimer}" VerticalAlignment="Center" Margin="0,0,10,0" Typography.NumeralAlignment="Tabular" />
                 <Button Style="{StaticResource PillButton}" Padding="7,0" Content="+1" Tag="1" ToolTip="1 dakika ekle" Click="OnAddMinutes" />
-                <Button Style="{StaticResource PillButton}" Padding="7,0" Content="+3" Tag="3" ToolTip="3 dakika ekle" Click="OnAddMinutes" />
-                <Button Style="{StaticResource PillButton}" Padding="7,0" Content="+5" Tag="5" ToolTip="5 dakika ekle" Click="OnAddMinutes" />
+                <Button x:Name="AddThree" Style="{StaticResource PillButton}" Padding="7,0" Content="+3" Tag="3" ToolTip="3 dakika ekle" Click="OnAddMinutes" />
+                <Button x:Name="AddFive" Style="{StaticResource PillButton}" Padding="7,0" Content="+5" Tag="5" ToolTip="5 dakika ekle" Click="OnAddMinutes" />
                 <Button x:Name="PauseButton" Style="{StaticResource IconButton}" Width="32" Content="&#xE769;" ToolTip="Duraklat / sürdür" Click="OnPauseTimer" />
-                <Button Style="{StaticResource IconButton}" Width="32" Content="&#xE711;" ToolTip="İptal" Click="OnCancelTimer" />
+                <Button x:Name="SkipButton" Style="{StaticResource IconButton}" Width="32" Content="&#xE893;" ToolTip="Sıradaki evreye geç"
+                        AutomationProperties.Name="Sıradaki" Click="OnSkip" />
+                <Button Style="{StaticResource IconButton}" Width="32" Content="&#xE711;" ToolTip="İptal" AutomationProperties.Name="İptal" Click="OnCancelTimer" />
             </StackPanel>
             <DockPanel x:Name="VolumeRow" HorizontalAlignment="Right" Width="100" LastChildFill="True">
                 <Button x:Name="MuteButton" Style="{StaticResource GhostButton}" Content="&#xE767;" ToolTip="Sesi kapat / aç" Click="OnMute" />

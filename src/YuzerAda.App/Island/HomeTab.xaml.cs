@@ -1,13 +1,18 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using YuzerAda.Core.Display;
+using YuzerAda.Core.Island;
 
 namespace YuzerAda.App.Island;
 
 public partial class HomeTab : UserControl, IIslandTab
 {
     private readonly IslandContext _ctx;
+    private Brush WorkBrush => (Brush)FindResource("IslandTimer");
+    private Brush BreakBrush => (Brush)FindResource("IslandBreak");
+    private bool _settingUp;
 
     public HomeTab(IslandContext ctx)
     {
@@ -40,15 +45,27 @@ public partial class HomeTab : UserControl, IIslandTab
         }
 
         var timer = _ctx.Timer;
-        TimerDone.Visibility = When(_ctx.State.IsTimerFinished && !timer.IsActive);
-        TimerPresets.Visibility = When(!timer.IsActive);
+        var pomodoro = _ctx.Pomodoro.Phase;
+        var setup = _settingUp && !timer.IsActive;
+        TimerDone.Visibility = When(_ctx.State.IsTimerFinished && !timer.IsActive && !setup);
+        TimerPresets.Visibility = When(!timer.IsActive && !setup);
+        PomodoroSetup.Visibility = When(setup);
         LongPresets.Visibility = When(!_ctx.State.IsTimerFinished); // "Süre doldu" yazısına yer açar.
-        TimerIcon.Visibility = When(!timer.IsActive);
+        TimerIcon.Visibility = When(!timer.IsActive && !setup);
         TimerControls.Visibility = When(timer.IsActive);
         TimerText.Text = Format.Countdown(timer.Remaining);
         PauseButton.Content = timer.IsPaused ? "\uE768" : "\uE769";
 
-        VolumeRow.Visibility = When(_ctx.Volume.IsAvailable);
+        // Döngüdeyken hangi evrede olunduğu yazar; süre eklemenin yerini evre atlama alır.
+        var looping = pomodoro != PomodoroPhase.Off;
+        PhaseText.Visibility = SkipButton.Visibility = When(looping);
+        AddThree.Visibility = AddFive.Visibility = When(!looping);
+        PhaseText.Text = pomodoro == PomodoroPhase.Break ? "Mola" : $"{_ctx.Pomodoro.Round}. tur";
+        PhaseText.Foreground = TimerText.Foreground = pomodoro == PomodoroPhase.Break ? BreakBrush : WorkBrush;
+        WorkText.Text = _ctx.Settings.Island.PomodoroWork.ToString();
+        BreakText.Text = _ctx.Settings.Island.PomodoroBreak.ToString();
+
+        VolumeRow.Visibility = When(_ctx.Volume.IsAvailable && !setup); // Ayar satırı bütün genişliği kullanır.
         MuteButton.Content = _ctx.Volume.IsMuted ? "\uE74F" : "\uE767";
         if (!VolumeBar.IsDragging) VolumeBar.Value = _ctx.Volume.IsMuted ? 0 : _ctx.Volume.Level;
     }
@@ -63,6 +80,7 @@ public partial class HomeTab : UserControl, IIslandTab
     private void OnStartTimer(object sender, RoutedEventArgs e)
     {
         _ctx.State.DismissTimerFinished();
+        _ctx.Pomodoro.Stop(); // Tek seferlik süre döngüye girmesin.
         _ctx.Timer.Start(Minutes(sender));
         Refresh();
     }
@@ -72,6 +90,49 @@ public partial class HomeTab : UserControl, IIslandTab
         _ctx.Timer.Add(Minutes(sender));
         Refresh();
     }
+
+    private void OnPomodoroSetup(object sender, RoutedEventArgs e)
+    {
+        _settingUp = !_settingUp;
+        _ctx.State.DismissTimerFinished();
+        Refresh();
+    }
+
+    private void OnPomodoroStart(object sender, RoutedEventArgs e)
+    {
+        var island = _ctx.Settings.Island;
+        _settingUp = false;
+        _ctx.Save();
+        _ctx.Pomodoro.Start(TimeSpan.FromMinutes(island.PomodoroWork), TimeSpan.FromMinutes(island.PomodoroBreak));
+        Refresh();
+    }
+
+    private void OnSkip(object sender, RoutedEventArgs e)
+    {
+        _ctx.Pomodoro.Skip();
+        Refresh();
+    }
+
+    private void OnWorkStep(object sender, RoutedEventArgs e) => StepWork(Step(sender));
+    private void OnBreakStep(object sender, RoutedEventArgs e) => StepBreak(Step(sender));
+
+    // Tekerlek beşer beşer gider.
+    private void OnWorkWheel(object sender, MouseWheelEventArgs e) => StepWork(Math.Sign(e.Delta) * 5);
+    private void OnBreakWheel(object sender, MouseWheelEventArgs e) => StepBreak(Math.Sign(e.Delta) * 5);
+
+    private void StepWork(int by)
+    {
+        _ctx.Settings.Island.PomodoroWork = Math.Clamp(_ctx.Settings.Island.PomodoroWork + by, 1, 180);
+        Refresh();
+    }
+
+    private void StepBreak(int by)
+    {
+        _ctx.Settings.Island.PomodoroBreak = Math.Clamp(_ctx.Settings.Island.PomodoroBreak + by, 1, 60);
+        Refresh();
+    }
+
+    private static int Step(object button) => int.Parse((string)((FrameworkElement)button).Tag);
 
     private static TimeSpan Minutes(object button) => TimeSpan.FromMinutes(int.Parse((string)((Button)button).Tag));
 
@@ -84,7 +145,7 @@ public partial class HomeTab : UserControl, IIslandTab
 
     private void OnCancelTimer(object sender, RoutedEventArgs e)
     {
-        _ctx.Timer.Cancel();
+        _ctx.Pomodoro.Stop();
         Refresh();
     }
 }

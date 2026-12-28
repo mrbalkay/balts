@@ -3,6 +3,7 @@
     <FontFamily x:Key="Icons">Segoe MDL2 Assets</FontFamily>
     <SolidColorBrush x:Key="IslandAccent" Color="#7AA2FF" />
     <SolidColorBrush x:Key="IslandTimer" Color="#FFB454" />
+    <SolidColorBrush x:Key="IslandBreak" Color="#78E6AA" />
     <Style x:Key="Icon" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource Icons}" />
         <Setter Property="FontSize" Value="14" />
@@ -38,6 +39,31 @@
     <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Margin" Value="0" />
+    </Style>
+    <!-- Küçük artır/azalt düğmesi; basılı tutunca hızlanarak yineler. -->
+    <Style x:Key="Step" TargetType="RepeatButton">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Delay" Value="350" />
+        <Setter Property="Interval" Value="70" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border x:Name="Back" Background="#26FFFFFF" CornerRadius="11">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="#4DFFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style x:Key="Row" TargetType="Border">
         <Setter Property="Background" Value="#14FFFFFF" />

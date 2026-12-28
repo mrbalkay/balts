@@ -42,7 +42,7 @@ $data = Join-Path $env:LOCALAPPDATA "YuzerAda"
 New-Item -ItemType Directory -Force $data | Out-Null
 @{ Theme = "Dark"; Opacity = 0.9; Notes = "Süt al`nİlaçları unutma: çğıöşü"
    City = "İstanbul, Türkiye"; Latitude = 41.01; Longitude = 28.97
-   Shelf = @("C:\Windows\notepad.exe", "C:\yok\kayip.txt"); MoreNotes = @("İkinci sayfa"); Apps = @(@{ Name = "Not Defteri"; Target = "C:\Windows\notepad.exe" })
+   Shelf = @("C:\Windows\notepad.exe", "C:\yok\kayip.txt"); MoreNotes = @("İkinci sayfa"); Island = @{ PomodoroWork = 1; PomodoroBreak = 2 }; Apps = @(@{ Name = "Not Defteri"; Target = "C:\Windows\notepad.exe" })
    Widgets = @("Clock", "System", "Weather", "Notes", "Todo" | ForEach-Object { @{ Kind = $_; Visible = $true } })
 } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
@@ -202,6 +202,21 @@ Check "ada içeriği kadar dar" ($w -gt 30 -and $w -lt 130)
 [Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1
 PressButton "+3"; Start-Sleep 1; $t = Texts; Shot "4b-sure-ekle"
 Check "+3 dakika ekleniyor" ($t -match "0?7:\d\d")
+
+# Pomodoro: 1 dk çalışma, 2 dk mola. Çalışma bitince mola kendiliğinden başlamalı, iptal edilene kadar dönmeli.
+PressButton "İptal"; PressButton "Pomodoro"; Start-Sleep 1
+PressButton "Çalışmayı artır"; PressButton "Çalışmayı azalt"
+Shot "4c-pomodoro-ayar"
+PressButton "Başlat"; Start-Sleep 1; $t = Texts; Shot "4d-pomodoro"
+Check "Pomodoro birinci turla başlıyor" ($t -match "1\. tur")
+Away; Start-Sleep 61
+Shot "4e-mola-dar"
+[Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1; $t = Texts; Shot "4f-mola"
+Check "çalışma bitince mola kendiliğinden başlıyor" ($t -match "Mola")
+PressButton "Sıradaki"; Start-Sleep 1
+Check "evre atlanınca ikinci tur başlıyor" ((Texts) -match "2\. tur")
+PressButton "İptal"; Start-Sleep 1; $t = Texts
+Check "iptal döngüyü bitiriyor" (-not ($t -match "Mola|\. tur"))
 Away
 
 # Üst kenara 60 piksellik bir araç çubuğu kaydet (üstteki görev çubuğu gibi): ada altına inmeli, sonra dönmeli.
