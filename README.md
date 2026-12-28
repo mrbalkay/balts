@@ -12,7 +12,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 
 - **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir; ses, pil ve Caps Lock değişiminde kısa uyarı verir.
   Üzerine gelince altı sekme açılır:
-  - **Ana:** albüm kapağı, şarkı çubuğu, ses, 5/1/3/5/15/25/45 dakikalık geri sayım; sürerken +1/+3/+5 ile süre eklenir. Süre dolunca kısa bir çan sesi çalar.
+  - **Ana:** albüm kapağı, şarkı çubuğu, ses, 1/3/5/15/25/45 dakikalık geri sayım; sürerken +1/+3/+5 ile süre eklenir. Süre dolunca kısa bir çan sesi çalar.
   - **Bildirimler:** son bildirimler. Tıklayınca uygulama açılır, × siler.
   - **Raf:** dosyaları adaya bırakın, sonra istediğiniz yere geri sürükleyin. Dosyalar taşınmaz.
   - **Pano:** kopyaladığınız son 30 metin. Tıklayınca yeniden kopyalanır.

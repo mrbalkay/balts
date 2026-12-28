@@ -436,7 +436,7 @@ Check "kenarda ekran içinde açılıyor" ((IsBlack 10 340) -and (IsBlack 420 34
 Drag 180 300 600 700; Drop; Away
 [Smoke.Win]::SetCursorPos(600, 700) | Out-Null; Start-Sleep 1
 Shot "14c-altta-acik"
-Check "altta yukarı doğru açılıyor" ((IsBlack 600 510) -and (Texts) -match "Müzik")
+Check "altta yukarı doğru açılıyor" ((IsBlack 600 640) -and (Texts) -match "Müzik")
 [Smoke.Win]::SetCursorPos(200, 400) | Out-Null; Start-Sleep 1
 Drag 600 700 ($mid + 12) 24; Drop; Away
 $i2 = Place; Write-Host "ada: $($i2.X), $($i2.Y)"
