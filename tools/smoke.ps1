@@ -74,6 +74,7 @@ if ($Part -eq 8) {
   $settings.Tools = @{ EventAlerts = "Off"; MonitorIntervalSeconds = 10; HealthDiskPercent = 95
     Monitors = @(@{ Name = "Yerel"; Address = "127.0.0.1" }, @{ Name = "Kapali"; Address = "127.0.0.1:9" })
     HealthServers = @("localhost", $env:COMPUTERNAME, "yok-boyle-sunucu") }
+  $settings.Updates = @{ Check = $false } # Haber denemenin ortasında çıkmasın; güncelleme en sonda elle başlatılır.
   # Uygulama kendi klasöründen çalışır; güncelleme yayını yereldedir ve dosyası bir bayt farklıdır.
   $home8 = Join-Path $env:TEMP "ada8"; $feed = Join-Path $env:TEMP "yayin8"; New-Item -ItemType Directory -Force $home8, $feed | Out-Null
   Copy-Item $Exe "$home8\YuzerAda.exe"; Copy-Item $Exe "$feed\YuzerAda.exe"; [IO.File]::AppendAllText("$feed\YuzerAda.exe", "x"); $Exe = "$home8\YuzerAda.exe"

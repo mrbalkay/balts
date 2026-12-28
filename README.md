@@ -96,7 +96,7 @@ Hazır dosya, GitHub'da **Releases** sayfasındaki son sürümdedir. Yeni sürü
   | Ctrl+PrintScreen | Farenin bulunduğu ekran |
   | Shift+PrintScreen | Son seçilen bölge |
 
-  Tuşlar **Kısayol tuşları…** penceresinden değişir. PrintScreen başka bir programdaysa ada boş bir tuş seçip haber verir.
+  Tuşlar **Kısayol tuşları…** penceresinden değişir. Tuş başka bir programdaysa ada bölge seçmeye boş bir tuş bulup haber verir. Bazı Windows sürümleri PrintScreen'i iki programa birden verir; Greenshot da açıksa birinin tuşunu değiştirin.
   Çekimden sonra düzenleyici açılır ya da görüntü doğrudan kopyalanır, kaydedilir. Düzenleyicide ok, çerçeve, daire, çizgi, kalem,
   vurgu, yazı, numara, gizleme (kareleme) ve kırpma vardır; sonuç kopyalanır, kaydedilir, yazdırılır ya da Outlook'ta yeni e-postaya eklenir.
   Windows 11'de PrintScreen Ekran Alıntısı Aracı'nı açıyorsa Ayarlar → Erişilebilirlik → Klavye'den o seçeneği kapatın.
