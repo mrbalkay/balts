@@ -269,7 +269,7 @@ elseif ($Part -eq 2) {
 # Gerçek Chrome bildirimi: site izni ilkeyle verilir, sayfa bildirimi kendisi gönderir.
 $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 $web = Join-Path $env:TEMP "chrome-deneme"; New-Item -ItemType Directory -Force "$web\site" | Out-Null
-"<script>setTimeout(() => new Notification('Chrome mesajı', { body: 'Siteden gelen bildirim' }), 4000)</script>" | Set-Content -Encoding utf8 "$web\site\index.html"
+"<meta charset=utf-8><script>setTimeout(() => new Notification('Chrome mesajı', { body: 'Siteden gelen bildirim' }), 4000)</script>" | Set-Content -Encoding utf8 "$web\site\index.html"
 New-Item "HKLM:\SOFTWARE\Policies\Google\Chrome" -Force | Out-Null
 Set-ItemProperty "HKLM:\SOFTWARE\Policies\Google\Chrome" DefaultNotificationsSetting 1 -Type DWord
 $server = Start-Process python -PassThru -WindowStyle Hidden -ArgumentList "-m", "http.server", "8123", "--bind", "127.0.0.1", "--directory", "$web\site"
