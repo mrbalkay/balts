@@ -303,6 +303,7 @@ public partial class IslandWindow : Window
         MessageTitle.Text = message.Title;
         MessageText.Text = message.Text;
         MessageText.Visibility = When(message.Text.Length > 0);
+        MessageTitle.MaxWidth = message.Text.Length > 0 ? 190 : 400; // Uzun gönderen adı konuya yer bıraksın.
 
         MessageView.Visibility = Visibility.Visible; // Gizli öğe ölçülemez.
         MessageView.Width = double.NaN;

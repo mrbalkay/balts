@@ -11,17 +11,20 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 ## Kullanım
 
 - **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir; ses, pil ve Caps Lock değişiminde kısa uyarı verir.
-  Üzerine gelince dört sekme açılır:
-  - **Ana:** albüm kapağı, şarkı çubuğu, ses, 5/15/25/45 dakikalık zamanlayıcı.
+  Üzerine gelince beş sekme açılır:
+  - **Ana:** albüm kapağı, şarkı çubuğu, ses, 5/15/25/45 dakikalık zamanlayıcı. Süre dolunca melodi çalar; adanın üzerine gelince susar.
   - **Bildirimler:** son bildirimler. Tıklayınca uygulama açılır, × siler.
   - **Raf:** dosyaları adaya bırakın, sonra istediğiniz yere geri sürükleyin. Dosyalar taşınmaz.
   - **Pano:** kopyaladığınız son 30 metin. Tıklayınca yeniden kopyalanır.
+  - **Uygulamalar:** "+ Ekle" ile Başlat menüsünden seçin veya kısayolu bu sekmeye sürükleyin. "Düzenle" kaldırır.
 - **Gizlenme:** tepsi menüsü → **Ada**. Ada her zaman görünebilir, pencere ekranı kaplayınca gizlenebilir veya
   hep gizli durup yalnızca bir olay olunca çıkabilir. Gizliyken üstte ince bir çizgi kalır; fareyi üst kenara
   götürünce ada açılır. Aynı menüde Ctrl+Shift+Boşluk kısayolu ve tarih gösterimi vardır. Tam ekranda ada hep gizlenir.
-- **E-posta görünmüyorsa:** adanın üzerine gelin → zil → **Denetle**. Sorunun Windows izninde mi, Rahatsız
-  Etmeyin'de mi, e-posta programında mı olduğunu söyler. Ada e-posta hesabına bağlanmaz; yalnızca e-posta programının
-  Windows bildirimini gösterir. Gmail'i tarayıcıda kullanıyorsanız Gmail'in masaüstü bildirimlerini açmanız gerekir.
+- **E-posta:** Ada, açık olan klasik Outlook'a kendisi bağlanır; Windows bildirimi veya izni gerekmez. Gelen Kutusu'na
+  düşen e-posta tek satırda görünür, tıklayınca Outlook'ta açılır. Başka klasöre taşınanlar gösterilmez. Rahatsız
+  Etmeyin açıkken de görünür (tepsi menüsü → Bildirimler'den kapatılır), tam ekranda görünmez.
+  Yeni Outlook, Gmail ve diğer programlarda ada Windows bildirimini okur; bildirimler ve Windows izni açık olmalıdır.
+  Görünmüyorsa: adanın üzerine gelin → zil → **Denetle**.
 - **Widget'lar:** Saat ve takvim, sistem durumu, hava durumu, notlar, yapılacaklar. Boş bir yerinden sürükleyin;
   ekran kenarlarına ve birbirlerine hizalanırlar.
 - **Yapılacaklar:** "yarın 14:30 toplantı", "20 dk sonra çay", "cuma rapor" gibi yazıp Enter'a basın. Saati olan
@@ -32,7 +35,7 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 ## Veriler
 
 Ayarlar, notlar, yapılacaklar ve raftaki dosyaların yolları `%LocalAppData%\YuzerAda\settings.json` içinde kalır, hatalar aynı klasördeki
-`error.log` dosyasına yazılır. Bildirim içerikleri diske yazılmaz ve bir yere gönderilmez;
+`error.log` dosyasına yazılır. Outlook'tan yalnızca gönderen, konu ve tarih okunur. Bildirim ve e-posta içerikleri diske yazılmaz ve bir yere gönderilmez;
 yalnızca bildirim gönderen uygulamaların adı ayarlarda tutulur.
 Pano geçmişi yalnızca bellektedir, uygulama kapanınca silinir; parola yöneticilerinin gizli işaretlediği metinler alınmaz.
 İnternete yalnızca hava durumu widget'ı çıkar; aranan şehir adı ve
@@ -57,7 +60,7 @@ CI açılışı, widget'ları, bildirimleri, otomatik gizlenmeyi, dosya bırakma
 
 - [ ] Spotify veya tarayıcıda müzik: şarkı adı, kapak, çubuktan ileri sarma, oynat/duraklat, ileri/geri, ses çubuğu
 - [ ] Ses tuşları ve sessize alma; USB/Bluetooth kulaklığı birkaç kez takıp çıkarma
-- [ ] E-posta programından gerçek bildirim: gönderen, konu; Rahatsız Etmeyin açıkken görünmemeli
+- [ ] E-posta programından gerçek e-posta: klasik Outlook, yeni Outlook
 - [ ] Şarj takıp çıkarma
 - [ ] Tam ekran oyun, video ve PowerPoint sunumu
 - [ ] İkinci monitör: ada ekranı seçimi, widget taşıma, monitörü çıkarıp takma
