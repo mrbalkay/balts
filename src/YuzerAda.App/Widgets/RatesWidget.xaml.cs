@@ -17,6 +17,7 @@ public partial class RatesWidget : UserControl
     private static RatesClient? _client;
     private static long? _askedAt;
     private static bool _isComplete;
+    private static bool _askedGold;
     private static Task? _asking;
 
     private readonly AppSettings _settings;
@@ -44,7 +45,7 @@ public partial class RatesWidget : UserControl
     private async Task RefreshAsync(bool now)
     {
         Render();
-        var isDue = _askedAt is not { } at || Environment.TickCount64 - at >= (_isComplete ? Normal : Retry).TotalMilliseconds;
+        var isDue = _askedAt is not { } at || (WantsGold && !_askedGold) || Environment.TickCount64 - at >= (_isComplete ? Normal : Retry).TotalMilliseconds;
         if (!IsAsking && (now || isDue)) _asking = AskAsync(WantsGold);
         if (_asking is not { IsCompleted: false } asking)
         {
@@ -52,12 +53,14 @@ public partial class RatesWidget : UserControl
             return;
         }
         await asking; // Adadaki ve masaüstündeki kopya aynı isteği bekler.
-        Render();
+        // Altın, altınsız bir istek sürerken seçildiyse şimdi okunur.
+        if (WantsGold && !_askedGold) await RefreshAsync(false);
+        else Render();
     }
 
     private static async Task AskAsync(bool gold)
     {
-        _askedAt = Environment.TickCount64;
+        (_askedAt, _askedGold) = (Environment.TickCount64, gold);
         _isComplete = await _client!.RefreshAsync(gold);
     }
 

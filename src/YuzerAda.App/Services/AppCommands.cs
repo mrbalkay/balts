@@ -330,6 +330,7 @@ public sealed class AppCommands
 
     public void ShowHotkeys()
     {
+        _island.RemoveSticky("Kısayol"); // Pencere açıldı; haberin işi bitti.
         if (_hotkeysWindow is { } open)
         {
             if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;

@@ -22,6 +22,8 @@ public partial class ProcessesView : UserControl
     private List<string> _order = [];
     private long _readAt;
     private bool _reading;
+    private bool _hasCpu;   // Son okumada işlemci payları var; ilk okumada hepsi sıfırdır.
+    private bool _ordered;  // Liste gerçek paylarla en az bir kez sıralandı.
     private string? _asking; // Sonlandırma onayı beklenen program.
 
     public ProcessesView()
@@ -38,7 +40,7 @@ public partial class ProcessesView : UserControl
         Unloaded += (_, _) =>
         {
             _timer.Stop();
-            (_before, _asking) = ([], null);
+            (_before, _asking, _order, _ordered) = ([], null, [], false);
         };
     }
 
@@ -52,7 +54,7 @@ public partial class ProcessesView : UserControl
             var at = Environment.TickCount64;
             var first = _before.Count == 0;
             _groups = ProcessTable.Group(_before, now, TimeSpan.FromMilliseconds(at - _readAt), Environment.ProcessorCount);
-            (_before, _readAt) = (now, at);
+            (_before, _readAt, _hasCpu) = (now, at, !first);
             if (!IsLoaded) return;
             SummaryText.Text = $"{_groups.Count} program · {now.Count} süreç";
             Render(false);
@@ -81,12 +83,13 @@ public partial class ProcessesView : UserControl
     {
         if (!reorder && Mouse.LeftButton == MouseButtonState.Pressed) return; // Basılan düğme silinirse tıklama kaybolur.
         var top = ProcessTable.Top(_groups, _byMemory, Shown);
-        if (!reorder && _order.Count > 0 && (Rows.IsMouseOver || _asking is not null))
+        if (!reorder && _order.Count > 0 && ((Rows.IsMouseOver && _ordered) || _asking is not null))
         {
             var byName = _groups.ToDictionary(g => g.Name, StringComparer.OrdinalIgnoreCase);
             top = [.. _order.Where(byName.ContainsKey).Select(n => byName[n])];
         }
         _order = [.. top.Select(g => g.Name)];
+        _ordered = _hasCpu;
         if (_asking is not null && !_order.Contains(_asking)) _asking = null;
         Rows.Children.Clear();
         foreach (var group in top) Rows.Children.Add(Row(group));
