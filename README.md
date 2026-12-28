@@ -11,12 +11,14 @@ Hazır dosya, GitHub'da **Actions → build → YuzerAda-win-x64** altındadır.
 ## Kullanım
 
 - **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir; ses, pil ve Caps Lock değişiminde kısa uyarı verir.
-  Üzerine gelince beş sekme açılır:
+  Üzerine gelince altı sekme açılır:
   - **Ana:** albüm kapağı, şarkı çubuğu, ses, 5/15/25/45 dakikalık zamanlayıcı. Süre dolunca melodi çalar; adanın üzerine gelince susar.
   - **Bildirimler:** son bildirimler. Tıklayınca uygulama açılır, × siler.
   - **Raf:** dosyaları adaya bırakın, sonra istediğiniz yere geri sürükleyin. Dosyalar taşınmaz.
   - **Pano:** kopyaladığınız son 30 metin. Tıklayınca yeniden kopyalanır.
   - **Uygulamalar:** "+ Ekle" ile Başlat menüsünden seçin veya kısayolu bu sekmeye sürükleyin. "Düzenle" kaldırır.
+  - **Widget'lar:** Masaüstünde olmayan bütün widget'lar burada açılır; notlar ve yapılacaklar burada da yazılır.
+    Adanın dışına sürüklenen widget masaüstüne çıkar, adanın üstüne sürüklenen geri girer. Tepsi menüsünden hepsi birden alınabilir.
 - **Gizlenme:** tepsi menüsü → **Ada**. Ada her zaman görünebilir, pencere ekranı kaplayınca gizlenebilir veya
   hep gizli durup yalnızca bir olay olunca çıkabilir. Gizliyken üstte ince bir çizgi kalır; fareyi üst kenara
   götürünce ada açılır. Aynı menüde Ctrl+Shift+Boşluk kısayolu ve tarih gösterimi vardır. Tam ekranda ada hep gizlenir.

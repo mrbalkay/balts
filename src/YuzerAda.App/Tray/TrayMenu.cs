@@ -42,6 +42,7 @@ public sealed class TrayMenu : IDisposable
         ShowIcon();
         _monitors.Changed += RebuildWhenClosed;
         _notifications.Changed += RebuildWhenClosed;
+        _widgets.Changed += RebuildWhenClosed;
     }
 
     /// <summary>Oturum açılışında görev çubuğu henüz hazır olmayabilir; hazır olana kadar yeniden dener.</summary>
@@ -88,16 +89,10 @@ public sealed class TrayMenu : IDisposable
     private void Rebuild()
     {
         _menu.Items.Clear();
-        foreach (var (kind, name) in new[]
-        {
-            (WidgetKind.Clock, "Saat ve takvim"), (WidgetKind.System, "Sistem durumu"),
-            (WidgetKind.Weather, "Hava durumu"), (WidgetKind.Notes, "Notlar"),
-            (WidgetKind.Todo, "Yapılacaklar"),
-        })
-        {
-            var visible = _settings.Widgets.Single(w => w.Kind == kind).Visible;
-            _menu.Items.Add(Item(name, visible, () => _widgets.SetVisible(kind, !visible)));
-        }
+        // İşaretli olanlar masaüstünde, diğerleri adanın içindedir.
+        _menu.Items.Add(Group("Masaüstündeki widget'lar", [.. WidgetManager.Names.Select(w =>
+            Item(w.Name, _widgets.IsOnDesktop(w.Kind), () => _widgets.SetVisible(w.Kind, !_widgets.IsOnDesktop(w.Kind)))),
+            Item("Hepsini adaya al", false, _widgets.MoveAllToIsland)]));
         _menu.Items.Add(Item("Widget'ları kilitle", _settings.WidgetsLocked, () => _settings.WidgetsLocked = !_settings.WidgetsLocked));
         _menu.Items.Add(new Separator());
 

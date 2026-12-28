@@ -12,6 +12,33 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
     private readonly Dictionary<WidgetKind, WidgetWindow> _open = [];
     private DispatcherTimer? _attach;
 
+    public static IReadOnlyList<(WidgetKind Kind, string Name)> Names { get; } =
+    [
+        (WidgetKind.Clock, "Saat ve takvim"), (WidgetKind.System, "Sistem durumu"), (WidgetKind.Weather, "Hava durumu"),
+        (WidgetKind.Notes, "Notlar"), (WidgetKind.Todo, "Yapılacaklar"),
+    ];
+
+    /// <summary>Bir widget adadan masaüstüne veya masaüstünden adaya geçti.</summary>
+    public event Action? Changed;
+
+    /// <summary>Sürüklenen widget adanın üstünde mi?</summary>
+    public Func<bool> IsOverIsland { get; set; } = () => false;
+
+    /// <summary>Masaüstünde olmayan widget adanın içindedir.</summary>
+    public bool IsOnDesktop(WidgetKind kind) => settings.Widgets.Single(w => w.Kind == kind).Visible;
+
+    /// <summary>Adadan dışarı sürüklenen widget'ı imlecin altında açar ve sürüklemeyi sürdürür.</summary>
+    public void MoveToDesktop(WidgetKind kind, double x, double y)
+    {
+        var own = settings.Widgets.Single(w => w.Kind == kind);
+        (own.X, own.Y) = (x - 60, y - 20);
+        own.Visible = true;
+        Open(kind, keepPosition: true);
+        _open[kind].ContinueDrag();
+        save();
+        Changed?.Invoke();
+    }
+
     /// <summary>Gezgin yeniden başlayınca kapanan pencereleri de geri açar.</summary>
     public void Apply()
     {
@@ -36,6 +63,15 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
         settings.Widgets.Single(w => w.Kind == kind).Visible = on;
         save();
         Apply();
+        Changed?.Invoke();
+    }
+
+    public void MoveAllToIsland()
+    {
+        foreach (var w in settings.Widgets) w.Visible = false;
+        save();
+        Apply();
+        Changed?.Invoke();
     }
 
     public void SetScale(double scale)
@@ -46,18 +82,20 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
         Apply();
     }
 
-    private void Open(WidgetKind kind)
+    private void Open(WidgetKind kind, bool keepPosition = false)
     {
-        var window = new WidgetWindow(kind, CreateContent(kind), settings, save, monitors)
+        var window = new WidgetWindow(kind, CreateContent(kind), settings, save, monitors, keepPosition)
         {
             Neighbours = self => [.. _open.Values.Where(o => o != self).Select(o => o.Bounds)],
+            IsOverIsland = () => IsOverIsland(),
+            ReturnToIsland = () => SetVisible(kind, false),
         };
         _open[kind] = window;
         window.Closed += (_, _) => _open.Remove(kind);
         window.Show();
     }
 
-    private UserControl CreateContent(WidgetKind kind) => kind switch
+    public UserControl CreateContent(WidgetKind kind) => kind switch
     {
         WidgetKind.Clock => new ClockWidget(),
         WidgetKind.System => new SystemWidget(),

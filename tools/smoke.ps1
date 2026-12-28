@@ -61,7 +61,7 @@ function Toast($title, $text, $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\Win
 "@
   powershell -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script)))
 }
-# Adanın üst satırındaki siyah genişlik: gizli 0, dar ada ~160, mesaj ve açık görünüm 290'dan fazla.
+# Adanın üst satırındaki siyah genişlik: gizli 0, dar ada ~60, mesaj ve açık görünüm 290'dan fazla.
 function PillWidth {
   $bmp = New-Object System.Drawing.Bitmap 620, 1
   $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($mid - 310, 13, 0, 0, $bmp.Size)
@@ -103,7 +103,7 @@ function Key([byte[]]$keys) {
   foreach ($k in $keys[($keys.Count - 1)..0]) { [Smoke.Win]::keybd_event($k, 0, 2, [UIntPtr]::Zero) }
 }
 function MaxWidth($quarters) { $h = 0; foreach ($i in 1..$quarters) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }; $h }
-function Tab($i) { Click ($mid - 172 + 46 * $i) 34; Start-Sleep -Milliseconds 600 }
+function Tab($i) { Click ($mid - 175 + 38 * $i) 33; Start-Sleep -Milliseconds 600 }
 function Away { [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1 }
 # Widget gerçekten en üstte görünen pencere mi? (Duvar kâğıdının altında kalan da "görünür" sayılır.)
 function OnTop($kind) {
@@ -187,6 +187,8 @@ Shot "3-zamanlayici-genis"
 Check "zamanlayıcı başladı" ((Texts) -match "[45]:\d\d")
 Away
 Shot "4-zamanlayici-dar"
+$w = PillWidth; Write-Host "dar genişlik: $w"
+Check "ada içeriği kadar dar" ($w -gt 30 -and $w -lt 130)
 
 # Üst kenara 60 piksellik bir araç çubuğu kaydet (üstteki görev çubuğu gibi): ada altına inmeli, sonra dönmeli.
 function IslandTop { $r = New-Object Smoke.Win+RECT; [Smoke.Win]::GetWindowRect([Smoke.Win]::FindWindow([IntPtr]::Zero, "Yüzer Ada"), [ref]$r) | Out-Null; $r.T }
@@ -296,11 +298,11 @@ Start-Sleep 10
 Shot "10a-gizli"
 Check "otomatik gizleniyor" ((PillWidth) -eq 0)
 [Smoke.Win]::SetCursorPos($mid, 1) | Out-Null; Start-Sleep 1
-Check "fare üst kenarda: görünüyor" ((PillWidth) -gt 100)
+Check "fare üst kenarda: görünüyor" ((PillWidth) -gt 30)
 Away; Start-Sleep 4
 Check "fare gidince yeniden gizleniyor" ((PillWidth) -eq 0)
 Key 0x14; $h = MaxWidth 6; Shot "10b-capslock"; Key 0x14
-Check "Caps Lock uyarısı gizliyken de çıkıyor" ($h -gt 100)
+Check "Caps Lock uyarısı gizliyken de çıkıyor" ($h -gt 30)
 Start-Sleep 6
 Toast "Gizliyken gelen" "ada kendiliğinden çıkmalı" "Kayitsiz.Posta"
 Check "gizliyken bildirim gelince çıkıyor" ((MaxWidth 16) -gt 270)
@@ -368,6 +370,40 @@ Check "kısayol uygulamayı açıyor" ([bool](Get-Process notepad -ErrorAction S
 Click ($mid - 100) 120; Start-Sleep 4
 Check "Başlat menüsü kısayolu açılıyor" ([bool](Get-Process charmap -ErrorAction SilentlyContinue))
 Stop-Process -Id $fake.Id
+Get-Process notepad, charmap -ErrorAction SilentlyContinue | Stop-Process
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2
+
+# Widget'ı adaya bırak, içinde yazı yaz, sonra yeniden masaüstüne çıkar.
+function Drag($x1, $y1, $x2, $y2) {
+  [Smoke.Win]::SetCursorPos($x1, $y1) | Out-Null; Start-Sleep -Milliseconds 400
+  [Smoke.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200
+  foreach ($i in 1..24) { [Smoke.Win]::SetCursorPos([int]($x1 + $i * ($x2 - $x1) / 24), [int]($y1 + $i * ($y2 - $y1) / 24)) | Out-Null; Start-Sleep -Milliseconds 40 }
+}
+function Drop { [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
+function Own($kind) { (Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json).Widgets | Where-Object Kind -eq $kind }
+$n = Own "Notes"
+Drag ([int]$n.X + 40) ([int]$n.Y + 16) $mid 20
+Shot "13a-adaya-birak"
+Drop; Away
+Check "widget adaya giriyor" ((Widgets) -eq 4 -and -not (Own "Notes").Visible)
+[Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1
+Tab 5; Start-Sleep 1
+Shot "13b-ada-notlar"
+Check "not adada görünüyor" ((Texts) -match "Notlar")
+Click ($mid + 80) 150
+[System.Windows.Forms.SendKeys]::SendWait("adadan yazi "); Start-Sleep 2
+Shot "13c-ada-yazi"
+Check "ada içinde yazılabiliyor" ((Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json")) -match "adadan yazi")
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Away
+Check "Esc adayı kapatıyor" ((PillWidth) -lt 230)
+[Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1
+Tab 5
+Drag ($mid - 150) 200 300 560
+Shot "13d-disari"
+Drop
+$o = Own "Notes"; Write-Host "çıkan widget: $($o.X), $($o.Y)"
+Check "dışarı sürüklenen widget masaüstünde" ((Widgets) -eq 5 -and $o.Visible)
+Check "bırakılan yerde duruyor" ([Math]::Abs($o.X - 240) -lt 60 -and $o.Y -gt 380)
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

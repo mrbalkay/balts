@@ -57,7 +57,7 @@ public sealed class AppSettings
         foreach (var kind in Enum.GetValues<WidgetKind>())
         {
             if (Widgets.All(w => w.Kind != kind))
-                Widgets.Add(new WidgetSettings { Kind = kind, Visible = kind == WidgetKind.Clock });
+                Widgets.Add(new WidgetSettings { Kind = kind });
         }
         return this;
     }

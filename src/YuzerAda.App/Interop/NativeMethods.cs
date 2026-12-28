@@ -121,6 +121,13 @@ internal static class NativeMethods
     public static extern int GetActiveObject(in Guid clsid, nint reserved, [MarshalAs(UnmanagedType.IUnknown)] out object? value);
 
     [DllImport("user32.dll")]
+    public static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetForegroundWindow(nint hwnd);
+
+    [DllImport("user32.dll")]
     public static extern short GetKeyState(int key);
 
     [DllImport("user32.dll")]
@@ -177,6 +184,9 @@ internal static class NativeMethods
 
     public static void AddExStyle(nint hwnd, long style) =>
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, (nint)(GetWindowLongPtr(hwnd, GWL_EXSTYLE) | style));
+
+    public static void RemoveExStyle(nint hwnd, long style) =>
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, (nint)(GetWindowLongPtr(hwnd, GWL_EXSTYLE) & ~style));
 
     /// <summary>Konum fiziksel pikseldir; boyut, odak ve sıra değişmez.</summary>
     public static void MoveWindow(nint hwnd, double x, double y) =>

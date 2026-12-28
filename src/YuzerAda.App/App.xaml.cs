@@ -76,8 +76,9 @@ public partial class App : Application
         _volume = new VolumeService();
         _notifications = new NotificationService(settings.Notifications, _outlook = new OutlookService(), Save);
         _clipboard = new ClipboardService(settings.Island);
+        var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System));
         var island = new IslandWindow(
-            new IslandContext(settings, SaveFromIsland, state, timer, media, _volume, _notifications, _clipboard), _monitors);
+            new IslandContext(settings, SaveFromIsland, state, timer, media, _volume, _notifications, _clipboard, widgets), _monitors);
         media.Changed += info =>
         {
             state.Media = info;
@@ -85,7 +86,6 @@ public partial class App : Application
         };
         island.Show();
 
-        var widgets = new WidgetManager(settings, Save, _monitors, () => new WeatherClient(_http, TimeProvider.System));
         widgets.Apply();
         WatchShell(island, widgets, _monitors);
 

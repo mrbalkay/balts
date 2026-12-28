@@ -28,9 +28,9 @@ public partial class IslandWindow : Window
     private static readonly TimeSpan Slow = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan PinTime = TimeSpan.FromSeconds(6);
-    private static readonly Size ClockSize = new(180, 36);
-    private static readonly Size DateSize = new(220, 36);
-    private static readonly Size WideSize = new(420, 226);
+    private const double CompactHeight = 28;
+    private const double AlertBarWidth = 90;
+    private static readonly Size WideSize = new(422, 228);
     private static readonly Brush TabSelected = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255));
     private static readonly Brush TabNormal = new SolidColorBrush(Color.FromArgb(0x1A, 255, 255, 255));
 
@@ -41,9 +41,11 @@ public partial class IslandWindow : Window
     private readonly FullscreenService _fullscreen = new();
     private readonly DispatcherTimer _tick;
     private readonly UserControl[] _tabs;
+    private readonly WidgetsTab _widgetsTab;
+    private nint _previousWindow;
     private MonitorInfo? _monitor;
     private WindowCover _cover;
-    private Size _size = ClockSize;
+    private Size _size;
     private int _tab;
     private bool _isWide;
     private bool _isMessage;
@@ -60,7 +62,10 @@ public partial class IslandWindow : Window
     {
         (_ctx, _state, _timer, _monitors) = (ctx, ctx.State, ctx.Timer, monitors);
         InitializeComponent();
-        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx)];
+        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx), _widgetsTab = new WidgetsTab(ctx.Widgets, IsPointerOverPill)];
+        _widgetsTab.TypingRequested += StartTyping;
+        ctx.Widgets.IsOverIsland = OnWidgetDragged;
+        PreviewKeyDown += OnKey;
         SelectTab(0);
 
         _tick = new DispatcherTimer { Interval = Slow };
@@ -150,7 +155,7 @@ public partial class IslandWindow : Window
         }
 
         CheckWindowsBelow();
-        if (_isWide && !Pill.IsMouseOver && !IsPinned && !IsDraggedOver)
+        if (_isWide && !Pill.IsMouseOver && !IsPinned && !IsDraggedOver && !IsActive)
         {
             SetWide(false);
             if (_timerSeen) _state.DismissTimerFinished();
@@ -161,9 +166,7 @@ public partial class IslandWindow : Window
         UpdateShape();
         UpdateTuck();
 
-        var now = DateTime.Now;
-        if (_isWide) RenderWide(now);
-        else RenderCompact(now);
+        if (_isWide) RenderWide(DateTime.Now);
 
         var changing = _state.Mode switch
         {
@@ -222,7 +225,8 @@ public partial class IslandWindow : Window
     private void RenderCompact(DateTime now)
     {
         var mode = _state.Mode;
-        ClockView.Visibility = When(mode == IslandMode.Clock);
+        ClockText.Visibility = When(mode != IslandMode.Alert);
+        ClockText.Text = now.ToString(_ctx.Settings.Island.ShowDate ? "d MMM ddd  HH:mm" : "HH:mm", Format.Turkish);
         MediaView.Visibility = When(mode == IslandMode.Media);
         TimerView.Visibility = When(mode == IslandMode.Timer);
         AlertView.Visibility = When(mode == IslandMode.Alert);
@@ -232,22 +236,18 @@ public partial class IslandWindow : Window
 
         switch (mode)
         {
-            case IslandMode.Clock:
-                ClockText.Text = now.ToString(_ctx.Settings.Island.ShowDate ? "d MMM ddd  HH:mm" : "HH:mm", Format.Turkish);
-                break;
             case IslandMode.Media:
                 MediaTitle.Text = _state.Media?.Title;
                 break;
             case IslandMode.Timer:
-                TimerIcon.Text = _timer.IsPaused ? "\uE769" : "\uE916";
+                TimerIcon.Visibility = When(_timer.IsPaused);
                 TimerText.Text = Format.Countdown(_timer.Remaining);
                 break;
             case IslandMode.Alert when _state.CurrentAlert is { } alert:
                 AlertIcon.Text = Glyph(alert.Icon);
                 AlertText.Text = alert.Text;
                 AlertBar.Visibility = When(alert.Level is not null);
-                AlertView.UpdateLayout();
-                AlertFill.Width = AlertBar.ActualWidth * Math.Clamp(alert.Level ?? 0, 0, 1);
+                AlertFill.Width = AlertBarWidth * Math.Clamp(alert.Level ?? 0, 0, 1);
                 break;
         }
     }
@@ -255,7 +255,7 @@ public partial class IslandWindow : Window
     private void RenderWide(DateTime now)
     {
         WideClock.Text = now.ToString("HH:mm", Format.Turkish);
-        WideDate.Text = now.ToString("d MMMM dddd", Format.Turkish);
+        WideDate.Text = now.ToString("d MMM ddd", Format.Turkish);
         ((IIslandTab)_tabs[_tab]).Refresh();
         // "Süre doldu" yalnızca Ana sekmede yazar; başka sekmedeyken okunmuş sayılmaz.
         _timerSeen |= _tab == 0 && _state.IsTimerFinished;
@@ -276,7 +276,54 @@ public partial class IslandWindow : Window
         _isWide = wide;
         // Yeni bildirim varken açılınca doğrudan bildirimler görünsün; yoksa Ana sekmeyle başla.
         if (wide) SelectTab(_ctx.Notifications.UnreadCount > 0 ? NotificationsIndex : 0);
+        else
+        {
+            StopTyping();
+            TabHost.Content = null; // Görünmeyen widget arka planda çalışmasın.
+        }
         UpdateShape();
+    }
+
+    /// <summary>Ada normalde klavyeyi almaz; yazı yazılırken alır ve başka yere tıklanana veya Esc'e kadar açık kalır.</summary>
+    private void StartTyping()
+    {
+        if (IsActive) return;
+        _previousWindow = NativeMethods.GetForegroundWindow();
+        NativeMethods.RemoveExStyle(WindowHandle, NativeMethods.WS_EX_NOACTIVATE);
+        Activate();
+    }
+
+    private void StopTyping()
+    {
+        Keyboard.ClearFocus();
+        NativeMethods.AddExStyle(WindowHandle, NativeMethods.WS_EX_NOACTIVATE);
+        // Yazılan pencereye geri dön; kullanıcı başka yere tıkladıysa ada zaten etkin değildir.
+        if (IsActive && _previousWindow != 0) NativeMethods.SetForegroundWindow(_previousWindow);
+    }
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || !_isWide) return;
+        e.Handled = true;
+        SetWide(false);
+        Refresh();
+    }
+
+    private bool IsPointerOverPill() => IsPointerNear(0);
+
+    private bool IsPointerNear(double margin)
+    {
+        if (_monitor is not { } m || !NativeMethods.GetCursorPos(out var p)) return false;
+        return Math.Abs(p.X - m.Bounds.CenterX) <= (_size.Width / 2 + margin) * m.Scale &&
+            p.Y >= m.WorkArea.Y && p.Y <= m.WorkArea.Y + (_size.Height + 8 + margin) * m.Scale;
+    }
+
+    /// <summary>Masaüstündeki widget sürüklenirken çağrılır; adanın üstündeyse bırakılabileceğini söyler.</summary>
+    private bool OnWidgetDragged()
+    {
+        if (!IsVisible || _isWide || !IsPointerNear(12)) return false;
+        ShowAlert(new IslandAlert("drop", "Adaya bırak", null));
+        return true;
     }
 
     private void UpdateShape()
@@ -285,13 +332,23 @@ public partial class IslandWindow : Window
         var message = _isMessage = current is not null;
         if (current is not null && current != _shownMessage) RenderMessage(current);
         Wide.Visibility = When(_isWide);
+        Wide.Height = _isWide && _tabs[_tab] == _widgetsTab ? _widgetsTab.IslandHeight : WideSize.Height;
         MessageView.Visibility = When(message);
         Compact.Visibility = When(!_isWide && !message);
-        var size = _isWide ? WideSize : message ? new Size(_messageWidth, MessageHeight) : _ctx.Settings.Island.ShowDate ? DateSize : ClockSize;
+        var size = _isWide ? new Size(WideSize.Width, Wide.Height)
+            : message ? new Size(_messageWidth, MessageHeight)
+            : MeasureCompact();
         if (size == _size) return;
         _size = size;
         Pill.BeginAnimation(WidthProperty, Animate(size.Width));
         Pill.BeginAnimation(HeightProperty, Animate(size.Height));
+    }
+
+    private Size MeasureCompact()
+    {
+        RenderCompact(DateTime.Now);
+        Compact.Measure(new Size(double.PositiveInfinity, CompactHeight));
+        return new Size(Math.Ceiling(Compact.DesiredSize.Width) + 2, CompactHeight);
     }
 
     /// <summary>Ada, tek satırın sığacağı kadar genişler.</summary>
@@ -325,6 +382,7 @@ public partial class IslandWindow : Window
         "battery" => "\uE83F",
         "lowbattery" => "\uE851",
         "timer" => "\uE916",
+        "drop" => "\uE896",
         "capslock" => "\uE765",
         _ => "\uE946",
     };

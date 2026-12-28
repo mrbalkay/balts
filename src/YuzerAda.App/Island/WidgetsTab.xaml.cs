@@ -1,0 +1,130 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using YuzerAda.App.Interop;
+using YuzerAda.App.Widgets;
+using YuzerAda.Core.Settings;
+
+namespace YuzerAda.App.Island;
+
+/// <summary>Masaüstünde olmayan widget'lar burada açılır; dışarı sürüklenince masaüstüne çıkar.</summary>
+public partial class WidgetsTab : UserControl, IIslandTab
+{
+    private const double MinHeightNeeded = 312;
+    private const double HeaderHeight = 72;
+
+    private readonly WidgetManager _widgets;
+    private readonly Func<bool> _isPointerOverIsland;
+    private WidgetKind? _selected;
+    private UserControl? _content;
+    private (WidgetKind Kind, Point At)? _pressed;
+    private bool _dragging;
+
+    public WidgetsTab(WidgetManager widgets, Func<bool> isPointerOverIsland)
+    {
+        (_widgets, _isPointerOverIsland) = (widgets, isPointerOverIsland);
+        InitializeComponent();
+        widgets.Changed += Rebuild;
+        Card.PreviewMouseLeftButtonDown += (_, _) =>
+        {
+            if (_selected is WidgetKind.Notes or WidgetKind.Todo or WidgetKind.Weather) TypingRequested?.Invoke();
+        };
+        // Yazı kutusu ve düğmeler olayı kendileri işler; buraya yalnızca boş yere basış gelir.
+        Card.MouseLeftButtonDown += (_, e) => { if (_selected is { } kind) Press(kind, e); };
+        Rebuild();
+    }
+
+    /// <summary>Yazı yazılabilen bir widget'a tıklandı; ada klavyeyi almalı.</summary>
+    public event Action? TypingRequested;
+
+    public double IslandHeight => Math.Max(MinHeightNeeded, (_content?.Height ?? 0) + HeaderHeight);
+
+    public void Refresh() { }
+
+    private void Rebuild()
+    {
+        var kinds = WidgetManager.Names;
+        if (_selected is { } s && _widgets.IsOnDesktop(s)) _selected = null;
+        if (_selected is null)
+        {
+            _content = null;
+            foreach (var (kind, _) in kinds)
+            {
+                if (_widgets.IsOnDesktop(kind)) continue;
+                _selected = kind;
+                break;
+            }
+        }
+        if (_selected is { } selected) _content ??= _widgets.CreateContent(selected);
+        Card.Child = _content;
+        Card.Visibility = _content is null ? Visibility.Collapsed : Visibility.Visible;
+
+        Chips.Children.Clear();
+        foreach (var (kind, name) in kinds) Chips.Children.Add(Chip(kind, name));
+        Hint.Text = _selected is null ? "Hepsi masaüstünde. Birine tıkla, adaya gelsin." : "Masaüstüne koymak için adanın dışına sürükle.";
+    }
+
+    private Border Chip(WidgetKind kind, string name)
+    {
+        var outside = _widgets.IsOnDesktop(kind);
+        var chip = new Border
+        {
+            Height = 34, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 0, 6, 0), Margin = new Thickness(0, 0, 0, 4),
+            Cursor = Cursors.Hand,
+            Background = new SolidColorBrush(Color.FromArgb(kind == _selected ? (byte)0x66 : (byte)0x1A, 255, 255, 255)),
+            ToolTip = outside ? "Masaüstünde. Tıkla, adaya gelsin." : "Tıkla: burada aç. Dışarı sürükle: masaüstüne koy.",
+            Child = new TextBlock
+            {
+                Text = outside ? name + " ↗" : name, FontSize = 12, Opacity = outside ? 0.55 : 1,
+                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+            },
+        };
+        chip.MouseLeftButtonDown += (_, e) => Press(kind, e);
+        return chip;
+    }
+
+    private void Press(WidgetKind kind, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        _pressed = (kind, e.GetPosition(this));
+        _dragging = false;
+        CaptureMouse();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (_pressed is not { } p || !IsMouseCaptured || _widgets.IsOnDesktop(p.Kind)) return;
+        var moved = e.GetPosition(this) - p.At;
+        if (!_dragging && Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _dragging = true;
+        Cursor = Cursors.SizeAll;
+        if (_isPointerOverIsland() || !NativeMethods.GetCursorPos(out var at)) return;
+        Finish();
+        // Fare hâlâ basılı: pencere açılıp sürüklemeyi devralır.
+        Dispatcher.BeginInvoke(() => _widgets.MoveToDesktop(p.Kind, at.X, at.Y));
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        if (_pressed is not { } p) return;
+        var clicked = !_dragging;
+        Finish();
+        if (!clicked) return;
+        if (_selected != p.Kind) _content = null;
+        _selected = p.Kind;
+        if (_widgets.IsOnDesktop(p.Kind)) _widgets.SetVisible(p.Kind, false);
+        else Rebuild();
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e) => Finish();
+
+    private void Finish()
+    {
+        _pressed = null;
+        _dragging = false;
+        Cursor = null;
+        if (IsMouseCaptured) ReleaseMouseCapture();
+    }
+}

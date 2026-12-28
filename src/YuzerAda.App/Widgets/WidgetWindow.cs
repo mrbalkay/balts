@@ -25,11 +25,12 @@ public sealed class WidgetWindow : Window
     /// <summary>Bu oturumdaki yer; örtüşme yüzünden kayıtlı yerden farklı olabilir.</summary>
     private (double X, double Y)? _home;
 
-    public WidgetWindow(WidgetKind kind, UserControl content, AppSettings settings, Action save, MonitorService monitors)
+    public WidgetWindow(WidgetKind kind, UserControl content, AppSettings settings, Action save, MonitorService monitors, bool keepPosition)
     {
         (_settings, _save, _monitors) = (settings, save, monitors);
         _own = settings.Widgets.Single(w => w.Kind == kind);
         Kind = kind;
+        if (keepPosition && _own is { X: { } x, Y: { } y }) _home = (x, y);
 
         Title = "Yüzer Ada Widget";
         var scale = settings.WidgetScale;
@@ -52,6 +53,7 @@ public sealed class WidgetWindow : Window
         frame.MouseLeftButtonDown += OnDrag;
         Content = frame;
 
+        LocationChanged += (_, _) => { if (_dragging) IsOverIsland(); };
         _monitors.Changed += Place;
         Closed += (_, _) => _monitors.Changed -= Place;
     }
@@ -60,6 +62,9 @@ public sealed class WidgetWindow : Window
 
     /// <summary>Hizalama için diğer açık widget'ların sınırlarını verir.</summary>
     public Func<WidgetWindow, IReadOnlyList<Box>> Neighbours { get; set; } = _ => [];
+
+    public Func<bool> IsOverIsland { get; set; } = () => false;
+    public Action ReturnToIsland { get; set; } = () => { };
 
     private nint Handle => new WindowInteropHelper(this).Handle;
 
@@ -131,12 +136,27 @@ public sealed class WidgetWindow : Window
 
     private void OnDrag(object sender, MouseButtonEventArgs e)
     {
-        if (_settings.WidgetsLocked || e.ButtonState != MouseButtonState.Pressed) return;
+        if (!_settings.WidgetsLocked && e.ButtonState == MouseButtonState.Pressed) Drag();
+    }
+
+    /// <summary>Adadan çıkan widget, fare bırakılana kadar imleci izler.</summary>
+    public void ContinueDrag()
+    {
+        if (Mouse.LeftButton == MouseButtonState.Pressed) Drag();
+    }
+
+    private void Drag()
+    {
         var before = Bounds;
         _dragging = true;
         try { DragMove(); }
         finally { _dragging = false; }
         if (Bounds == before) return;
+        if (IsOverIsland())
+        {
+            ReturnToIsland();
+            return;
+        }
 
         var monitors = _monitors.All();
         var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;

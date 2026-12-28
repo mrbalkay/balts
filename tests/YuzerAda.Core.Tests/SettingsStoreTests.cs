@@ -28,7 +28,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(AppTheme.Dark, s.Theme);
         Assert.Equal(0.9, s.Opacity);
         Assert.Equal(Enum.GetValues<WidgetKind>(), s.Widgets.Select(w => w.Kind));
-        Assert.Equal([WidgetKind.Clock], s.Widgets.Where(w => w.Visible).Select(w => w.Kind));
+        Assert.DoesNotContain(s.Widgets, w => w.Visible); // Hepsi adanın içinde başlar.
     }
 
     [Fact]

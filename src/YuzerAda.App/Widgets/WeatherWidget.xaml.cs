@@ -11,6 +11,7 @@ namespace YuzerAda.App.Widgets;
 public partial class WeatherWidget : UserControl
 {
     private static readonly TimeSpan Normal = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan Fresh = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan Retry = TimeSpan.FromMinutes(5);
 
     private readonly AppSettings _settings;
@@ -31,7 +32,9 @@ public partial class WeatherWidget : UserControl
         Loaded += async (_, _) =>
         {
             _timer.Start();
-            await RefreshAsync();
+            // Ada her açıldığında yeniden indirilmesin.
+            if (HasCity && _client.Last is { } last && DateTimeOffset.Now - last.FetchedAt < Fresh) Render(true);
+            else await RefreshAsync();
         };
         Unloaded += (_, _) => _timer.Stop();
         ShowSearch(!HasCity);
@@ -56,8 +59,12 @@ public partial class WeatherWidget : UserControl
         var ok = await client.RefreshAsync(lat, lon);
         if (client != _client) return; // Beklerken şehir değişti.
         _timer.Interval = ok ? Normal : Retry;
+        Render(ok);
+    }
 
-        if (client.Last is not { } r)
+    private void Render(bool ok)
+    {
+        if (_client.Last is not { } r)
         {
             WeatherIcon.Text = "";
             Temperature.Text = "–";
