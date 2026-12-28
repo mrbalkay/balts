@@ -26,6 +26,16 @@ public sealed class WidgetManager(AppSettings settings, Action save, MonitorServ
 
     public void NotifyDataChanged() => DataChanged?.Invoke();
 
+    /// <summary>Not widget'ında açık olan sayfa.</summary>
+    public int NotesPage { get; set; }
+
+    /// <summary>Not widget'ını, adada da masaüstünde de olsa, bu sayfaya getirir.</summary>
+    public void ShowNote(int page)
+    {
+        NotesPage = page;
+        NotifyDataChanged();
+    }
+
     /// <summary>Sürüklenen widget adanın üstünde mi?</summary>
     public Func<bool> IsOverIsland { get; set; } = () => false;
 

@@ -10,12 +10,13 @@ public partial class NotesWidget : UserControl
     private readonly AppSettings _settings;
     private readonly Action _save;
     private readonly DispatcherTimer _pending = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly WidgetManager _widgets;
     private int _page;
     private bool _loading;
 
     public NotesWidget(AppSettings settings, Action save, WidgetManager widgets)
     {
-        (_settings, _save) = (settings, save);
+        (_settings, _save, _widgets) = (settings, save, widgets);
         InitializeComponent();
         _pending.Tick += (_, _) => Flush();
         Editor.TextChanged += (_, _) =>
@@ -28,14 +29,18 @@ public partial class NotesWidget : UserControl
             _pending.Start();
         };
         // Not dışarıdan eklenince kutudaki eski metin üzerine yazılmasın.
-        void Reload() => ShowPage(_page);
-        Loaded += (_, _) => widgets.DataChanged += Reload;
+        void Reload() => ShowPage(widgets.NotesPage);
+        Loaded += (_, _) =>
+        {
+            widgets.DataChanged += Reload;
+            Reload(); // Ada kapalıyken eklenen not da görünsün.
+        };
         Unloaded += (_, _) =>
         {
             widgets.DataChanged -= Reload;
             Flush();
         };
-        ShowPage(0);
+        ShowPage(widgets.NotesPage);
     }
 
     private int PageCount => _settings.MoreNotes.Count + 1;
@@ -43,13 +48,20 @@ public partial class NotesWidget : UserControl
     private void ShowPage(int page)
     {
         Flush();
-        _page = Math.Clamp(page, 0, PageCount - 1);
-        _loading = true;
-        Editor.Text = _page == 0 ? _settings.Notes : _settings.MoreNotes[_page - 1];
-        _loading = false;
-        // Geri al (Ctrl+Z) önceki sayfanın metnini getirmesin.
-        Editor.IsUndoEnabled = false;
-        Editor.IsUndoEnabled = true;
+        var samePage = page == _page;
+        _widgets.NotesPage = _page = Math.Clamp(page, 0, PageCount - 1);
+        var text = _page == 0 ? _settings.Notes : _settings.MoreNotes[_page - 1];
+        if (Editor.Text != text)
+        {
+            var caret = Editor.CaretIndex;
+            _loading = true;
+            Editor.Text = text;
+            _loading = false;
+            if (samePage) Editor.CaretIndex = Math.Min(caret, text.Length);
+            // Geri al (Ctrl+Z) önceki sayfanın metnini getirmesin.
+            Editor.IsUndoEnabled = false;
+            Editor.IsUndoEnabled = true;
+        }
         ShowHint();
         PageText.Text = $"{_page + 1}/{PageCount}";
         foreach (var part in (UIElement[])[PreviousButton, PageText, NextButton, DeleteButton])

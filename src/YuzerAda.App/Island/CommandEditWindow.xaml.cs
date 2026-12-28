@@ -69,7 +69,7 @@ public partial class CommandEditWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Çalıştırılacak program veya dosya", CheckFileExists = true, DereferenceLinks = false,
+            RestoreDirectory = true, Title = "Çalıştırılacak program veya dosya", CheckFileExists = true, DereferenceLinks = false,
             Filter = "Programlar ve betikler|*.exe;*.msc;*.cpl;*.bat;*.cmd;*.ps1;*.lnk|Tüm dosyalar|*.*",
         };
         if (dialog.ShowDialog(this) != true) return;

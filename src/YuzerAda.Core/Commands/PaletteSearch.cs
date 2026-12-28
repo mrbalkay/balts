@@ -64,6 +64,13 @@ public static class PaletteSearch
             .ToList();
     }
 
+    /// <summary>Yazılan, bu satırın adının başı mı? "dns önb" bir sorguya da benzer ama hazır komutun adıdır.</summary>
+    public static bool StartsTitle(PaletteItem item, string query)
+    {
+        var words = Fold(query).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return words.Length > 0 && Fold(item.Title).StartsWith(string.Join(' ', words), StringComparison.Ordinal);
+    }
+
     /// <summary>Kimliği son kullanılanların başına alır; en çok 20 kayıt tutulur.</summary>
     public static void Remember(List<string> recent, string id)
     {

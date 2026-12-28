@@ -25,6 +25,7 @@ public sealed class AppCommands
     private readonly Action _save;
     private PaletteWindow? _palette;
     private HotkeysWindow? _hotkeysWindow;
+    private List<HotkeyRow> _shown = [];
 
     public AppCommands(IslandContext ctx, IslandWindow island, MonitorService monitors, GlobalHotkeys hotkeys, Action save)
     {
@@ -34,7 +35,10 @@ public sealed class AppCommands
 
     private AppSettings Settings => _ctx.Settings;
 
-    private IEnumerable<QuickCommand> Commands => BuiltInCommands.All.Concat(Settings.Tools.Commands);
+    private IEnumerable<QuickCommand> Commands => PaletteCatalog.Commands(Settings);
+
+    /// <summary>Kısayollar penceresinde bir tuş değişti.</summary>
+    public event Action? HotkeysChanged;
 
     /// <summary>Kısayol atanabilen her şey: eylemler, hızlı komutlar, uygulama kısayolları.</summary>
     private List<HotkeyRow> Bindable() =>
@@ -42,16 +46,25 @@ public sealed class AppCommands
         .. AppActions.All.Where(a => a.Bindable).Select(a => new HotkeyRow(a.Id, a.Title, a.DefaultHotkey)),
         .. Commands.Select(c => new HotkeyRow(PaletteCatalog.CommandId(c), c.Name, ""))
             .Concat(Settings.Apps.Select(a => new HotkeyRow("app:" + a.Target, a.Name, "")))
-            .DistinctBy(r => r.Id, StringComparer.OrdinalIgnoreCase),
+            .DistinctBy(r => r.Id),
     ];
 
     /// <summary>Kısayolları Windows'a yeniden kaydeder; başka programın kullandığı için alınamayanların adlarını döndürür.</summary>
     public IReadOnlyList<string> ApplyHotkeys()
     {
         var rows = Bindable();
-        var failed = _hotkeys.Apply(HotkeyMap.Effective(Settings.Tools.Hotkeys, rows.Select(r => (r.Id, r.Default))));
+        var failed = Apply(rows);
+        // Açık pencere silinmiş ya da eksik satır göstermesin.
+        if (_hotkeysWindow is { } window && !rows.SequenceEqual(_shown))
+        {
+            window.Close();
+            ShowHotkeys();
+        }
         return [.. rows.Where(r => failed.Contains(r.Id)).Select(r => r.Title)];
     }
+
+    private IReadOnlyList<string> Apply(IEnumerable<HotkeyRow> rows) =>
+        _hotkeys.Apply(HotkeyMap.Effective(Settings.Tools.Hotkeys, rows.Select(r => (r.Id, r.Default))));
 
     private string HotkeyText(string id) =>
         HotkeyMap.Resolve(Settings.Tools.Hotkeys, id, AppActions.Find(id)?.DefaultHotkey ?? "")?.Display(GlobalHotkeys.KeyName) ?? "";
@@ -92,15 +105,22 @@ public sealed class AppCommands
         if (id.StartsWith("timer:", StringComparison.Ordinal) && int.TryParse(id.AsSpan(6), out var minutes)) StartTimer(TimeSpan.FromMinutes(minutes));
         else if (id.StartsWith("tab:", StringComparison.Ordinal)) _island.Open(Array.IndexOf(Tabs, id[4..]));
         else if (id.StartsWith("monitor:", StringComparison.Ordinal)) _island.OpenTools(ToolsSection.Servers);
-        else if (id.StartsWith("note:", StringComparison.Ordinal)) _island.Open(Array.IndexOf(Tabs, "widgets"));
+        else if (id.StartsWith("note:", StringComparison.Ordinal)) OpenNote(id);
         else if (id.StartsWith("app:", StringComparison.Ordinal))
         {
             var target = id[4..];
             if (ShellApps.IsFile(target)) AppLauncher.Open(target);
             else AppLauncher.OpenApp(target);
         }
-        else if (Commands.FirstOrDefault(c => string.Equals(PaletteCatalog.CommandId(c), id, StringComparison.OrdinalIgnoreCase)) is { } command)
+        else if (Commands.FirstOrDefault(c => PaletteCatalog.CommandId(c) == id) is { } command)
             RunCommand(command);
+    }
+
+    private void OpenNote(string id)
+    {
+        if (int.TryParse(id.AsSpan("note:".Length), out var page)) _ctx.Widgets.ShowNote(page);
+        if (_ctx.Widgets.IsOnDesktop(WidgetKind.Notes)) Say("Not masaüstünde açıldı");
+        else _island.OpenWidget(WidgetKind.Notes);
     }
 
     /// <summary>Yönetici onayı beklenirken ada donmasın diye arka planda başlatılır.</summary>
@@ -184,15 +204,17 @@ public sealed class AppCommands
         }
     }
 
-    /// <summary>Kısayola ikinci kez basılınca kapanır.</summary>
+    /// <summary>Kısayola ikinci kez basılınca kapanır; "not ekle" kısayolu açık palete ön ekini yazar.</summary>
     private void TogglePalette(string text = "")
     {
         if (_palette is { } open)
         {
-            open.Close();
+            if (text.Length > 0) open.SetText(text);
+            else open.Dismiss();
             return;
         }
-        var palette = _palette = new PaletteWindow(PaletteCatalog.Build(Settings), Settings.Tools.Recent, HotkeyText, RunItem, RunInput, text);
+        var items = PaletteCatalog.Build(Settings).Where(i => i.Id != "palette").ToList();
+        var palette = _palette = new PaletteWindow(items, Settings.Tools.Recent, HotkeyText, RunItem, RunInput, text);
         palette.Closed += (_, _) =>
         {
             if (_palette == palette) _palette = null;
@@ -204,10 +226,11 @@ public sealed class AppCommands
     {
         if (_hotkeysWindow is { } open)
         {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
             open.Activate();
             return;
         }
-        var bindable = Bindable();
+        var bindable = _shown = Bindable();
         var actions = AppActions.All.Count(a => a.Bindable);
         List<HotkeyRow> rows = [new("", "Ada ve araçlar", ""), .. bindable.Take(actions)];
         var commands = bindable.Skip(actions).Where(r => r.Id.StartsWith("cmd:", StringComparison.Ordinal)).ToList();
@@ -215,13 +238,18 @@ public sealed class AppCommands
         if (commands.Count > 0) rows.AddRange([new("", "Hızlı komutlar", ""), .. commands]);
         if (apps.Count > 0) rows.AddRange([new("", "Uygulamalar", ""), .. apps]);
 
-        _hotkeysWindow = new HotkeysWindow(Settings.Tools.Hotkeys, rows, _hotkeys, () =>
+        var window = _hotkeysWindow = new HotkeysWindow(Settings.Tools.Hotkeys, rows, _hotkeys, () =>
         {
             _save();
-            return _hotkeys.Apply(HotkeyMap.Effective(Settings.Tools.Hotkeys, bindable.Select(r => (r.Id, r.Default))));
+            var failed = Apply(Bindable());
+            HotkeysChanged?.Invoke();
+            return failed;
         });
-        _hotkeysWindow.Closed += (_, _) => _hotkeysWindow = null;
-        _hotkeysWindow.Show();
-        _hotkeysWindow.Activate();
+        window.Closed += (_, _) =>
+        {
+            if (_hotkeysWindow == window) _hotkeysWindow = null;
+        };
+        window.Show();
+        window.Activate();
     }
 }

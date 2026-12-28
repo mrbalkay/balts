@@ -181,6 +181,48 @@ public class PaletteCatalogTests
     }
 
     [Fact]
+    public void UserCommands_WithDifferentlyCasedArguments_AreDifferentCommands()
+    {
+        var settings = new AppSettings();
+        settings.Tools.Commands.AddRange(
+        [
+            new QuickCommand { Name = "küçük", Target = "ssh.exe", Arguments = "-p 22 a" },
+            new QuickCommand { Name = "büyük", Target = "SSH.exe", Arguments = "-P 22 a" },
+        ]);
+
+        Assert.Equal(["küçük", "büyük"], Of(PaletteKind.Command, settings).Skip(BuiltInCommands.All.Count).Select(c => c.Title));
+        Assert.False(PaletteCatalog.IsSame(settings.Tools.Commands[0], settings.Tools.Commands[1]));
+        Assert.True(PaletteCatalog.IsSame(new QuickCommand { Target = "A.exe" }, new QuickCommand { Target = "a.exe" }));
+        Assert.False(PaletteCatalog.IsSame(new QuickCommand { Target = "a.exe" }, new QuickCommand { Target = "a.exe", Admin = true }));
+    }
+
+    [Theory]
+    [InlineData("dns önb", true)]
+    [InlineData("DNS  onbellegini temizle", true)]
+    [InlineData("dns sunucu", false)]
+    [InlineData("önbelleğini", false)]
+    [InlineData("  ", false)]
+    public void StartsTitle_TellsATypedNameFromATypedCommand(string typed, bool expected) =>
+        Assert.Equal(expected, PaletteSearch.StartsTitle(new PaletteItem("x", "DNS önbelleğini temizle", "", PaletteKind.Command), typed));
+
+    [Theory]
+    [InlineData("cmd.exe", @"C:\Windows\System32\cmd.exe")]
+    [InlineData("CMD.EXE", @"C:\Windows\System32\CMD.EXE")]
+    [InlineData("regedit.exe", @"C:\Windows\regedit.exe")]
+    [InlineData("cmd", @"C:\Windows\System32\cmd.exe")]         // uzantısız yazılan
+    [InlineData("chrome.exe", null)]                               // kabuk kendi kayıtlarından bulur
+    [InlineData(@"D:\araclar\cmd.exe", null)]
+    [InlineData(@"..\cmd.exe", null)]
+    [InlineData("ms-settings:network", null)]
+    [InlineData("https://site.com", null)]
+    [InlineData("", null)]
+    public void CommandPath_FindsBareNamesInTrustedFolders(string target, string? expected)
+    {
+        HashSet<string> files = new([@"C:\Windows\System32\cmd.exe", @"C:\Windows\regedit.exe", @"C:\Windows\cmd.exe"], StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(expected, CommandPath.Find(target, [@"C:\Windows\System32", @"C:\Windows\"], files.Contains));
+    }
+
+    [Fact]
     public void Apps_AreSearchableByFileName()
     {
         var settings = new AppSettings

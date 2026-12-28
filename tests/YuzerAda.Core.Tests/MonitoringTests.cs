@@ -80,7 +80,6 @@ public class MonitoringTests
     [InlineData("sunucu 1")]
     [InlineData("sunucu :80")]
     [InlineData(".sunucu")]
-    [InlineData("sunucu.")]
     [InlineData("a..b")]
     [InlineData("sunucu:")]
     [InlineData(":80")]
@@ -143,7 +142,6 @@ public class MonitoringTests
     [InlineData(".")]
     [InlineData("..")]
     [InlineData("a.b..")]
-    [InlineData("sunucu.:80")]
     [InlineData(".:80")]
     [InlineData(":")]
     [InlineData("sunucu:80:")]
@@ -359,7 +357,7 @@ public class MonitoringTests
     {
         List<MonitorTarget> list = [];
         Assert.True(MonitorTargets.TryAdd(list, "Portal = https://Portal.Sirket.com/Durum?a=b", out _));
-        Assert.False(MonitorTargets.TryAdd(list, "HTTPS://PORTAL.SIRKET.COM/DURUM?A=B", out var error));
+        Assert.False(MonitorTargets.TryAdd(list, "HTTPS://PORTAL.SIRKET.COM/Durum?a=b", out var error));
         Assert.Equal("Bu adres zaten izleniyor.", error);
         Assert.True(MonitorTargets.TryAdd(list, "https://portal.sirket.com/durum?a=c", out _));
         Assert.Equal(2, list.Count);
@@ -479,7 +477,8 @@ public class MonitoringTests
 
         Assert.Equal(new MonitorEvent(_rdp, true, "RDP yanıt vermiyor", "sunucu:3389 · zaman aşımı"), down);
         var entry = board.Entries[1];
-        Assert.Equal((MonitorStatus.Down, "zaman aşımı", _time.GetUtcNow()), (entry.Status, entry.Error, entry.Since));
+        // Kesinti, ilk yanıtsız yoklamadan başlar; kapalı sayıldığı andan değil.
+        Assert.Equal((MonitorStatus.Down, "zaman aşımı", _time.GetUtcNow() - TimeSpan.FromSeconds(30)), (entry.Status, entry.Error, entry.Since));
         Assert.Equal(TimeSpan.FromMilliseconds(12), entry.Latency);   // son başarılı ölçüm
         Assert.Equal(1, board.DownCount);
 
@@ -529,8 +528,8 @@ public class MonitoringTests
     {
         var board = Board(_dc);
         Probe(board, _dc, Fast);
-        Probe(board, _dc, Timeout);   // süre buradan değil,
-        Probe(board, _dc, Timeout);   // kapalı sayıldığı andan ölçülür
+        Probe(board, _dc, Timeout);         // süre buradan ölçülür,
+        board.Report(_dc, Timeout);         // kapalı sayıldığı andan değil
 
         _time.Advance(TimeSpan.FromSeconds(seconds));
         var up = board.Report(_dc, new ProbeResult(true, TimeSpan.FromMilliseconds(40)));
@@ -582,7 +581,7 @@ public class MonitoringTests
 
         // Eski nesneyle gelen sonuç da adresinden tanınır; duyuru güncel adı taşır.
         var up = board.Report(_rdp, Fast);
-        Assert.Equal(new MonitorEvent(renamed, false, "Uzak masaüstü yeniden erişilebilir", "1 dk kapalıydı"), up);
+        Assert.Equal(new MonitorEvent(renamed, false, "Uzak masaüstü yeniden erişilebilir", "1 dk kapalıydı"), up);   // 30 sn + 1 dk
     }
 
     [Fact]
@@ -622,7 +621,10 @@ public class MonitoringTests
     {
         var board = Board(_dc, _rdp, _web);
         Probe(board, _dc, Fast);
-        Assert.Equal("3 adres · hepsi erişilebilir", board.Summary);   // yanıt bekleyenler alarm sayılmaz
+        Assert.Equal("3 adres · 2 tanesi denetleniyor", board.Summary);   // bilinmeyene "erişilebilir" denmez
+        Probe(board, _rdp, Fast);
+        Probe(board, _web, Fast);
+        Assert.Equal("3 adres · hepsi erişilebilir", board.Summary);
 
         foreach (var target in new[] { _rdp, _web, _rdp, _web }) Probe(board, target, Timeout);
         Assert.Equal((2, "3 adresten 2 tanesi yanıt vermiyor"), (board.DownCount, board.Summary));
@@ -764,6 +766,54 @@ public class MonitoringTests
     }
 
     [Fact]
+    public void FailuresTooCloseTogether_CountAsOne()
+    {
+        // Liste değişince ya da "şimdi denetle" ile art arda tur yapılır; kısa bir kesinti iki hata sayılmasın.
+        var board = new MonitorBoard(_time, TimeSpan.FromSeconds(8));
+        board.Sync([_dc]);
+        board.Report(_dc, Fast);
+        Assert.Null(board.Report(_dc, Timeout));
+        _time.Advance(TimeSpan.FromSeconds(2));
+        Assert.Null(board.Report(_dc, Timeout));
+        Assert.Equal(MonitorStatus.Up, board.Entries[0].Status);
+        _time.Advance(TimeSpan.FromSeconds(6));
+        Assert.True(board.Report(_dc, Timeout)?.IsDown);
+    }
+
+    [Fact]
+    public void Announce_KeepsASingleChangeAsIs_AndGathersABurst()
+    {
+        MonitorEvent Down(string name) => new(new MonitorTarget { Name = name, Address = name }, true, $"{name} yanıt vermiyor", $"{name} · zaman aşımı");
+        MonitorEvent Up(string name) => new(new MonitorTarget { Name = "", Address = name }, false, $"{name} yeniden erişilebilir", "2 dk kapalıydı");
+
+        Assert.Empty(MonitorText.Announce([]));
+        Assert.Equal([("a yanıt vermiyor", "a · zaman aşımı")], MonitorText.Announce([Down("a")]));
+        // Aynı turda hem düşen hem dönen varsa önce düşenler; ada en çok üç mesaj tuttuğu için tek tek duyurulmaz.
+        Assert.Equal(
+            [("3 adres yanıt vermiyor", "a, b, c"), ("2 adres yeniden erişilebilir", "x, y")],
+            MonitorText.Announce([Up("x"), Down("a"), Down("b"), Up("y"), Down("c")]));
+    }
+
+    [Theory]
+    [InlineData("sunucu:80", "SUNUCU:080", true)]
+    [InlineData("[::1]", "::1", true)]
+    [InlineData("http://site", "HTTP://Site/", true)]
+    [InlineData("http://site", "http://site:80/", true)]
+    [InlineData("site.com", "site.com.", false)]                          // sondaki nokta sonek aramasını kapatır
+    [InlineData("https://x/Health", "https://x/health", false)]
+    [InlineData("https://x/", "http://x/", false)]
+    [InlineData("sunucu", "sunucu:80", false)]
+    public void Key_TellsWhetherTwoAddressesAreTheSamePlace(string first, string second, bool same)
+    {
+        Assert.Equal(same, EndpointParser.Key(first) == EndpointParser.Key(second));
+
+        List<MonitorTarget> list = [];
+        Assert.True(MonitorTargets.TryAdd(list, first, out _));
+        Assert.Equal(!same, MonitorTargets.TryAdd(list, second, out _));
+        Assert.Equal(same ? 1 : 2, Board([new() { Address = first }, new() { Address = second }]).Entries.Count);
+    }
+
+    [Fact]
     public void Summary_WaitingTargets_DoNotHideTheDownOne()
     {
         var board = Board(_dc, _rdp, _web);
@@ -795,7 +845,7 @@ public class MonitoringTests
         Probe(board, _dc, Fast);
         Assert.Equal(("1 adres \u00b7 hepsi eri\u015filebilir", "Eri\u015filebilir \u00b7 12 ms"), (board.Summary, MonitorText.Status(entry, _time.GetUtcNow())));
         Probe(board, _dc, Timeout);
-        Assert.Equal(new MonitorEvent(_dc, true, "Etki alan\u0131 yan\u0131t vermiyor", "dc01 \u00b7 zaman a\u015f\u0131m\u0131"), Probe(board, _dc, Timeout));
+        Assert.Equal(new MonitorEvent(_dc, true, "Etki alan\u0131 yan\u0131t vermiyor", "dc01 \u00b7 zaman a\u015f\u0131m\u0131"), board.Report(_dc, Timeout));
         Assert.Equal(("1 adresten 1 tanesi yan\u0131t vermiyor", "Yan\u0131t vermiyor \u00b7 0 sn \u00b7 zaman a\u015f\u0131m\u0131"),
             (board.Summary, MonitorText.Status(entry, _time.GetUtcNow())));
         _time.Advance(TimeSpan.FromHours(2));
@@ -845,7 +895,7 @@ public class MonitoringTests
         Probe(board, _dc, Timeout);
         Assert.Equal("Erişilebilir · 12 ms", MonitorText.Status(entry, _time.GetUtcNow()));
 
-        Probe(board, _dc, Timeout);
+        board.Report(_dc, Timeout);
         Assert.Equal("Yanıt vermiyor · 0 sn · zaman aşımı", MonitorText.Status(entry, _time.GetUtcNow()));
         Assert.Equal("Yanıt vermiyor · 4 dk · zaman aşımı", MonitorText.Status(entry, _time.GetUtcNow().AddMinutes(4.5)));
         Assert.Equal("Yanıt vermiyor · 3 sa 0 dk · zaman aşımı", MonitorText.Status(entry, _time.GetUtcNow().AddHours(3)));
@@ -872,7 +922,7 @@ public class MonitoringTests
         Assert.Equal("Erişilebilir · <1 ms", MonitorText.Status(entry, _time.GetUtcNow()));
 
         Probe(board, _dc, Timeout);
-        Probe(board, _dc, Timeout);
+        board.Report(_dc, Timeout);
         var localNow = _time.GetUtcNow().AddSeconds(59).ToOffset(TimeSpan.FromHours(3));   // Türkiye saati
         Assert.Equal("Yanıt vermiyor · 59 sn · zaman aşımı", MonitorText.Status(entry, localNow));
         Assert.Equal("Yanıt vermiyor · 1 dk · zaman aşımı", MonitorText.Status(entry, localNow.AddSeconds(1)));

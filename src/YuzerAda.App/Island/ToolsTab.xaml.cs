@@ -72,14 +72,14 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
             _watch.Changed -= OnWatchChanged;
             EndFlash();
             if (_removeMenu is { IsOpen: true }) _removeMenu.IsOpen = false;
-            if (_run is null) return;
-            StopTool();
-            ShowMessage(_output.Length == 0 ? "Durduruldu." : _output + "\nDurduruldu.");
+            CancelTool();
         };
     }
 
     /// <summary>Yazı kutusuna tıklandı; ada klavyeyi almalı.</summary>
     public event Action? TypingRequested;
+
+    public event Action? TypingEnded;
 
     // Yükseklik sabittir; haber verilecek bir değişim olmaz.
     public event Action? IslandHeightChanged { add { } remove { } }
@@ -92,6 +92,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     /// <summary>Bölüm değiştirir (kısayol tuşu, komut paleti).</summary>
     public void Show(ToolsSection section)
     {
+        if (_section != section) TypingEnded?.Invoke();
         _section = section;
         ServersView.Visibility = When(section == ToolsSection.Servers);
         NetworkView.Visibility = When(section == ToolsSection.Network);
@@ -233,7 +234,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
 
         var status = new TextBlock
         {
-            FontSize = 11.5, MaxWidth = 215, Margin = new Thickness(8, 0, 2, 0),
+            FontSize = 11.5, MaxWidth = 170, Margin = new Thickness(8, 0, 2, 0),
             TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
         };
         DockPanel.SetDock(status, Dock.Right);
@@ -249,7 +250,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
 
         var view = new Border
         {
-            Style = (Style)FindResource("Row"), Padding = new Thickness(10, 3, 3, 3), ToolTip = $"{address}\nTıkla: adresi kopyala",
+            Style = (Style)FindResource("Row"), Padding = new Thickness(10, 3, 3, 3), ToolTip = $"{name}\n{address}\nTıkla: adresi kopyala",
             Child = new DockPanel { Children = { remove, status, dot, label } },
         };
         view.MouseLeftButtonUp += (_, e) =>
@@ -272,7 +273,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private void RemoveServer(string address)
     {
         // Elle düzenlenmiş ayarlarda aynı adres iki kez olabilir; pano onları tek satır gösterir.
-        _ctx.Settings.Tools.Monitors.RemoveAll(t => string.Equals(t.Address, address, StringComparison.OrdinalIgnoreCase));
+        _ctx.Settings.Tools.Monitors.RemoveAll(t => EndpointParser.Key(t.Address) == EndpointParser.Key(address));
         _ctx.Save();
         _watch.Sync();
     }
@@ -343,11 +344,11 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     private void RunTool(NetTool tool)
     {
         var ports = tool == NetTool.Port ? NetQuery.Ports(NetInput.Text) : null;
-        var host = tool == NetTool.Port ? ports?.Host : NetQuery.Host(NetInput.Text);
+        var host = tool == NetTool.Port ? ports?.Host : NetQuery.Host(NetInput.Text) ?? NetQuery.Ports(NetInput.Text)?.Host; // Kutuda port yazılı kalmış olabilir.
         if (host is null)
         {
             StopTool();
-            ShowMessage("Adres anlaşılamadı.");
+            ShowMessage(tool == NetTool.Port ? NetQuery.PortsError(NetInput.Text) : "Adres anlaşılamadı.");
             return;
         }
         StartTool(tool switch
@@ -402,6 +403,15 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         run?.Cancel();
     }
 
+    private void OnStopTool(object sender, RoutedEventArgs e) => CancelTool();
+
+    private void CancelTool()
+    {
+        if (_run is null) return;
+        StopTool();
+        ShowMessage(_output.Length == 0 ? "Durduruldu." : _output + "\nDurduruldu.");
+    }
+
     private void ShowMessage(string text)
     {
         (_output, _outputParts) = (text, 0);
@@ -417,6 +427,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         else Result.ScrollToHome();
         ResultHint.Visibility = When(Result.Text.Length == 0);
         CopyButton.Visibility = When(_output.Length > 0);
+        StopButton.Visibility = When(running);
     }
 
     // ── Komutlar ─────────────────────────────────────────────────────────────
@@ -430,11 +441,12 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         _commandsShown = signature;
 
         CommandChips.Children.Clear();
-        foreach (var command in BuiltInCommands.All) CommandChips.Children.Add(CommandChip(command, removable: false));
+        // Kullanıcının kendi komutları kaydırmadan görünsün.
         foreach (var command in user) CommandChips.Children.Add(CommandChip(command, removable: true));
         var add = new Button { Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 6, 6), Content = "+ Ekle", ToolTip = "Kendi komutunu ekle" };
         add.Click += (_, _) => EditCommand();
         CommandChips.Children.Add(add);
+        foreach (var command in BuiltInCommands.All) CommandChips.Children.Add(CommandChip(command, removable: false));
     }
 
     private Button CommandChip(QuickCommand command, bool removable)
@@ -473,6 +485,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     {
         var remove = new MenuItem { Header = "Kaldır" };
         var menu = new ContextMenu { Items = { remove } };
+        menu.Closed += (_, _) => TypingEnded?.Invoke();
         remove.Click += (_, _) =>
         {
             if ((menu.PlacementTarget as FrameworkElement)?.Tag is QuickCommand command) RemoveCommand(command);
@@ -532,6 +545,8 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
         var compare = Format.Turkish.CompareInfo;
         if (BuiltInCommands.All.Concat(commands).Any(c => compare.Compare(c.Name, command.Name, CompareOptions.IgnoreCase) == 0))
             return "Bu adla bir komut zaten var.";
+        if (BuiltInCommands.All.Concat(commands).FirstOrDefault(c => PaletteCatalog.IsSame(c, command)) is { } same) return $"Bu komut zaten var: {same.Name}";
+        if (commands.Count >= ToolSettings.MaxCommands) return $"En çok {ToolSettings.MaxCommands} komut eklenebilir.";
         commands.Add(command);
         _ctx.Save();
         RenderCommands();

@@ -1,3 +1,4 @@
+using YuzerAda.Core.Monitoring;
 using YuzerAda.Core.Settings;
 
 namespace YuzerAda.Core.Commands;
@@ -14,11 +15,11 @@ public static class PaletteCatalog
     private const int TitleLength = 60;
     private const int KeywordLength = 200;
 
-    /// <summary>Kimlikler tektir; aynı kimliği taşıyan sonraki kayıt (büyük/küçük harf ayrımı olmadan) atlanır.</summary>
+    /// <summary>Kimlikler tektir; aynı kimliği taşıyan sonraki kayıt ve aynı komutun ikincisi atlanır.</summary>
     public static IReadOnlyList<PaletteItem> Build(AppSettings settings)
     {
         List<PaletteItem> items = [];
-        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> seen = new(StringComparer.Ordinal);
         void Add(PaletteItem item)
         {
             if (seen.Add(item.Id)) items.Add(item);
@@ -26,13 +27,13 @@ public static class PaletteCatalog
 
         foreach (var a in AppActions.All) Add(new(a.Id, a.Title, "Eylem", PaletteKind.Action, a.Keywords));
 
-        foreach (var c in BuiltInCommands.All.Concat(settings.Tools.Commands))
+        foreach (var c in Commands(settings))
             Add(new(CommandId(c), c.Name, c.Admin ? "Komut · yönetici" : "Komut", PaletteKind.Command, $"{c.Target} {c.Arguments}".TrimEnd()));
 
-        foreach (var a in settings.Apps)
+        foreach (var a in settings.Apps.DistinctBy(a => a.Target, StringComparer.OrdinalIgnoreCase))
             Add(new("app:" + a.Target, Named(a.Name, a.Target), "Uygulama", PaletteKind.App, a.Target.TrimEnd('\\', '/').Split('\\', '/')[^1]));
 
-        foreach (var m in settings.Tools.Monitors)
+        foreach (var m in settings.Tools.Monitors.DistinctBy(m => EndpointParser.Key(m.Address)))
             Add(new("monitor:" + m.Address, Named(m.Name, m.Address), m.Address, PaletteKind.Monitor, m.Address));
 
         string[] notes = [settings.Notes, .. settings.MoreNotes];
@@ -50,6 +51,26 @@ public static class PaletteCatalog
     /// Yönetici olarak çalışan, aynı hedefin olağan çalışanından ayrı bir komuttur.
     /// </summary>
     public static string CommandId(QuickCommand c) => $"cmd:{(c.Admin ? "admin:" : "")}{c.Target}|{c.Arguments}";
+
+    /// <summary>Hazır ve kullanıcının eklediği komutlar; aynı işi yapanın ilki.</summary>
+    public static IEnumerable<QuickCommand> Commands(AppSettings settings) =>
+        BuiltInCommands.All.Concat(settings.Tools.Commands).DistinctBy(CommandKey);
+
+    /// <summary>Aynı işi mi yapıyorlar? Program adında harf büyüklüğü önemsizdir, parametrelerde önemlidir ("-p", "-P").</summary>
+    public static bool IsSame(QuickCommand a, QuickCommand b) => CommandKey(a) == CommandKey(b);
+
+    /// <summary>
+    /// Silinmiş komut, uygulama ve adreslerin kısayol ve son kullanılan kayıtlarını atar. Kimlikler komut satırının
+    /// tamamını taşır; silinen komutun içindeki parola ayar dosyasında kalmamalıdır.
+    /// </summary>
+    public static void Prune(AppSettings settings)
+    {
+        var ids = Build(settings).Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var id in settings.Tools.Hotkeys.Keys.Where(id => !ids.Contains(id)).ToList()) settings.Tools.Hotkeys.Remove(id);
+        settings.Tools.Recent.RemoveAll(id => !ids.Contains(id));
+    }
+
+    private static (string, string, bool) CommandKey(QuickCommand c) => (c.Target.ToUpperInvariant(), c.Arguments, c.Admin);
 
     private static string Named(string name, string fallback) => string.IsNullOrWhiteSpace(name) ? fallback : name;
 

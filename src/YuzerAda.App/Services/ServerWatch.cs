@@ -19,6 +19,7 @@ public sealed class ServerWatch : IDisposable
     private const int MinIntervalSeconds = 10;
     private static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(3); // Uygulama açılırken ağ beklenmesin.
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan FailureGap = TimeSpan.FromSeconds(8); // En kısa yoklama aralığından (10 sn) kısa olmalı.
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
 
     private readonly ToolSettings _settings;
@@ -37,13 +38,13 @@ public sealed class ServerWatch : IDisposable
     }
 
     /// <summary>Yalnızca arayüz iş parçacığından okunur.</summary>
-    public MonitorBoard Board { get; } = new(TimeProvider.System);
+    public MonitorBoard Board { get; } = new(TimeProvider.System, FailureGap);
 
     /// <summary>Liste eşlendi veya bir turun sonuçları işlendi.</summary>
     public event Action? Changed;
 
-    /// <summary>Bir adres yanıt vermez oldu ya da geri geldi.</summary>
-    public event Action<MonitorEvent>? Event;
+    /// <summary>Bir turda yanıt vermez olan ya da geri gelen adresler.</summary>
+    public event Action<IReadOnlyList<MonitorEvent>>? Events;
 
     public void Start()
     {
@@ -121,15 +122,17 @@ public sealed class ServerWatch : IDisposable
 
     private void Publish((MonitorTarget Target, string Address)[] targets, ProbeResult[] results)
     {
+        if (_disposed) return;
+        List<MonitorEvent> changes = [];
         for (var i = 0; i < targets.Length; i++)
         {
-            if (_disposed) return;
             var (target, address) = targets[i];
             // Yoklama sürerken adresi değiştirilmiş hedefin sonucu eski adrese aittir. Silinen hedefi pano kendisi yok sayar.
             if (target.Address != address) continue;
-            if (Board.Report(target, results[i]) is { } change) Event?.Invoke(change);
+            if (Board.Report(target, results[i]) is { } change) changes.Add(change);
         }
-        if (!_disposed) Changed?.Invoke();
+        if (changes.Count > 0) Events?.Invoke(changes);
+        Changed?.Invoke();
     }
 
     private async Task<ProbeResult> ProbeAsync(string address, CancellationToken stop)
@@ -191,7 +194,8 @@ public sealed class ServerWatch : IDisposable
         using var response = await HttpProbe.Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         var code = (int)response.StatusCode;
         // Oturum isteyen sayfa (401, 403) da hizmetin ayakta olduğunu gösterir.
-        return code is (>= 200 and < 400) or 401 or 403 ? null : $"HTTP {code}";
+        return code is (>= 200 and < 400) or 401 or 403 ? null
+            : code == 407 ? "vekil sunucu oturum istiyor" : $"HTTP {code}";
     }
 
     /// <summary>Ağ hatasının kısa nedeni; ağla ilgisi olmayan (beklenmeyen) hata için null.</summary>
@@ -227,6 +231,7 @@ public sealed class ServerWatch : IDisposable
         {
             AllowAutoRedirect = false,
             UseCookies = false,
+            MaxResponseDrainSize = 0, // Okunmayan gövde, bağlantı yeniden kullanılsın diye arkada indirilmesin.
             PooledConnectionLifetime = TimeSpan.FromMinutes(2),
             // Her sertifika bilerek kabul edilir: bu aracın çalıştığı iç ağlarda kendinden imzalı ya da süresi geçmiş
             // sertifika olağandır. Yoklama kimlik bilgisi veya veri göndermez, yalnızca "yanıt veriyor mu" diye sorar;

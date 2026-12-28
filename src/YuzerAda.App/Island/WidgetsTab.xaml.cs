@@ -39,12 +39,23 @@ public partial class WidgetsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
     /// <summary>Yazı yazılabilen bir widget'a tıklandı; ada klavyeyi almalı.</summary>
     public event Action? TypingRequested;
 
+    public event Action? TypingEnded { add { } remove { } }
+
     // Widget değişince ada zaten yenilenir; ayrıca haber vermeye gerek yoktur.
     public event Action? IslandHeightChanged { add { } remove { } }
 
     public double IslandHeight => Math.Max(MinHeightNeeded, (_content?.Height ?? 0) + HeaderHeight);
 
     public void Refresh() { }
+
+    /// <summary>Widget'ı burada açar; masaüstündeyse bir şey yapmaz.</summary>
+    public void Show(WidgetKind kind)
+    {
+        if (_widgets.IsOnDesktop(kind) || _selected == kind) return;
+        _content = null;
+        _selected = kind;
+        Rebuild();
+    }
 
     private void Rebuild()
     {

@@ -71,7 +71,7 @@ public partial class AppPickerWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Kısayolu eklenecek dosya", CheckFileExists = true, DereferenceLinks = false,
+            RestoreDirectory = true, Title = "Kısayolu eklenecek dosya", CheckFileExists = true, DereferenceLinks = false,
             Filter = "Uygulamalar|*.exe;*.lnk;*.url|Tüm dosyalar|*.*",
         };
         if (dialog.ShowDialog(this) != true) return;

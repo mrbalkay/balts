@@ -13,6 +13,7 @@ using YuzerAda.Core.Display;
 using YuzerAda.Core.Island;
 using YuzerAda.Core.Layout;
 using YuzerAda.Core.Mail;
+using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Island;
 
@@ -24,6 +25,7 @@ public partial class IslandWindow : Window
     private const int NotificationsIndex = 1;
     private const int ShelfIndex = 2;
     private const int AppsIndex = 4;
+    private const int WidgetsIndex = 5;
     private const int ToolsIndex = 6;
     private const double MessageHeight = 40;
     private const double HiddenOffset = -48;
@@ -47,6 +49,8 @@ public partial class IslandWindow : Window
     private readonly DispatcherTimer _tick;
     private readonly UserControl[] _tabs;
     private readonly ToolsTab _toolsTab;
+    private readonly WidgetsTab _widgetsTab;
+    private bool _toolWasRunning;
     private Point? _pressedAt;
     private bool _isMoving;
     private bool _isTyping;
@@ -70,11 +74,15 @@ public partial class IslandWindow : Window
     {
         (_ctx, _state, _timer, _monitors) = (ctx, ctx.State, ctx.Timer, monitors);
         InitializeComponent();
-        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx), new WidgetsTab(ctx.Widgets, IsPointerOverPill),
+        _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx), _widgetsTab = new WidgetsTab(ctx.Widgets, IsPointerOverPill),
             _toolsTab = new ToolsTab(ctx, ctx.Servers, ctx.Http)];
         foreach (var tab in _tabs)
         {
-            if (tab is ITypingTab typing) typing.TypingRequested += StartTyping;
+            if (tab is ITypingTab typing)
+            {
+                typing.TypingRequested += StartTyping;
+                typing.TypingEnded += StopTyping;
+            }
             if (tab is ISizedTab sized) sized.IslandHeightChanged += UpdateShape;
         }
         ctx.Widgets.IsOverIsland = OnWidgetDragged;
@@ -103,6 +111,8 @@ public partial class IslandWindow : Window
     private nint WindowHandle => new WindowInteropHelper(this).Handle;
 
     private bool IsPinned => Environment.TickCount64 < _pinnedUntil;
+
+    private void Pin() => _pinnedUntil = Environment.TickCount64 + (long)PinTime.TotalMilliseconds;
 
     /// <summary>Ping veya yol izleme sürerken ada kapanmaz; kapanırsa araç yarıda kesilir.</summary>
     private bool IsToolRunning => _tab == ToolsIndex && _toolsTab.IsBusy;
@@ -197,14 +207,22 @@ public partial class IslandWindow : Window
     }
 
     /// <summary>Adayı verilen sekmede açar ve bir süre açık tutar (kısayol tuşu, komut paleti).</summary>
-    public void Open(int tab)
+    /// <returns>Tam ekran bir pencere yüzünden ada görünmüyorsa false.</returns>
+    public bool Open(int tab)
     {
-        if (!IsVisible || tab < 0 || tab >= _tabs.Length) return;
-        _pinnedUntil = Environment.TickCount64 + (long)PinTime.TotalMilliseconds;
+        if (!IsVisible || tab < 0 || tab >= _tabs.Length) return false;
+        Pin();
         SetWide(true);
         SelectTab(tab);
         UpdateShape();
         Refresh();
+        return true;
+    }
+
+    public void OpenWidget(WidgetKind kind)
+    {
+        _widgetsTab.Show(kind);
+        Open(WidgetsIndex);
     }
 
     public void OpenTools(ToolsSection section)
@@ -216,8 +234,8 @@ public partial class IslandWindow : Window
     /// <summary>Komut paletine yazılan "ping sunucu" gibi komutları Araçlar sekmesinde çalıştırır.</summary>
     public void RunNet(NetTool tool, string target)
     {
-        Open(ToolsIndex);
-        _toolsTab.RunNet(tool, target);
+        // Görünmeyen ada sonucu gösteremez; araç arkada boşuna çalışmasın.
+        if (Open(ToolsIndex)) _toolsTab.RunNet(tool, target);
     }
 
     public void Refresh()
@@ -233,6 +251,9 @@ public partial class IslandWindow : Window
         }
 
         CheckWindowsBelow();
+        // Klavyeyle başlatılan araç bitince ada hemen kapanmasın, sonuç okunabilsin.
+        if (_toolWasRunning && !IsToolRunning) Pin();
+        _toolWasRunning = IsToolRunning;
         if (_isWide && !Pill.IsMouseOver && !IsPinned && !IsDraggedOver && !(_isTyping && IsActive) && !IsToolRunning)
         {
             SetWide(false);
@@ -347,6 +368,7 @@ public partial class IslandWindow : Window
 
     private void SelectTab(int index)
     {
+        if (_tab != index) StopTyping(); // Yazı kutusu önceki sekmede kaldı.
         _tab = index;
         TabHost.Content = _tabs[index];
         (_tabs[index] as ListTab)?.OnShown();

@@ -15,6 +15,9 @@ public sealed record IslandContext(AppSettings Settings, Action Save, IslandStat
 public interface ITypingTab
 {
     event Action? TypingRequested;
+
+    /// <summary>Yazı kutusu ortadan kalktı; ada klavyeyi geri vermeli.</summary>
+    event Action? TypingEnded;
 }
 
 /// <summary>Yüksekliği içeriğine göre değişen sekme.</summary>

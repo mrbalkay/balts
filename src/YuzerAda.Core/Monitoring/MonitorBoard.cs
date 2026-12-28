@@ -17,11 +17,13 @@ public sealed class MonitorEntry
 
     private readonly List<double> _history = [];
     private int _failures;
+    private DateTimeOffset _failingSince;
+    private DateTimeOffset _countedAt;
 
-    internal MonitorEntry(MonitorTarget target, DateTimeOffset now) => (Target, Address, Since) = (target, target.Address, now);
+    internal MonitorEntry(MonitorTarget target, DateTimeOffset now) => (Target, Key, Since) = (target, EndpointParser.Key(target.Address), now);
 
     /// <summary>Durumun ait olduğu adres. Target yerinde düzenlenebildiği için ayrıca tutulur.</summary>
-    internal string Address { get; }
+    internal string Key { get; }
 
     public MonitorTarget Target { get; internal set; }
 
@@ -33,13 +35,13 @@ public sealed class MonitorEntry
     /// <summary>Kapalıyken son hatanın nedeni; diğer durumlarda null.</summary>
     public string? Error { get; private set; }
 
-    /// <summary>Durumun en son değiştiği an.</summary>
+    /// <summary>Durumun en son değiştiği an; kapalıyken yanıtsız kalan ilk yoklama.</summary>
     public DateTimeOffset Since { get; private set; }
 
     /// <summary>Son yoklamaların süresi (ms), eskiden yeniye; başarısız yoklama 0'dır.</summary>
     public IReadOnlyList<double> History => _history;
 
-    internal MonitorEvent? Apply(ProbeResult result, DateTimeOffset now)
+    internal MonitorEvent? Apply(ProbeResult result, DateTimeOffset now, TimeSpan failureGap)
     {
         if (_history.Count == HistoryLength) _history.RemoveAt(0);
         _history.Add(result.Ok ? result.Latency.TotalMilliseconds : 0);
@@ -62,8 +64,12 @@ public sealed class MonitorEntry
             Error = reason;
             return null;
         }
-        if (++_failures < MonitorBoard.FailuresBeforeDown) return null;
-        (Status, Since, Error) = (MonitorStatus.Down, now, reason);
+        if (_failures == 0) _failingSince = now;
+        else if ((now - _countedAt).Duration() < failureGap) return null;
+        _countedAt = now;
+        _failures++;
+        if (_failures < MonitorBoard.FailuresBeforeDown) return null;
+        (Status, Since, Error) = (MonitorStatus.Down, _failingSince, reason);
         return new MonitorEvent(Target, true, $"{name} yanıt vermiyor", reason is null ? Target.Address : $"{Target.Address} · {reason}");
     }
 }
@@ -72,7 +78,8 @@ public sealed class MonitorEntry
 /// Yoklama sonuçlarını durumlara ve duyurulara çevirir; yoklamanın kendisini yapmaz.
 /// Eşzamanlı çağrıya göre yazılmadı: Sync ve Report aynı iş parçacığından çağrılmalıdır.
 /// </summary>
-public sealed class MonitorBoard(TimeProvider time)
+/// <param name="failureGap">Bundan yakın iki hata tek sayılır; elle başlatılan art arda turlar alarm vermesin.</param>
+public sealed class MonitorBoard(TimeProvider time, TimeSpan failureGap = default)
 {
     /// <summary>Kayıp tek paket alarm vermesin diye art arda bu kadar hata beklenir.</summary>
     public const int FailuresBeforeDown = 2;
@@ -88,6 +95,7 @@ public sealed class MonitorBoard(TimeProvider time)
     {
         (0, _) => "İzlenen adres yok",
         _ when _entries.All(e => e.Status == MonitorStatus.Unknown) => "Denetleniyor…",
+        (var n, 0) when _entries.Count(e => e.Status == MonitorStatus.Unknown) is > 0 and var waiting => $"{n} adres · {waiting} tanesi denetleniyor",
         (var n, 0) => $"{n} adres · hepsi erişilebilir",
         var (n, down) => $"{n} adresten {down} tanesi yanıt vermiyor",
     };
@@ -97,7 +105,7 @@ public sealed class MonitorBoard(TimeProvider time)
     {
         var now = time.GetUtcNow();
         List<MonitorEntry> entries = [];
-        foreach (var target in targets.DistinctBy(t => t.Address, StringComparer.OrdinalIgnoreCase))
+        foreach (var target in targets.DistinctBy(t => EndpointParser.Key(t.Address)))
         {
             var entry = Find(target) ?? new MonitorEntry(target, now);
             entry.Target = target;
@@ -107,8 +115,11 @@ public sealed class MonitorBoard(TimeProvider time)
     }
 
     /// <summary>Duyurulacak bir değişim yoksa null. Panoda olmayan hedefin (yoklaması sürerken silinmiş) sonucu yok sayılır.</summary>
-    public MonitorEvent? Report(MonitorTarget target, ProbeResult result) => Find(target)?.Apply(result, time.GetUtcNow());
+    public MonitorEvent? Report(MonitorTarget target, ProbeResult result) => Find(target)?.Apply(result, time.GetUtcNow(), failureGap);
 
-    private MonitorEntry? Find(MonitorTarget target) =>
-        _entries.Find(e => string.Equals(e.Address, target.Address, StringComparison.OrdinalIgnoreCase));
+    private MonitorEntry? Find(MonitorTarget target)
+    {
+        var key = EndpointParser.Key(target.Address);
+        return _entries.Find(e => e.Key == key);
+    }
 }

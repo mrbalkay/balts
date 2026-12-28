@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Net;
-using System.Net.Sockets;
 
 namespace YuzerAda.Core.Net;
 
@@ -29,22 +27,28 @@ public static class NetQuery
     /// Port sınaması için ana makine ve portlar: "sunucu", "sunucu:443", "sunucu:80,443", "sunucu 22,80-82" veya URL.
     /// Hatalı tek bir parça bile metnin tamamını geçersiz kılar.
     /// </summary>
-    public static PortQuery? Ports(string? text)
+    public static PortQuery? Ports(string? text) => Parse(text).Query;
+
+    /// <summary>Ports neden null döndü; dönmediyse boş.</summary>
+    public static string PortsError(string? text) => Parse(text).Error;
+
+    private static (PortQuery? Query, string Error) Parse(string? text)
     {
+        const string BadPorts = "Portlar anlaşılamadı. Örnek: sunucu:80,443";
         var words = (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0 || Target(words[0]) is not { } target) return null;
+        if (words.Length == 0 || Target(words[0]) is not { } target) return (null, "Adres anlaşılamadı.");
 
         var ports = new SortedSet<int>();
         foreach (var part in words.Skip(1).Prepend(target.Ports ?? "").SelectMany(w => w.Split(',', StringSplitOptions.RemoveEmptyEntries)))
         {
             var ends = part.Split('-');
-            if (ends.Length > 2 || !TryPort(ends[0], out var first) || !TryPort(ends[^1], out var last) || first > last) return null;
+            if (ends.Length > 2 || !TryPort(ends[0], out var first) || !TryPort(ends[^1], out var last) || first > last) return (null, BadPorts);
             ports.UnionWith(Enumerable.Range(first, last - first + 1));
-            if (ports.Count > MaxPorts) return null;
+            if (ports.Count > MaxPorts) return (null, $"En çok {MaxPorts} port sınanabilir.");
         }
-        if (ports.Count > 0) return new(target.Host, [.. ports]);
-        if (target.Ports is not null || words.Length > 1) return null;   // "sunucu:" yarım kalmış, "sunucu ," port değil
-        return new(target.Host, SchemePorts.TryGetValue(target.Scheme ?? "", out var port) ? [port] : CommonPorts);
+        if (ports.Count > 0) return (new(target.Host, [.. ports]), "");
+        if (target.Ports is not null || words.Length > 1) return (null, BadPorts);   // "sunucu:" yarım kalmış, "sunucu ," port değil
+        return (new(target.Host, SchemePorts.TryGetValue(target.Scheme ?? "", out var port) ? [port] : CommonPorts), "");
     }
 
     /// <summary>Yaygın portun hizmet adı; bilinmiyorsa boş metin.</summary>
@@ -100,45 +104,17 @@ public static class NetQuery
         if (text.StartsWith('['))
         {
             var close = text.IndexOf(']');
-            if (close < 0 || text[1..close] is not { } address || !IsIPv6(address)) return null;
+            if (close < 0 || text[1..close] is not { } address || !HostSyntax.IsIPv6(address)) return null;
             var tail = text[(close + 1)..];
             return tail.Length == 0 ? (scheme, address, null)
                 : tail[0] == ':' ? (scheme, address, tail[1..])
                 : null;
         }
         var colon = text.IndexOf(':');
-        if (colon < 0) return IsHostName(text) ? (scheme, text, null) : null;
-        if (colon != text.LastIndexOf(':')) return IsIPv6(text) ? (scheme, text, null) : null;
-        return IsHostName(text[..colon]) ? (scheme, text[..colon], text[(colon + 1)..]) : null;
+        if (colon < 0) return HostSyntax.IsHostName(text) ? (scheme, text, null) : null;
+        if (colon != text.LastIndexOf(':')) return HostSyntax.IsIPv6(text) ? (scheme, text, null) : null;
+        return HostSyntax.IsHostName(text[..colon]) ? (scheme, text[..colon], text[(colon + 1)..]) : null;
     }
 
     private static readonly char[] PathStart = ['/', '\\', '?', '#'];
-
-    /// <summary>
-    /// IPAddress '%' sonrasına ne yazılırsa kabul eder ("fe80::1%;calc");
-    /// bölge kimliği burada ASCII harf ve rakamla sınırlanır ("%12", "%eth0").
-    /// </summary>
-    private static bool IsIPv6(string text)
-    {
-        var percent = text.IndexOf('%');
-        return (percent < 0 || text[(percent + 1)..] is [_, ..] zone && zone.All(char.IsAsciiLetterOrDigit))
-            && IPAddress.TryParse(text, out var address) && address.AddressFamily == AddressFamily.InterNetworkV6;
-    }
-
-    /// <summary>
-    /// Etiketler harf, harfe birleşen işaret (ayrışık yazılmış "ü"), rakam, '-' ve '_' içerir; '-' ile başlamaz ve bitmez.
-    /// Son etiketi sayı olan ad IP adresidir ve dört parçalı, sıfırla başlamayan 0..255 biçiminde olmalıdır.
-    /// </summary>
-    private static bool IsHostName(string host)
-    {
-        var labels = host.Split('.');
-        return host.Length <= 253
-            && labels.All(l => l.Length > 0 && l[0] != '-' && l[^1] != '-' && l.All(IsLabelChar))
-            && (!labels[^1].All(char.IsAsciiDigit)
-                || labels.Length == 4 && labels.All(l => l.Length <= 3 && l.All(char.IsAsciiDigit) && (l.Length == 1 || l[0] != '0') && int.Parse(l, CultureInfo.InvariantCulture) <= 255));
-    }
-
-    private static bool IsLabelChar(char c) =>
-        char.IsLetterOrDigit(c) || c is '-' or '_'
-        || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
 }

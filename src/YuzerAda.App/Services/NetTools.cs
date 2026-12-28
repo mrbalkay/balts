@@ -225,7 +225,8 @@ internal static class NetTools
         timeout.CancelAfter(limit);
         try
         {
-            return await work(timeout.Token);
+            // Bazı ad çözümlemeleri belirteci dinlemez; süre dolunca beklemek bırakılır.
+            return await work(timeout.Token).WaitAsync(timeout.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

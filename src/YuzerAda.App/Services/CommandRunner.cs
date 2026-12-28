@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using YuzerAda.Core.Commands;
 using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Services;
@@ -11,6 +12,14 @@ internal static class CommandRunner
     private const int FileNotFound = 2;
     private const int PathNotFound = 3;
     private const int CancelledByUser = 1223;
+
+    private static IEnumerable<string> SearchFolders()
+    {
+        var system = Environment.SystemDirectory;
+        string[] windows = [system, Environment.GetFolderPath(Environment.SpecialFolder.Windows), Path.Combine(system, @"WindowsPowerShell\v1.0")];
+        return windows.Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(f => f.Trim('"')).Where(Path.IsPathFullyQualified));
+    }
 
     /// <summary>Komutu çalıştırır; başarılıysa null, değilse gösterilecek kısa iletiyi döndürür.</summary>
     public static string? Run(QuickCommand command) => Run(command, out _);
@@ -26,13 +35,17 @@ internal static class CommandRunner
         {
             // Hedef ve parametreler olduğu gibi kabuğa verilir; cmd.exe /c ile komut satırı kurulmaz.
             var target = Environment.ExpandEnvironmentVariables(command.Target);
+            var system = Environment.SystemDirectory;
+            var isFile = Path.IsPathFullyQualified(target) && File.Exists(target);
+            // Yalnız adı yazılan program geçerli klasörde değil, Windows'ta ve PATH'te aranır (CommandPath).
+            if (!isFile) target = CommandPath.Find(target, SearchFolders(), File.Exists) ?? target;
             Process.Start(new ProcessStartInfo(target)
             {
                 UseShellExecute = true,
                 Arguments = Environment.ExpandEnvironmentVariables(command.Arguments),
                 Verb = command.Admin ? "runas" : "",
                 // Bazı programlar dosyalarını kendi klasöründe arar.
-                WorkingDirectory = File.Exists(target) ? Path.GetDirectoryName(target) ?? "" : "",
+                WorkingDirectory = isFile ? Path.GetDirectoryName(target) ?? system : system,
             })?.Dispose();
             started = true;
             return null;

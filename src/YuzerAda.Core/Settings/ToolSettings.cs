@@ -1,3 +1,5 @@
+using YuzerAda.Core.Monitoring;
+
 namespace YuzerAda.Core.Settings;
 
 /// <summary>İzlenen sunucu veya servis. Address: "host", "host:port" veya "http(s)://..." biçimindedir.</summary>
@@ -37,12 +39,15 @@ public sealed class ToolSettings
     /// <summary>Komut paletinde son kullanılanların kimlikleri; en yenisi başta.</summary>
     public List<string> Recent { get; set; } = [];
 
+    public const int MaxCommands = 100;
+
     internal void Normalize()
     {
-        Monitors = (Monitors ?? []).Where(m => m is { Name: not null } && !string.IsNullOrWhiteSpace(m.Address)).ToList();
+        Monitors = (Monitors ?? []).Where(m => m is { Name: not null } && !string.IsNullOrWhiteSpace(m.Address))
+            .DistinctBy(m => EndpointParser.Key(m.Address)).Take(MonitorTargets.Limit).ToList();
         MonitorIntervalSeconds = Math.Clamp(MonitorIntervalSeconds, 10, 3600);
         Commands = (Commands ?? [])
-            .Where(c => c is { Arguments: not null } && !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.Target)).ToList();
+            .Where(c => c is { Arguments: not null } && !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.Target)).Take(MaxCommands).ToList();
         Hotkeys = (Hotkeys ?? []).ToDictionary(p => p.Key, p => p.Value ?? "");
         Recent = (Recent ?? []).Where(id => !string.IsNullOrEmpty(id)).Distinct().Take(20).ToList();
     }

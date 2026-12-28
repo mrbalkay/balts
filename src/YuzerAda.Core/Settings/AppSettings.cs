@@ -1,3 +1,4 @@
+using YuzerAda.Core.Commands;
 using YuzerAda.Core.Island;
 using YuzerAda.Core.Todo;
 
@@ -60,6 +61,7 @@ public sealed class AppSettings
             Tools.Hotkeys.TryAdd("island", "Ctrl+Shift+Space");
             Island.Hotkey = false;
         }
+        PaletteCatalog.Prune(this);
         Notifications ??= new NotificationSettings();
         Notifications.Apps = (Notifications.Apps ?? []).Where(a => a is { Id: not null, Name: not null }).ToList();
         Widgets = (Widgets ?? []).Where(w => w is not null && Enum.IsDefined(w.Kind)).DistinctBy(w => w.Kind).ToList();

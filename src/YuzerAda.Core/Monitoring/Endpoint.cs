@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Net;
+using YuzerAda.Core.Net;
 
 namespace YuzerAda.Core.Monitoring;
 
@@ -47,29 +47,19 @@ public static class EndpointParser
         var cut = bracketed ? text.IndexOf(']') + 1 : text.Count(c => c == ':') == 1 ? text.IndexOf(':') : text.Length;
         host = bracketed ? text[1..(cut - 1)] : text[..cut];
         var rest = text.AsSpan(cut);
-        if (!(bracketed || host.Contains(':') ? IsIPv6(host) : IsHostName(host))) return false;
+        if (!(bracketed || host.Contains(':') ? HostSyntax.IsIPv6(host) : HostSyntax.IsHostName(host))) return false;
         return rest.IsEmpty
             || (rest[0] == ':' && int.TryParse(rest[1..], NumberStyles.None, CultureInfo.InvariantCulture, out port) && port is >= 1 and <= 65535);
     }
 
-    private static bool IsHostName(string host)
+    /// <summary>
+    /// Aynı yeri gösteren yazımlarda aynıdır: "sunucu:80" ile "SUNUCU:080", "[::1]" ile "::1".
+    /// Site yolunda büyük/küçük harf ayrı sayılır.
+    /// </summary>
+    public static string Key(string? address)
     {
-        var labels = host.Split('.');
-        if (!labels.All(l => l.Length > 0 && l[0] != '-' && l[^1] != '-' && l.All(c => char.IsLetterOrDigit(c) || c is '-' or '_')))
-            return false;
-        // Sayıyla biten ad bir alan adı olamaz; ya tam bir IPv4'tür ya da yazım hatası ("192.168.1", "10.0.0.300").
-        if (!labels[^1].All(char.IsAsciiDigit)) return true;
-        return labels.Length == 4 && labels.All(l =>
-            (l.Length == 1 || l[0] != '0') && byte.TryParse(l, NumberStyles.None, CultureInfo.InvariantCulture, out _));
-    }
-
-    private static bool IsIPv6(string host)
-    {
-        // Kapsam ("%12", "%eth0") arayüz adıdır; makineye göre değiştiği için IPAddress'e sorulmaz.
-        var zone = host.IndexOf('%');
-        var address = zone < 0 ? host : host[..zone];
-        return (zone < 0 || (zone < host.Length - 1 && host.Skip(zone + 1).All(char.IsAsciiLetterOrDigit)))
-            && address.Contains(':') && address.All(c => char.IsAsciiHexDigit(c) || c is ':' or '.')
-            && IPAddress.TryParse(address, out _);
+        if (!TryParse(address, out var endpoint)) return address?.Trim().ToLowerInvariant() ?? "";
+        var host = endpoint.Host.ToLowerInvariant();
+        return endpoint.Url is { } url ? $"{url.Scheme}://{host}:{endpoint.Port}{url.PathAndQuery}" : $"{host}|{endpoint.Port}";
     }
 }

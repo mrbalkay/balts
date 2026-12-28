@@ -158,7 +158,6 @@ public class NetToolsTests
     [InlineData("ornek .com")]
     [InlineData("a..b")]
     [InlineData(".ornek.com")]
-    [InlineData("ornek.com.")]
     [InlineData(".")]
     [InlineData("ornek!com")]
     [InlineData("ornek.com,80")]
@@ -740,5 +739,47 @@ public class NetToolsTests
         Assert.NotNull(actual);
         Assert.Equal(host, actual.Host);
         Assert.Equal(ports, actual.Ports);
+    }
+
+    /// <summary>İzleme ve ağ araçları aynı ad kuralını kullanır; birinin kabul ettiğini öteki reddetmesin.</summary>
+    [Theory]
+    [InlineData("sunucu.sirket.local.", true)]
+    [InlineData("mu\u0308nchen.de", true)]        // ayrışık yazılmış ü
+    [InlineData("sunucu", true)]
+    [InlineData("fe80::1%12", true)]
+    [InlineData("1.2.3.4.", false)]
+    [InlineData("sunucu..", false)]
+    [InlineData(".", false)]
+    [InlineData("192.168.1.256", false)]
+    [InlineData("-sunucu", false)]
+    [InlineData("fe80::1%;calc", false)]
+    public void HostRules_AreTheSameForMonitoringAndTools(string host, bool valid)
+    {
+        Assert.Equal(valid ? host : null, NetQuery.Host(host));
+        Assert.Equal(valid, YuzerAda.Core.Monitoring.EndpointParser.TryParse(host, out _));
+    }
+
+    [Fact]
+    public void HostRules_LimitTheLengthEverywhere()
+    {
+        var tooLong = string.Join('.', Enumerable.Repeat("abcdefghi", 26));
+        Assert.Null(NetQuery.Host(tooLong));
+        Assert.False(YuzerAda.Core.Monitoring.EndpointParser.TryParse(tooLong, out _));
+    }
+
+    [Theory]
+    [InlineData("sunucu 1-1024", "En çok 64 port sınanabilir.")]
+    [InlineData("sunucu:1-65", "En çok 64 port sınanabilir.")]
+    [InlineData("sunucu:abc", "Portlar anlaşılamadı. Örnek: sunucu:80,443")]
+    [InlineData("sunucu 0", "Portlar anlaşılamadı. Örnek: sunucu:80,443")]
+    [InlineData("sunucu 90-80", "Portlar anlaşılamadı. Örnek: sunucu:80,443")]
+    [InlineData("-sunucu 80", "Adres anlaşılamadı.")]
+    [InlineData("", "Adres anlaşılamadı.")]
+    [InlineData("sunucu:80,443", "")]
+    [InlineData("sunucu 1-64", "")]
+    public void PortsError_SaysWhichPartIsWrong(string text, string expected)
+    {
+        Assert.Equal(expected, NetQuery.PortsError(text));
+        Assert.Equal(expected.Length == 0, NetQuery.Ports(text) is not null);
     }
 }

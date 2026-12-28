@@ -70,6 +70,36 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Load_Tools_CapsTheListsTheAppPromisesToLimit()
+    {
+        var s = new AppSettings();
+        s.Tools.Monitors.AddRange(Enumerable.Range(1, 200).Select(i => new MonitorTarget { Name = $"s{i}", Address = $"10.0.{i / 100}.{i % 100}" }));
+        s.Tools.Commands.AddRange(Enumerable.Range(1, 500).Select(i => new QuickCommand { Name = $"k{i}", Target = $"{i}.exe" }));
+        Store.Save(s);
+
+        var tools = Store.Load().Tools;
+
+        Assert.Equal((30, 100), (tools.Monitors.Count, tools.Commands.Count));
+    }
+
+    [Fact]
+    public void Load_ForgetsHotkeysAndRecents_OfWhatWasRemoved()
+    {
+        // Kimlik komut satırının tamamını taşır; silinen komutun parolası dosyada kalmasın.
+        var s = new AppSettings();
+        s.Tools.Commands.Add(new QuickCommand { Name = "Kabuk", Target = "wt.exe" });
+        s.Apps.Add(new AppShortcut { Name = "Not", Target = "notepad" });
+        s.Tools.Hotkeys = new() { ["cmd:wt.exe|"] = "Ctrl+Alt+K", ["cmd:net.exe|use /user:a gizli"] = "Ctrl+Alt+Z", ["app:notepad"] = "Ctrl+Alt+N", ["palette"] = "" };
+        s.Tools.Recent = ["monitor:https://x/?key=gizli", "cmd:wt.exe|", "app:silinen", "pomodoro"];
+        Store.Save(s);
+
+        var tools = Store.Load().Tools;
+
+        Assert.Equal(["app:notepad", "cmd:wt.exe|", "palette"], tools.Hotkeys.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["cmd:wt.exe|", "pomodoro"], tools.Recent);
+    }
+
+    [Fact]
     public void Load_IslandHotkeyFromOldVersion_BecomesABinding()
     {
         Write("{ \"Island\": { \"Hotkey\": true } }");

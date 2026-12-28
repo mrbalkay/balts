@@ -8,7 +8,9 @@ using YuzerAda.App.Services;
 using YuzerAda.App.Themes;
 using YuzerAda.App.Tray;
 using YuzerAda.App.Widgets;
+using YuzerAda.Core.Commands;
 using YuzerAda.Core.Island;
+using YuzerAda.Core.Monitoring;
 using YuzerAda.Core.Settings;
 using YuzerAda.Core.Weather;
 
@@ -105,13 +107,17 @@ public partial class App : Application
         _watch.Alert += island.ShowAlert;
         _watch.Reminder += island.ShowMessage;
         // Sunucu düşünce de düzelince de ada haber verir; Rahatsız Etmeyin bunu susturmaz.
-        _servers.Event += e => island.ShowMessage(new IslandMessage("Sunucu izleme", e.Title, e.Detail));
+        _servers.Events += events =>
+        {
+            foreach (var (title, detail) in MonitorText.Announce(events)) island.ShowMessage(new IslandMessage("Sunucu izleme", title, detail));
+        };
         _servers.Start();
         _hotkeys = new GlobalHotkeys();
         _commands = new AppCommands(context, island, _monitors, _hotkeys, Save);
         if (_commands.ApplyHotkeys() is { Count: > 0 } taken)
             island.ShowMessage(new IslandMessage("Yüzer Ada", "Kısayol alınamadı", string.Join(", ", taken) + ": başka bir program kullanıyor"));
         _tray = new TrayMenu(settings, Save, widgets, _monitors, _notifications, island, _commands, _servers, _clipboard.Clear);
+        _commands.HotkeysChanged += _tray.RebuildWhenClosed;
         _ = media.StartAsync();
         _outlook.Start();
         _ = _notifications.StartAsync();
@@ -135,6 +141,7 @@ public partial class App : Application
     /// <summary>Adadan değişen ayar tepsi menüsüne de yansır.</summary>
     private void SaveFromIsland()
     {
+        if (_settings is not null) PaletteCatalog.Prune(_settings);
         Save();
         _tray?.RebuildWhenClosed();
         _commands?.ApplyHotkeys(); // Silinen komutun kısayolu boşta kalmasın, eklenenin kayıtlı kısayolu çalışsın.

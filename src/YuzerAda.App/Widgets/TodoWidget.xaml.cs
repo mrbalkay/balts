@@ -24,6 +24,7 @@ public partial class TodoWidget : UserControl
         {
             timer.Start();
             widgets.DataChanged += Render;
+            Render(); // Ada kapalıyken eklenen iş de görünsün.
         };
         Unloaded += (_, _) =>
         {

@@ -84,7 +84,7 @@
                 <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,4,6">
                     <Button Style="{StaticResource Chip}" Content="Ping" Tag="Ping" ToolTip="Yanıt veriyor mu, kaç ms'de?" Click="OnNetTool" />
                     <Button Style="{StaticResource Chip}" Content="DNS" Tag="Dns" ToolTip="Adı adrese, adresi ada çöz" Click="OnNetTool" />
-                    <Button Style="{StaticResource Chip}" Content="Port" Tag="Port" ToolTip="Portlar açık mı? Port yazılmazsa yaygın olanlar sınanır" Click="OnNetTool" />
+                    <Button Style="{StaticResource Chip}" Content="Port" Tag="Port" ToolTip="Portlar açık mı? Port yazılmazsa yaygın olanlar sınanır; en çok 64 port" Click="OnNetTool" />
                     <Button Style="{StaticResource Chip}" Content="Yol" Tag="Trace" ToolTip="Yol izleme (tracert)" Click="OnNetTool" />
                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="32" Margin="0" Content="&#xE909;"
                             ToolTip="Dış IP adresini göster (api.ipify.org'a sorulur)" AutomationProperties.Name="Dış IP" Click="OnExternalIp" />
@@ -101,8 +101,12 @@
                     <TextBox x:Name="Result" Style="{StaticResource Box}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                              FontFamily="Cascadia Mono, Consolas" FontSize="11.5" AutomationProperties.Name="Sonuç"
                              PreviewMouseDown="OnBoxPress" />
-                    <Button x:Name="CopyButton" Grid.Column="1" Style="{StaticResource GhostButton}" VerticalAlignment="Top" Content="&#xE8C8;"
-                            ToolTip="Kopyala" AutomationProperties.Name="Kopyala" Visibility="Collapsed" Click="OnCopyResult" />
+                    <StackPanel Grid.Column="1">
+                        <Button x:Name="StopButton" Style="{StaticResource GhostButton}" Content="&#xE71A;"
+                                ToolTip="Durdur" AutomationProperties.Name="Durdur" Visibility="Collapsed" Click="OnStopTool" />
+                        <Button x:Name="CopyButton" Style="{StaticResource GhostButton}" Content="&#xE8C8;"
+                                ToolTip="Kopyala" AutomationProperties.Name="Kopyala" Visibility="Collapsed" Click="OnCopyResult" />
+                    </StackPanel>
                 </Grid>
             </DockPanel>
 

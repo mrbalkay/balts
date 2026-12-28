@@ -145,17 +145,24 @@ public partial class PaletteWindow : Window
         var text = Query.Text;
         _input = PaletteParser.Parse(text);
         List<PaletteRow> rows = [];
-        if (_input is not PaletteInput.Search) rows.Add(new(TypedGlyph, PaletteParser.Describe(_input), "Enter ile çalıştır", "", null));
-        // Arama ham metinle yapılır: "dns önbelleğini" hem DNS sorgusudur hem de hazır komutun adıdır.
-        foreach (var item in PaletteSearch.Find(_items, text, _recent, MaxRows - rows.Count))
+        var typed = _input is not PaletteInput.Search;
+        foreach (var item in PaletteSearch.Find(_items, text, _recent, typed ? MaxRows - 1 : MaxRows))
             rows.Add(new(Glyph(item.Kind), item.Title, item.Subtitle, _hotkeyText(item.Id), item));
+        if (typed)
+        {
+            // "dns önb" hem bir DNS sorgusudur hem hazır komutun adının başıdır; adı yazılan komut öne geçer.
+            var named = _input is PaletteInput.Net && rows is [{ Item: { } first }, ..] && PaletteSearch.StartsTitle(first, text);
+            rows.Insert(named ? 1 : 0, new(TypedGlyph, PaletteParser.Describe(_input), "Enter ile çalıştır", "", null));
+        }
 
         _pressed = null;
         Results.ItemsSource = rows;
         Results.SelectedIndex = rows.Count > 0 ? 0 : -1;
         Results.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Empty.Visibility = rows.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-        Empty.Text = PaletteParser.Hint(text) is { Length: > 0 } hint ? hint : "Sonuç yok";
+        // Yazım ipucu ("port sunucu:80,443") sonuç varken de altta durur.
+        var hint = PaletteParser.Hint(text);
+        Empty.Visibility = rows.Count > 0 && hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        Empty.Text = hint.Length > 0 ? hint : "Sonuç yok";
         Hint.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -216,14 +223,22 @@ public partial class PaletteWindow : Window
         // "Not ekle…" yeni pencere açmaz; kutuya ön eki yazar ve devamını bekler.
         if (row.Item?.Id is "note" or "todo")
         {
-            Query.Text = row.Item.Id == "note" ? "not: " : "yap: ";
-            Query.CaretIndex = Query.Text.Length;
+            SetText(row.Item.Id == "note" ? "not: " : "yap: ");
             return;
         }
         var input = _input;
         Action run = row.Item is { } item ? () => _runItem(item) : () => _runInput(input);
         CloseOnce(restoreFocus: true);
         Dispatcher.BeginInvoke(run, DispatcherPriority.Background);
+    }
+
+    /// <summary>Kısayola yeniden basıldı: Esc gibi kapanır.</summary>
+    public void Dismiss() => CloseOnce(restoreFocus: true);
+
+    public void SetText(string text)
+    {
+        Query.Text = text;
+        Query.CaretIndex = text.Length;
     }
 
     /// <summary>Kapanırken Deactivated yeniden gelir; o sırada ikinci Close çağrısı hata fırlatır.</summary>

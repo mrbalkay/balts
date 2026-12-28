@@ -455,6 +455,16 @@ Shot "13c-ada-yazi"
 Check "ada içinde yazılabiliyor" ((Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json")) -match "adadan yazi")
 [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Away
 Check "Esc adayı kapatıyor" ((PillWidth) -lt 230)
+# Ada kapalıyken paletten eklenen not, adadaki eski metnin altında kaybolmamalı.
+Key 0x11, 0x12, 0x20; Start-Sleep 2
+[System.Windows.Forms.SendKeys]::SendWait("not: sonradan gelen{ENTER}"); Start-Sleep 2
+[Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1
+Tab 5; Start-Sleep 1; Click ($mid + 80) 150
+[System.Windows.Forms.SendKeys]::SendWait("ek "); Start-Sleep 2
+Shot "13c2-ada-palet-notu"
+$notes = Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json")
+Check "paletten gelen not adada yazınca kaybolmuyor" ($notes -match "sonradan gelen" -and $notes -match "ek ")
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Away
 [Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1
 Tab 5
 Drag ($mid - 150) 200 300 560
@@ -555,7 +565,7 @@ Check "ping sonucu yazıyor" ($v -match "4 gönderildi, 4 alındı, %0 kayıp")
 Ask "127.0.0.1:8765,59999"; PressButton "Port"; Start-Sleep 5; $v = Value "Sonuç"; Shot "17b-port"; Write-Host "port: $($v -replace "`r?`n", ' / ')"
 Check "açık ve kapalı kapı ayırt ediliyor" ($v -match "8765: açık" -and $v -match "59999: kapalı")
 Ask "localhost"; PressButton "DNS"; Start-Sleep 4; $v = Value "Sonuç"; Write-Host "dns: $($v -replace "`r?`n", ' / ')"
-Check "DNS sorgusu adres veriyor" ($v -match "127\.0\.0\.1|::1")
+Check "DNS sorgusu adres veriyor" ($v -match "^localhost" -and $v -match "127\.0\.0\.1|::1")
 Ask "127.0.0.1"; PressButton "Yol"; Start-Sleep 5; $v = Value "Sonuç"; Shot "17c-yol"; Write-Host "yol: $($v -replace "`r?`n", ' / ')"
 Check "yol izleme hedefe varıyor" ($v -match " 1  127\.0\.0\.1")
 PressButton "IP bilgim"; Start-Sleep 2; $v = Value "Sonuç"; Shot "17d-ip"
@@ -590,9 +600,17 @@ Check "paletten not ekleniyor" ((Saved).Notes -match "paletten gelen not" -and (
 Palette; [System.Windows.Forms.SendKeys]::SendWait("2 dk"); Start-Sleep 1; $t = Texts; Shot "19d-palet-sure"
 Check "palet süreyi tanıyor" ($t -match "Geri sayım başlat: 2 dk")
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 2; $t = Texts; Shot "19e-sayac"
-Check "paletten geri sayım başlıyor" ($t -match '(^|\|)0?1:5\d(\||$)')
+$a = [regex]::Match($t, '01:5\d').Value; Start-Sleep 2; $b = [regex]::Match((Texts), '01:5\d').Value
+Check "paletten geri sayım başlıyor" ($a -and $b -and $a -ne $b)
 Palette; [System.Windows.Forms.SendKeys]::SendWait("ping 127.0.0.1{ENTER}"); Start-Sleep 4; $v = Value "Sonuç"; Shot "19f-palet-ping"
 Check "paletten ping Araçlar sekmesinde çalışıyor" ($v -match "4 gönderildi, 4 alındı")
+Away; Start-Sleep 8
+# Uzun süren aracın sonucu, fare adada olmasa da okunacak kadar durmalı (192.0.2.1 belgelere ayrılmıştır, yanıt vermez).
+Palette; [System.Windows.Forms.SendKeys]::SendWait("ping 192.0.2.1{ENTER}"); Start-Sleep 12; $v = Value "Sonuç"; Shot "19g-palet-uzun-ping"; Write-Host "ping: $($v -replace "`r?`n", ' / ')"
+Check "uzun ping'in sonucu okunabiliyor" ((PillWidth) -gt 270 -and $v -match "gönderildi, 0 alındı")
+Palette; [System.Windows.Forms.SendKeys]::SendWait("dns onb"); Start-Sleep 1; $t = Texts; Shot "19h-palet-dns"
+Check "adı yazılan komut sorgunun önünde" ($t -match "DNS önbelleğini temizle.*DNS sorgusu: onb")
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1
 Away; Start-Sleep 8
 
 # Kısayol tuşları: kayıtlı kısayol sekmeyi açar; yenisi pencereden atanır ve hemen çalışır.

@@ -5,7 +5,7 @@ namespace YuzerAda.Core.Monitoring;
 /// <summary>Kullanıcının yazdığı satırı izleme listesine ekler: "adres" veya "Ad = adres".</summary>
 public static class MonitorTargets
 {
-    private const int Limit = 30;
+    internal const int Limit = 30;
 
     public static bool TryAdd(List<MonitorTarget> list, string? input, out string error)
     {
@@ -21,7 +21,7 @@ public static class MonitorTargets
 
         if (endpoint is null)
             error = "Adres anlaşılamadı. Örnek: 192.168.1.1, sunucu:3389, https://site.com";
-        else if (list.Any(t => string.Equals(t.Address, address, StringComparison.OrdinalIgnoreCase)))
+        else if (EndpointParser.Key(address) is var key && list.Any(t => EndpointParser.Key(t.Address) == key))
             error = "Bu adres zaten izleniyor.";
         else if (list.Count >= Limit)
             error = $"En çok {Limit} adres izlenebilir.";
