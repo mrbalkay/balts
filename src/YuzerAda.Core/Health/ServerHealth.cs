@@ -82,7 +82,7 @@ public static class HealthParser
     {
         bool Has(string part) => error.Contains(part, StringComparison.OrdinalIgnoreCase);
         return Has("80070005") || Has("AccessDenied") || Has("PermissionDenied") ? "Yetki yok: bu sunucuda yönetici olmalısın"
-            : Has("803380e4") || Has("8033809d") || Has("8009030e") || Has("80090311") ? "Kimlik doğrulanamadı: IP yerine etki alanındaki adını yaz"
+            : Has("803380e4") || Has("8033809d") || Has("8009030e") || Has("80090311") ? "Ad bulunamadı ya da etki alanında değil; IP yerine adını yaz"
             : Has("80338126") || Has("80338012") || Has("803380e5") ? "WinRM yanıt vermedi: sunucuda uzaktan yönetim kapalı olabilir"
             : "Okunamadı";
     }

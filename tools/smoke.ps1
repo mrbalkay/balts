@@ -976,8 +976,8 @@ Away; Start-Sleep 8 # "Kopyalandı" iletisi kapansın.
 
 # Sunucu sağlığı.
 Hover; Tab 6; PressButton "Sunucu sağlığı"; $t = WaitText 60 "$env:COMPUTERNAME\|[^|]*(%\d+|dolu)"; Start-Sleep 1; $t = Texts; Shot "44a-saglik"; Write-Host "sağlık: $([regex]::Match($t, 'Bu bilgisayar.{0,300}').Value)"
-Check "bu bilgisayarın diski okunuyor" ($t -match "Bu bilgisayar\|[^|]*\|?[^|]*%\d+")
-Check "sunucu WinRM ile okunuyor" ($t -match "$env:COMPUTERNAME\|[^|]*\|?[^|]*%\d+")
+Check "bu bilgisayarın diski okunuyor" ($t -match "C: %\d+ · Bellek %\d+\|Bu bilgisayar")
+Check "sunucu WinRM ile okunuyor" ($t -match "C: %\d+ · Bellek %\d+\|$env:COMPUTERNAME")
 Check "ulaşılamayan sunucu söyleniyor" ($t -match "yok-boyle-sunucu\|[^|%]+")
 PressButton "Bu bilgisayar"; $t = Texts; Shot "44b-ayrinti"; Check "tıklayınca diskler görünüyor" ($t -match "C:" -and $t -match "boş" -and $t -match "Bellek")
 
@@ -985,7 +985,7 @@ PressButton "Bu bilgisayar"; $t = Texts; Shot "44b-ayrinti"; Check "tıklayınca
 PressButton "Uzak bağlantılar"; PressButton "Eklenecek bağlantı"; Send "Muhasebe = 10.0.0.5{ENTER}"
 PressButton "Eklenecek tür: SSH"; PressButton "Eklenecek bağlantı"; Send "Web = deneme@127.0.0.1{ENTER}"; $t = Texts; Shot "45a-baglan"
 Check "RDP ve SSH bağlantıları ekleniyor" (@((Saved).Tools.Remotes).Count -eq 2 -and $t -match "Muhasebe" -and $t -match "deneme@127.0.0.1")
-PressButton "Web"; Start-Sleep 2; $ssh = @(Get-CimInstance Win32_Process -Filter "Name='ssh.exe' or Name='cmd.exe'" | Where-Object CommandLine -match "deneme@127.0.0.1"); Shot "45b-ssh"
+PressButton "Web  deneme@127.0.0.1"; Start-Sleep 2; $ssh = @(Get-CimInstance Win32_Process -Filter "Name='ssh.exe' or Name='cmd.exe'" | Where-Object CommandLine -match "deneme@127.0.0.1"); Shot "45b-ssh"
 Check "SSH komut penceresinde açılıyor" ($ssh.Count -ge 1); $ssh | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "muhasebe"; $t = Texts; Shot "45c-palet"; Check "bağlantı palette bulunuyor" ($t -match "Muhasebe"); Send "{ESC}"; Start-Sleep 1
 
