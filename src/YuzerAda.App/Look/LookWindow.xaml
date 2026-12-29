@@ -150,6 +150,7 @@
 
                 <TextBlock Style="{StaticResource Header}" Text="Ada" />
                 <StackPanel x:Name="Sliders" />
+                <CheckBox x:Name="MotionBox" Content="Akışkan hareket (iOS tarzı)" Margin="0,8,0,0" ToolTip="Kapalıyken ada yaylanmadan, hemen büyür ve küçülür" />
                 <TextBlock Style="{StaticResource Note}" Text="Kapalı adada saatin yanında görünsün:" Margin="0,8,0,2" />
                 <WrapPanel x:Name="CompactItems" />
 

@@ -20,16 +20,19 @@
 
         <Border x:Name="Pill" Width="72" Height="28" CornerRadius="14" Background="{DynamicResource IslandBack}" BorderBrush="{DynamicResource IslandEdge}" BorderThickness="1"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0" ClipToBounds="True" AllowDrop="True"
-                MouseEnter="OnMouseEnter" MouseLeftButtonUp="OnPillClick"
+                MouseEnter="OnMouseEnter" MouseLeave="OnMouseLeave" RenderTransformOrigin="0.5,0.5" MouseLeftButtonUp="OnPillClick"
                 PreviewMouseLeftButtonDown="OnPreviewPress" MouseLeftButtonDown="OnPress" PreviewMouseMove="OnPressMove"
                 PreviewMouseLeftButtonUp="OnRelease" LostMouseCapture="OnCaptureLost" SizeChanged="OnPillSizeChanged"
                 DragEnter="OnDragOver" DragOver="OnDragOver" Drop="OnDrop">
             <Border.RenderTransform>
-                <TranslateTransform x:Name="Slide" />
+                <TransformGroup>
+                    <ScaleTransform x:Name="Lift" />
+                    <TranslateTransform x:Name="Slide" />
+                </TransformGroup>
             </Border.RenderTransform>
             <Grid>
                 <!-- Genişliği içeriği kadardır; saat hep durur, yanına o an olan eklenir. -->
-                <StackPanel x:Name="Compact" Orientation="Horizontal" Margin="15,0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel x:Name="Compact" Orientation="Horizontal" Height="26" Margin="15,0" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <TextBlock x:Name="ClockText" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                     <StackPanel x:Name="MediaView" Orientation="Horizontal" Margin="10,0,0,0">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" Foreground="{DynamicResource IslandBreak}" Margin="0,0,6,0" />
@@ -67,14 +70,14 @@
                 </StackPanel>
 
                 <!-- Tek satır: gönderen, konu, uygulama. Genişliği içeriğe göre kodda belirlenir. -->
-                <DockPanel x:Name="MessageView" Height="40" HorizontalAlignment="Center" LastChildFill="True" Visibility="Collapsed" Cursor="Hand">
+                <DockPanel x:Name="MessageView" Height="40" HorizontalAlignment="Center" VerticalAlignment="Top" LastChildFill="True" Visibility="Collapsed" Cursor="Hand">
                     <TextBlock x:Name="MessageIcon" Style="{StaticResource Icon}" FontSize="17" Foreground="{DynamicResource IslandAccent}" Margin="0,0,12,0" />
                     <TextBlock x:Name="MessageApp" DockPanel.Dock="Right" MaxWidth="90" Opacity="0.55" FontSize="11" Margin="14,1,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="MessageTitle" MaxWidth="330" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="MessageText" Opacity="0.8" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
 
-                <Grid x:Name="Wide" Width="420" HorizontalAlignment="Center" Visibility="Collapsed">
+                <Grid x:Name="Wide" Width="420" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed">
                     <DockPanel Margin="18,12,18,16" LastChildFill="True">
                         <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,12" Background="Transparent" Cursor="SizeAll" ToolTip="Adayı taşımak için sürükle, görünümünü değiştirmek için sağ tıkla" ContextMenuOpening="OnStripMenuOpening">
                             <DockPanel.ContextMenu>
@@ -82,6 +85,12 @@
                                     <MenuItem Header="Görünümü düzenle…" Click="OnEditLook" />
                                 </ContextMenu>
                             </DockPanel.ContextMenu>
+                            <Grid>
+                                <Border x:Name="TabGlow" Width="32" Height="28" CornerRadius="14" HorizontalAlignment="Left" Background="{DynamicResource IslandSelected}">
+                                    <Border.RenderTransform>
+                                        <TranslateTransform x:Name="TabGlowSlide" />
+                                    </Border.RenderTransform>
+                                </Border>
                             <StackPanel x:Name="TabBar" Orientation="Horizontal">
                                 <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE80F;" ToolTip="Ana" AutomationProperties.Name="Ana sekmesi" Click="OnTab" />
                                 <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xEA8F;" ToolTip="Bildirimler" AutomationProperties.Name="Bildirimler sekmesi" Click="OnTab" />
@@ -91,6 +100,7 @@
                                 <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xECA5;" ToolTip="Widget'lar" AutomationProperties.Name="Widget'lar sekmesi" Click="OnTab" />
                                 <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE90F;" ToolTip="Araçlar" AutomationProperties.Name="Araçlar sekmesi" Click="OnTab" />
                             </StackPanel>
+                            </Grid>
                             <TextBlock x:Name="WideClock" DockPanel.Dock="Right" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                             <TextBlock x:Name="WideDate" DockPanel.Dock="Right" Opacity="0.7" FontSize="12" VerticalAlignment="Center" Margin="0,2,10,0" />
                         </DockPanel>

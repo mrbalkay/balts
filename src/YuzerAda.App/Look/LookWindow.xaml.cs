@@ -73,6 +73,8 @@ public partial class LookWindow : Window
         AddSlider("Zemin", 40, 100, 5, () => _look.IslandOpacity * 100, v => _look.IslandOpacity = v / 100, v => $"%{v:0}");
         AddSlider("Köşeler", 0, LookSettings.MaxCorners, 2, () => _look.Corners, v => _look.Corners = v, v => $"{v:0}");
 
+        OnToggle(MotionBox, v => _look.FluidMotion = v);
+        _checks.Add((MotionBox, () => _look.FluidMotion));
         AddCheck("Çalan şarkı", () => _look.ShowMedia, v => _look.ShowMedia = v);
         AddCheck("Okunmamış bildirim", () => _look.ShowUnread, v => _look.ShowUnread = v);
         AddCheck("Randevuya kalan", () => _look.ShowMeeting, v => _look.ShowMeeting = v);
