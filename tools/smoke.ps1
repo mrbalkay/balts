@@ -91,19 +91,25 @@ if ($Part -eq 8) {
 }
 if ($Part -eq 9) {
   # Active Directory yerine aynı arayüzü konuşan yerel bir dizin (AD LDS) kurulur; içinde bir kilitli, bir etkin hesap durur.
-  $settings.Tools = @{ EventAlerts = "Off"; DirectoryServer = "localhost:50000" }; $settings.Updates = @{ Check = $false }
+  $settings.Tools = @{ EventAlerts = "Off"; DirectoryServer = "localhost:3890" }; $settings.Updates = @{ Check = $false }
   Install-WindowsFeature ADLDS | Out-Null
   $answer = Join-Path $env:TEMP "adlds.txt"
-  @("[ADAMInstall]", "InstallType=Unique", "InstanceName=ada", "LocalLDAPPortToListenOn=50000", "LocalSSLPortToListenOn=50001", 'NewApplicationPartitionToCreate="CN=deneme,DC=local"',
+  @("[ADAMInstall]", "InstallType=Unique", "InstanceName=ada", "LocalLDAPPortToListenOn=3890", "LocalSSLPortToListenOn=3891", 'NewApplicationPartitionToCreate="CN=deneme,DC=local"',
     'DataFilesPath=C:\adlds\data', 'LogFilesPath=C:\adlds\data', 'ImportLDIFFiles="MS-User.LDF"') | Set-Content -Encoding ascii $answer
-  $setup = Start-Process "$env:windir\ADAM\adaminstall.exe" "/answer:$answer" -PassThru; if (-not $setup.WaitForExit(180000)) { Stop-Process -Id $setup.Id }
-  Write-Host "AD LDS kurulumu: $($setup.ExitCode)"; Get-Content "$env:windir\debug\adamsetup.log" -Tail 6 -ErrorAction SilentlyContinue
+  # Kapılar, Windows'un programlara rastgele dağıttığı aralığın (49152+) dışında olmalı.
+  foreach ($try in 1..2) {
+    Write-Host "3890 ve 3891 kapılarını tutan: $(@(Get-NetTCPConnection -LocalPort 3890, 3891 -ErrorAction SilentlyContinue).Count)"
+    $setup = Start-Process "$env:windir\ADAM\adaminstall.exe" "/answer:$answer" -PassThru; if (-not $setup.WaitForExit(180000)) { Stop-Process -Id $setup.Id }
+    Write-Host "AD LDS kurulumu: $($setup.ExitCode)"; if ($setup.ExitCode -eq 0) { break }
+    Get-Content "$env:windir\debug\adamsetup.log" -ErrorAction SilentlyContinue | Select-String "error|fail|in use|invalid|message" | Select-Object -Last 15 | ForEach-Object { Write-Host $_ }; Start-Sleep 10
+  }
+  if ($setup.ExitCode -ne 0) { throw "deneme dizini kurulamadı: $($setup.ExitCode)" }
   net accounts /lockoutthreshold:3 | Out-Null
   # Dizin nesneleri Windows PowerShell'de kurulur; [ADSI] orada sorunsuzdur.
   $prepare = Join-Path $env:TEMP "adlds.ps1"
   @'
 $ErrorActionPreference = "Stop"; $safe = [DirectoryServices.AuthenticationTypes]"Secure,Signing,Sealing,ServerBind"
-function Open($dn) { $e = New-Object DirectoryServices.DirectoryEntry "LDAP://localhost:50000/$dn"; $e.AuthenticationType = $safe; $e } # $null verilse PowerShell onu boş ada çevirir, anonim bağlanılır.
+function Open($dn) { $e = New-Object DirectoryServices.DirectoryEntry "LDAP://localhost:3890/$dn"; $e.AuthenticationType = $safe; $e } # $null verilse PowerShell onu boş ada çevirir, anonim bağlanılır.
 $name = [string](Open "RootDSE").Properties["dsServiceName"].Value; "hizmet: $name"
 $service = Open $name; $service.Properties["msDS-DefaultNamingContext"].Value = "CN=deneme,DC=local"; $service.CommitChanges()
 Restart-Service ADAM_ada; Start-Sleep 3; "varsayılan bölüm: $((Open "RootDSE").Properties["defaultNamingContext"].Value)"
@@ -121,7 +127,7 @@ foreach ($u in @("ayilmaz", "Ayşe Yılmaz", "Muhasebe"), @("mdemir", "Mehmet De
   $e = $root.Children.Add("CN=$($u[1])", "user"); $e.Properties["sAMAccountName"].Value = $u[0]; $e.Properties["displayName"].Value = $u[1]; $e.Properties["department"].Value = $u[2]
   $e.Properties["userPrincipalName"].Value = "$($u[0])@deneme.local"; $e.CommitChanges()
   $e.Properties["unicodePwd"].Value = [Text.Encoding]::Unicode.GetBytes('"Eski!Parola2026"'); $e.CommitChanges(); $e.Properties["msDS-UserAccountDisabled"].Value = $false; $e.CommitChanges() }
-foreach ($i in 1..5) { try { (New-Object DirectoryServices.DirectoryEntry "LDAP://localhost:50000/CN=deneme,DC=local", "CN=Ayşe Yılmaz,CN=deneme,DC=local", "yanlis$i", "ServerBind").RefreshCache() } catch { } }
+foreach ($i in 1..5) { try { (New-Object DirectoryServices.DirectoryEntry "LDAP://localhost:3890/CN=deneme,DC=local", "CN=Ayşe Yılmaz,CN=deneme,DC=local", "yanlis$i", "ServerBind").RefreshCache() } catch { } }
 $a = Open "CN=Ayşe Yılmaz,CN=deneme,DC=local"; $a.RefreshCache(@("lockoutTime", "msDS-User-Account-Control-Computed")); "kilit: $($a.Properties['lockoutTime'].Count), hesap: $($a.Properties['msDS-User-Account-Control-Computed'].Value)"
 '@ | Set-Content -Encoding utf8BOM $prepare
   powershell -NoProfile -ExecutionPolicy Bypass -File $prepare
@@ -1135,10 +1141,10 @@ PressButton "ayilmaz: kilidi açmayı onayla"; $t = WaitText 20 "kilit açıldı
 PressButton "Aranacak kullanıcı"; Send "mehmet{ENTER}"; $t = WaitText 20 "Mehmet Demir"; Shot "52d-arama"; Check "kullanıcı aranıp bulunuyor" ($t -match "Mehmet Demir" -and $t -match "Satış" -and $t -notmatch "Ayşe Yılmaz\|")
 PressButton "Parolayı sıfırla…"; Check "parola penceresi açılıyor" (WaitTitle 5 "Parolayı sıfırla"); Start-Sleep 1; Send "^a"; Send "Yeni{!}Parola2027"; Shot "52e-parola"
 PressButton "Parolayı değiştir"; $t = WaitText 15 "Parola değişti"; Shot "52f-degisti"; Check "parola değişince söyleniyor ve kopyalanabiliyor" ($t -match "Parola değişti. Kapatmadan önce kopyala" -and $t -match "Kopyala"); PressButton "Kapat"; Hover; Tab 6; $t = WaitText 15 "Mehmet Demir: parola değişti"; Start-Sleep 1; $t = Texts; Shot "52g-donus"; Check "ada parolanın değiştiğini yazıyor" ($t -match "Mehmet Demir: parola değişti")
-function Bind($password) { try { $e = [System.DirectoryServices.DirectoryEntry]::new("LDAP://localhost:50000/CN=deneme,DC=local", "CN=Mehmet Demir,CN=deneme,DC=local", $password, "ServerBind"); $e.RefreshCache(); "oldu" } catch { $_.Exception.InnerException.Message } }
+function Bind($password) { try { $e = [System.DirectoryServices.DirectoryEntry]::new("LDAP://localhost:3890/CN=deneme,DC=local", "CN=Mehmet Demir,CN=deneme,DC=local", $password, "ServerBind"); $e.RefreshCache(); "oldu" } catch { $_.Exception.InnerException.Message } }
 $old = Bind "Eski!Parola2026"; $new = Bind "Yeni!Parola2027"; Write-Host "eski parola: $old / yeni parola: $new"
 # İlk oturumda değiştirilecek parola da reddedilir ama nedeni başkadır; bu yüzden kayda bakılır.
-$look = powershell -NoProfile -Command "`$e = New-Object DirectoryServices.DirectoryEntry 'LDAP://localhost:50000/CN=Mehmet Demir,CN=deneme,DC=local'; `$s = New-Object DirectoryServices.DirectorySearcher `$e, '(objectClass=user)', @('pwdLastSet'); `$s.SearchScope = 'Base'; `$s.FindOne().Properties['pwdlastset'][0]"
+$look = powershell -NoProfile -Command "`$e = New-Object DirectoryServices.DirectoryEntry 'LDAP://localhost:3890/CN=Mehmet Demir,CN=deneme,DC=local'; `$s = New-Object DirectoryServices.DirectorySearcher `$e, '(objectClass=user)', @('pwdLastSet'); `$s.SearchScope = 'Base'; `$s.FindOne().Properties['pwdlastset'][0]"
 Write-Host "pwdLastSet: $look"; Check "ilk oturumda değiştirme işaretleniyor" ("$look" -eq "0" -and $t -match "ilk oturumda değiştirilecek")
 PressButton "Parolayı sıfırla…"; WaitTitle 5 "Parolayı sıfırla" | Out-Null; Start-Sleep 1; Send "^a"; Send "Son{!}Parola2028"; PressButton "Kullanıcı ilk oturumda parolasını değiştirsin"; PressButton "Parolayı değiştir"; WaitText 15 "Parola değişti" | Out-Null; PressButton "Kapat"; Start-Sleep 2
 $new = Bind "Son!Parola2028"; $old = Bind "Yeni!Parola2027"; Write-Host "yeni: $new, eski: $old"; Check "yeni parolayla oturum açılıyor, eskisiyle açılmıyor" ($new -eq "oldu" -and $old -ne "oldu")
