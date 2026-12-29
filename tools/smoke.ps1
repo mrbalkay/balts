@@ -92,7 +92,6 @@ if ($Part -eq 8) {
 if ($Part -eq 9) {
   # Active Directory yerine aynı arayüzü konuşan yerel bir dizin (AD LDS) kurulur; içinde bir kilitli, bir etkin hesap durur.
   $settings.Tools = @{ EventAlerts = "Off"; DirectoryServer = "localhost:50000" }; $settings.Updates = @{ Check = $false }
-  $ocr = Start-Job { powershell -NoProfile -Command "Get-WindowsCapability -Online -Name 'Language.OCR*tr-TR*' | Add-WindowsCapability -Online | Out-String; Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object State -eq Installed | ForEach-Object Name" }
   Install-WindowsFeature ADLDS | Out-Null
   $answer = Join-Path $env:TEMP "adlds.txt"
   @("[ADAMInstall]", "InstallType=Unique", "InstanceName=ada", "LocalLDAPPortToListenOn=50000", "LocalSSLPortToListenOn=50001", 'NewApplicationPartitionToCreate="CN=deneme,DC=local"',
@@ -104,8 +103,10 @@ if ($Part -eq 9) {
   $prepare = Join-Path $env:TEMP "adlds.ps1"
   @'
 $ErrorActionPreference = "Stop"; $safe = [DirectoryServices.AuthenticationTypes]"Secure,Signing,Sealing,ServerBind"
-function Open($dn) { New-Object DirectoryServices.DirectoryEntry "LDAP://localhost:50000/$dn", $null, $null, $safe }
-$service = Open ([string](Open "RootDSE").Properties["dsServiceName"].Value); $service.Properties["msDS-DefaultNamingContext"].Value = "CN=deneme,DC=local"; $service.CommitChanges()
+function Open($dn) { $e = New-Object DirectoryServices.DirectoryEntry "LDAP://localhost:50000/$dn"; $e.AuthenticationType = $safe; $e } # $null verilse PowerShell onu boş ada çevirir, anonim bağlanılır.
+$name = [string](Open "RootDSE").Properties["dsServiceName"].Value; "hizmet: $name"
+$service = Open $name; $service.Properties["msDS-DefaultNamingContext"].Value = "CN=deneme,DC=local"; $service.CommitChanges()
+Restart-Service ADAM_ada; Start-Sleep 3; "varsayılan bölüm: $((Open "RootDSE").Properties["defaultNamingContext"].Value)"
 $root = Open "CN=deneme,DC=local"
 foreach ($u in @("ayilmaz", "Ayşe Yılmaz", "Muhasebe"), @("mdemir", "Mehmet Demir", "Satış")) {
   $e = $root.Children.Add("CN=$($u[1])", "user"); $e.Properties["sAMAccountName"].Value = $u[0]; $e.Properties["displayName"].Value = $u[1]; $e.Properties["department"].Value = $u[2]
@@ -115,7 +116,12 @@ foreach ($i in 1..5) { try { (New-Object DirectoryServices.DirectoryEntry "LDAP:
 $a = Open "CN=Ayşe Yılmaz,CN=deneme,DC=local"; $a.RefreshCache(@("lockoutTime", "msDS-User-Account-Control-Computed")); "kilit: $($a.Properties['lockoutTime'].Count), hesap: $($a.Properties['msDS-User-Account-Control-Computed'].Value)"
 '@ | Set-Content -Encoding utf8BOM $prepare
   powershell -NoProfile -ExecutionPolicy Bypass -File $prepare
-  $ocrState = Receive-Job (Wait-Job $ocr -Timeout 240) 2>&1 | Out-String; Write-Host "metin tanıma dilleri: $ocrState"
+}
+if ($Part -eq 10) {
+  $settings.Updates = @{ Check = $false }
+  # Türkçe tanıma dili Windows Update'ten iner; inmezse kurulu dille denenir.
+  $ocr = Start-Job { powershell -NoProfile -Command "Get-WindowsCapability -Online -Name 'Language.OCR*tr-TR*' | Add-WindowsCapability -Online | Out-String; Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object State -eq Installed | ForEach-Object Name" }
+  $ocrState = Receive-Job (Wait-Job $ocr -Timeout 660) 2>&1 | Out-String; Write-Host "metin tanıma dilleri: $ocrState"
 }
 $settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
@@ -226,7 +232,7 @@ function QuietMode {
   powershell -NoProfile -Command '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "$([Windows.UI.Notifications.ToastNotificationManager]::GetDefault().NotificationMode)"'
 }
 Write-Host "bildirim kipi: $(QuietMode)"
-if ($Part -notin 3, 5, 6, 7, 8 -and (QuietMode) -ne "Unrestricted") {
+if ($Part -notin 3, 5, 6, 7, 8, 9, 10 -and (QuietMode) -ne "Unrestricted") {
   Toast "Sessiz bildirim" "Rahatsız Etmeyin açık"
   $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }
   Check "Rahatsız Etmeyin açıkken gösterilmiyor" ($h -lt 230)
@@ -1064,7 +1070,7 @@ Start-Sleep 5; Check "kurulum artıkları siliniyor" (-not (Test-Path "$home8\Yu
 Check "güncellemede ayarlar korunuyor" (@((Saved).Tools.Remotes).Count -eq 2)
 }
 
-elseif ($Part -eq 9) {
+elseif ($Part -in 9, 10) {
 # Beşinci paket: canlı etkinlikler, denetim merkezi, Active Directory, ekrandan metin.
 function Saved { Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json }
 function WaitText($seconds, $pattern) { foreach ($i in 1..$seconds) { $t = Texts; if ($t -match $pattern) { return $t }; Start-Sleep 1 }; $t }
@@ -1073,15 +1079,16 @@ function Titles { @([Smoke.Win]::Titles($p.Id)) }
 function WaitTitle($seconds, $pattern) { foreach ($i in 1..$seconds) { if ((Titles) -match $pattern) { return $true }; Start-Sleep 1 }; $false }
 function Palette($text) { Key 0x11, 0x12, 0x20; Start-Sleep 2; Send $text; Send "{ENTER}" }
 
+if ($Part -eq 9) {
 # Mikrofonu kullanan bir program varmış gibi Windows'un kaydı yazılır.
 Away; $before = PillWidth
 $mic = "HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged\C:#deneme#zoom.exe"
-New-Item $mic -Force | Out-Null; Set-ItemProperty $mic LastUsedTimeStop 0 -Type QWord; Set-ItemProperty $mic LastUsedTimeStart 134000000000000000 -Type QWord
-Start-Sleep 3; $with = PillWidth; Shot "50a-mikrofon-noktasi"; Write-Host "ada: $before, mikrofon kullanılırken $with"
+New-Item $mic -Force | Out-Null; Set-ItemProperty $mic LastUsedTimeStop 0 -Type QWord; Set-ItemProperty $mic LastUsedTimeStart ([DateTime]::UtcNow.ToFileTimeUtc()) -Type QWord
+Start-Sleep 3; $with = PillWidth; Shot "50a-mikrofon-noktasi"; Write-Host "ada: $before, mikrofon kullanılırken $with"; Check "mikrofon kullanılırken adada nokta yanıyor" ($with -gt $before)
 Hover; Tab 7; Start-Sleep 2; $t = Texts; Shot "50b-denetim"
 Check "denetim merkezi açılıyor" ($t -match "Mikrofon" -and $t -match "Ses" -and $t -match "arlaklı")
 Check "mikrofonu kullanan yazıyor" ($t -match "Mikrofon: Zoom")
-Set-ItemProperty $mic LastUsedTimeStop 134000000100000000 -Type QWord; Start-Sleep 2
+Set-ItemProperty $mic LastUsedTimeStop ([DateTime]::UtcNow.ToFileTimeUtc()) -Type QWord; Start-Sleep 2
 Check "kullanım bitince yazı değişiyor" ((Texts) -match "kullanılmıyor"); Away; Start-Sleep 1
 Key 0x11, 0x12, 0x78; Start-Sleep -Milliseconds 700; $t = Texts; Shot "50c-mikrofon-tusu"; Check "mikrofon tuşu yanıt veriyor" ($t -match "Mikrofon (yok|kapalı|açık)"); Start-Sleep 3
 
@@ -1094,10 +1101,9 @@ $c.DisplayUpdater.Type = "Music"; $c.DisplayUpdater.MusicProperties.Title = "Den
 '@ | Set-Content -Encoding utf8BOM $player
 $playing = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $player
 $t = WaitText 20 "Deneme Şarkısı"; Shot "51a-sarki"; Check "deney geçerli: şarkı adada" ($t -match "Deneme Şarkısı")
-Palette "Geri sayım: 5 dk"; Start-Sleep 2; Away; $t = Texts; Shot "51b-iki-etkinlik"; $x = PillWidth
+Palette "Geri sayım: 5 dk"; Start-Sleep 2; Away; $t = Texts; Shot "51b-iki-etkinlik"
 Check "geri sayım ve şarkı yan yana duruyor" ($t -match "\|0?[45]:\d\d" -and $t -notmatch "\|Deneme Şarkısı")
-$b = 0; foreach ($i in 0..200) { $c = Pixel ($mid + $i) 20; if ($c -ne "#000000" -and -not $b) { $b = $i } }; Write-Host "adanın sağ kenarı: $b"
-Click ($mid + $b + 6 + 14) 20; Away; $t = Texts; Shot "51c-yer-degisti"
+$b = 0; foreach ($i in 0..200) { if ((Pixel ($mid + $i) 20) -eq "#000000") { $b = $i } }; Write-Host "kabarcığın sağ kenarı: $b"; Click ($mid + $b - 12) 20; Away; $t = Texts; Shot "51c-yer-degisti"
 Check "kabarcığa tıklayınca yer değiştiriyorlar" ($t -match "\|Deneme Şarkısı" -and $t -match "\|[45]\|")
 Stop-Process -Id $playing.Id; Start-Sleep 3; $t = Texts; Shot "51d-sarki-bitti"; Check "şarkı bitince geri sayım adaya dönüyor" ($t -match "\|0?[45]:\d\d"); Palette "geri sayımı iptal"; Away
 
@@ -1119,16 +1125,19 @@ PressButton "Parolayı sıfırla…"; WaitTitle 5 "Parolayı sıfırla" | Out-Nu
 $new = Bind "Son!Parola2028"; $old = Bind "Yeni!Parola2027"; Write-Host "yeni: $new, eski: $old"; Check "yeni parolayla oturum açılıyor, eskisiyle açılmıyor" ($new -eq "oldu" -and $old -ne "oldu")
 Check "parola ayarlara ve günlüğe yazılmıyor" (-not (Get-ChildItem $data -Recurse -File | Select-String -SimpleMatch "Parola2028", "Parola2027"))
 Away; Start-Sleep 2
-
+}
+else {
 # Ekrandan metin.
-$form = Start-Process powershell -PassThru -ArgumentList "-NoProfile", "-WindowStyle", "Hidden", "-Command", "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.StartPosition = 'Manual'; `$f.Left = 300; `$f.Top = 420; `$f.Width = 460; `$f.Height = 200; `$f.TopMost = `$true; `$l = New-Object Windows.Forms.Label; `$l.Text = 'Fatura toplami 1250 TL' + [char]10 + 'Ikinci satir'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font 'Segoe UI', 16; `$l.Left = 20; `$l.Top = 20; `$f.Controls.Add(`$l); [void]`$f.ShowDialog()"
+$form = Start-Process powershell -PassThru -ArgumentList "-NoProfile", "-WindowStyle", "Hidden", "-Command", "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.StartPosition = 'Manual'; `$f.Left = 300; `$f.Top = 420; `$f.Width = 460; `$f.Height = 200; `$f.TopMost = `$true; `$l = New-Object Windows.Forms.Label; `$l.Text = 'Fatura toplam' + [char]0x131 + ' 1250 TL' + [char]10 + 'Ikinci satir'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font 'Segoe UI', 16; `$l.Left = 20; `$l.Top = 20; `$f.Controls.Add(`$l); [void]`$f.ShowDialog()"
 Start-Sleep 4; [System.Windows.Forms.Clipboard]::Clear(); Palette "ekrandan metin"; $open = WaitTitle 5 "bölge seç"
 [Smoke.Win]::SetCursorPos(310, 455) | Out-Null; Start-Sleep -Milliseconds 300; [Smoke.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); foreach ($i in 1..8) { [Smoke.Win]::SetCursorPos(310 + 54 * $i, 455 + 18 * $i) | Out-Null; Start-Sleep -Milliseconds 40 }; [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 Start-Sleep 4; $copied = [System.Windows.Forms.Clipboard]::GetText(); $t = Texts; Shot "53a-metin"; Write-Host "okunan: $($copied -replace "`r?`n", ' / ')"
 Check "metin için bölge seçiliyor" $open
-if ($ocrState -match "Language.OCR") { Check "ekrandaki yazı panoya kopyalanıyor" ($copied -match "Fatura" -and $copied -match "1250" -and $copied -match "satir|satır"); Check "kopyalandığı adada yazıyor" ($t -match "Metin kopyalandı") }
+if ($ocrState -match "Language.OCR") { Check "ekrandaki yazı panoya kopyalanıyor" ($copied -match "Fatura" -and $copied -match "1250" -and $copied -match "satir|satır"); Check "kopyalandığı adada yazıyor" ($t -match "Metin kopyalandı")
+  if ($ocrState -match "tr-TR") { Check "Türkçe harf doğru okunuyor" ($copied -cmatch "toplamı") } }
 else { Check "tanıma dili yoksa ada söylüyor" ($t -match "Metin tanıma dili kurulu değil") }
 Stop-Process -Id $form.Id -ErrorAction SilentlyContinue
+}
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

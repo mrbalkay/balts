@@ -11,7 +11,7 @@ namespace YuzerAda.App.Island;
 public partial class ShotsView : UserControl
 {
     private static readonly (string Id, string Name)[] Kinds =
-        [("shot:region", "Bölge ya da pencere seç"), ("shot:window", "Etkin pencere"), ("shot:screen", "Tam ekran"), ("shot:last", "Son bölge"), ("shot:all", "Bütün ekranlar"), ("shot:text", "Metin kopyala")];
+        [("shot:region", "Bölge ya da pencere seç"), ("shot:text", "Metin kopyala"), ("shot:window", "Etkin pencere"), ("shot:screen", "Tam ekran"), ("shot:last", "Son bölge"), ("shot:all", "Bütün ekranlar")];
 
     private static readonly (ShotTarget Target, string Name)[] TargetNames =
         [(ShotTarget.Editor, "Düzenleyici"), (ShotTarget.Clipboard, "Kopyala"), (ShotTarget.File, "Kaydet"), (ShotTarget.ClipboardAndFile, "Kopyala + kaydet")];
