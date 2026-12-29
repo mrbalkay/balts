@@ -663,7 +663,7 @@ public partial class IslandWindow : Window
             Grab();
         }
         e.Handled = true;
-        if (NativeMethods.GetCursorPos(out var at)) _trail.Add(at.X, at.Y, Now);
+        if (NativeMethods.GetCursorPos(out var at)) _trail.Add(at.X, at.Y, e.Timestamp);
         FollowPointer();
     }
 
@@ -693,7 +693,7 @@ public partial class IslandWindow : Window
             return;
         }
         e.Handled = true; // Taşımak, mesaja tıklamak sayılmasın.
-        _released = true;
+        (_released, _releasedAt) = (true, e.Timestamp);
         Pill.ReleaseMouseCapture();
     }
 

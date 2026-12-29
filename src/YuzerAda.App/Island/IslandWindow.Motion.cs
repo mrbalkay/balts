@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -55,6 +54,7 @@ public partial class IslandWindow
     private bool _enteredInFlight;
     private bool _byKeyboard;
     private bool _released;
+    private int _releasedAt;
     private bool _caught;
     private int _unreadSeen, _downSeen;
 
@@ -246,8 +246,6 @@ public partial class IslandWindow
         }
     }
 
-    private static double Now => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
-
     /// <summary>Ada tutulduğu yerden farenin altına kayarak küçülür; bir anda sıçramaz.</summary>
     private void Grab()
     {
@@ -268,7 +266,7 @@ public partial class IslandWindow
     private void Throw()
     {
         if (!IsFluid || !_released || _monitor is not { } m) return;
-        var (vx, vy) = _trail.Velocity(Now);
+        var (vx, vy) = _trail.Velocity(_releasedAt);
         (vx, vy) = (vx / Unit(m), vy / Unit(m));
         var thrown = Momentum.IsThrow(vx, vy);
         // Ada henüz farenin altına varmadıysa yolu tamamlar; varış farenin yerinden hesaplanır.

@@ -1,11 +1,13 @@
 namespace YuzerAda.Core.Motion;
 
-/// <summary>Sürüklemenin son anları; bırakma hızı buradan bulunur. Zamanlar milisaniyedir.</summary>
+/// <summary>Sürüklemenin son anları; bırakma hızı buradan bulunur. Zamanlar milisaniyedir ve olayın olduğu andır, işlendiği an değil.</summary>
 public sealed class PointerTrail
 {
     /// <summary>Fare bu kadar durduysa bırakılınca savrulmaz.</summary>
     public const double RestMs = 60;
     private const double WindowMs = 50; // Uzun ortalama, son andaki yön değişimini gizler.
+
+    private const double GapMs = 120; // Meşgul bilgisayarda hareketler tek olayda birleşir; araları bu kadar açılabilir.
 
     private readonly List<(double X, double Y, double At)> _points = [];
 
@@ -13,7 +15,10 @@ public sealed class PointerTrail
 
     public void Add(double x, double y, double at)
     {
-        _points.RemoveAll(p => at - p.At > WindowMs);
+        if (_points.Count > 0 && _points[^1].X == x && _points[^1].Y == y) return; // Fare yerinde; durduğu an değişmesin.
+        // Pencerenin hemen dışındaki son nokta kalır; yoksa seyrek gelen olaylarda hız hiç bulunamaz.
+        while (_points.Count > 1 && at - _points[1].At > WindowMs) _points.RemoveAt(0);
+        if (_points.Count > 0 && at - _points[^1].At > GapMs) _points.Clear();
         _points.Add((x, y, at));
     }
 

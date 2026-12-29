@@ -113,6 +113,33 @@ public class PointerTrailTests
     }
 
     [Fact]
+    public void BusyComputer_MergedMoves_StillHaveSpeed()
+    {
+        var trail = new PointerTrail();
+        trail.Add(0, 0, 0);
+        trail.Add(80, 0, 80); // Aradaki hareketler tek olayda birleşti.
+        Assert.Equal(1000, trail.Velocity(90).X, 3);
+    }
+
+    [Fact]
+    public void RepeatedEventsAtTheSamePlace_CountAsRest()
+    {
+        var trail = new PointerTrail();
+        for (var i = 0; i <= 10; i++) trail.Add(i * 10, 0, i * 10);
+        for (var i = 1; i <= 7; i++) trail.Add(100, 0, 100 + i * 10); // Pencere kayınca Windows aynı yeri yeniden bildirir.
+        Assert.Equal((0, 0), trail.Velocity(171));
+    }
+
+    [Fact]
+    public void MoveAfterALongPause_ForgetsThePause()
+    {
+        var trail = new PointerTrail();
+        trail.Add(0, 0, 0);
+        trail.Add(300, 0, 1000);
+        Assert.Equal((0, 0), trail.Velocity(1001));
+    }
+
+    [Fact]
     public void OneSample_OrClearedTrail_HasNoSpeed()
     {
         var trail = new PointerTrail();

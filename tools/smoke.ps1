@@ -564,10 +564,12 @@ Start-Sleep 2; Shot "16a-yarida"; Check "yarıda dönen ada kapalı ve okunur ka
 Hover; Start-Sleep 1; Shot "16b-acik"; Check "yarıda dönen ada yeniden tam açılıyor" ((PillWidth) -gt 280 -and (Texts) -match "Ana sekmesi"); Away; Start-Sleep 2
 $cpu = (Get-Process -Id $p.Id).TotalProcessorTime; Start-Sleep 5; $cpu = ((Get-Process -Id $p.Id).TotalProcessorTime - $cpu).TotalMilliseconds; Write-Host "dururken işlemci: $cpu ms / 5 sn"
 Check "duran ada işlemciyi yormuyor" ($cpu -lt 750)
-Drag $mid 20 400 300; foreach ($i in 1..8) { [Smoke.Win]::SetCursorPos(400 + $i * 14, 300) | Out-Null; Start-Sleep -Milliseconds 10 }; [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-Start-Sleep -Milliseconds 120; Shot "16c-ucus"; Start-Sleep 1; Shot "16d-konus"; $i3 = Place; $x3 = $i3.X * $screen.Width; Write-Host "savrulan ada: 512 yerine $x3"
-Check "savrulan ada elden ileri konuyor" ($x3 -gt 540 -and (IsBlack ([int]$x3) 292)); Away
-[Smoke.Win]::SetCursorPos([int]$x3, 300) | Out-Null; Start-Sleep 1; Drag ([int]$x3) 300 $mid 20; Drop; Away
+$landings = @(); foreach ($n in 1..3) {
+  Drag $mid 20 400 300; foreach ($i in 1..8) { [Smoke.Win]::SetCursorPos(400 + $i * 14, 300) | Out-Null; Start-Sleep -Milliseconds 10 }; [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 120; Shot "16c-ucus$n"; Start-Sleep 1; Shot "16d-konus$n"; $x3 = [int]((Place).X * $screen.Width); $landings += if (IsBlack $x3 292) { $x3 } else { 0 }
+  Away; [Smoke.Win]::SetCursorPos($x3, 300) | Out-Null; Start-Sleep 1; Drag $x3 300 $mid 20; Drop; Away }
+Write-Host "savrulan ada: 512 yerine $($landings -join ', ')"
+Check "savrulan ada elden ileri konuyor" (@($landings | Where-Object { $_ -gt 540 }).Count -eq 3)
 Check "ada yerine geri taşınıyor" ((Place).X -eq 0.5 -and (Place).Y -eq 0)
 
 # İzin kapalıyken Outlook bağlı olsa da diğer programlar için izin istenmeli; verilince haber vermeli.
