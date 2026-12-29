@@ -186,7 +186,9 @@ public partial class IslandWindow : Window
     private void PlacePill(Pace? pace)
     {
         if (_monitor is not { } m) return;
-        var (window, pill) = (WindowBox(m), PillBox(m, _size));
+        // Taşınırken boyu da değişiyorsa kenara o anki boyuyla dayanır; son boyuna göre yer değiştirip sıçramaz.
+        var size = pace is null && (_inFlight || _isMoving) ? new Size(Pill.Width, Pill.Height) : _size;
+        var (window, pill) = (WindowBox(m), PillBox(m, size));
         var atTop = pill.Y <= IslandPlacement.Gap;
         var x = pill.CenterX - window.X - WindowSize.Width / 2;
         var y = _isTucked && atTop ? HiddenOffset : pill.Y - window.Y - IslandPlacement.Gap;
@@ -485,7 +487,7 @@ public partial class IslandWindow : Window
             if (i == index) _tabButtons[i].Background = Brushes.Transparent;
             else _tabButtons[i].SetResourceReference(BackgroundProperty, "IslandFill");
         }
-        MoveGlow(animate: _isWide);
+        MoveGlow(animate: _isWide && !_byKeyboard);
     }
 
     private void SetWide(bool wide)
@@ -494,7 +496,11 @@ public partial class IslandWindow : Window
         _isWide = wide;
         // Yeni bildirim varken açılınca doğrudan bildirimler görünsün; yoksa ilk sekmeyle başla.
         // "Süre doldu" yalnızca Ana sekmede yazar.
-        if (wide) SelectTab(_ctx.Notifications.UnreadCount > 0 && IsShown(NotificationsIndex) ? NotificationsIndex : _state.IsTimerFinished ? 0 : FirstTab);
+        if (wide)
+        {
+            SelectTab(_ctx.Notifications.UnreadCount > 0 && IsShown(NotificationsIndex) ? NotificationsIndex : _state.IsTimerFinished ? 0 : FirstTab);
+            MoveGlow(animate: false); // İşaret, açılan adada baştan yerinde dursun.
+        }
         else StopTyping();
         UpdateShape();
     }
@@ -634,6 +640,7 @@ public partial class IslandWindow : Window
     /// </summary>
     private void OnPreviewPress(object sender, MouseButtonEventArgs e)
     {
+        _caught = _inFlight && !_isWide;
         Catch();
         if (_isMessage) Go(_lift, 0.97, Pressing); // Basıldığı an belli olsun.
         var at = e.GetPosition(Pill);
@@ -677,7 +684,14 @@ public partial class IslandWindow : Window
     {
         _pressedAt = null;
         Go(_lift, 1, Pressing);
-        if (!_isMoving) return;
+        if (!_isMoving)
+        {
+            if (!_caught) return;
+            _caught = false;
+            e.Handled = true; // Havada tutmak, mesaja tıklamak sayılmasın.
+            if (!_isMessage) OpenByPointer();
+            return;
+        }
         e.Handled = true; // Taşımak, mesaja tıklamak sayılmasın.
         _released = true;
         Pill.ReleaseMouseCapture();
@@ -696,6 +710,7 @@ public partial class IslandWindow : Window
         _pressedAt = null;
         Go(_lift, 1, Flying);
         Throw();
+        if (!_inFlight) PlacePill(Resizing);
         _ctx.Save();
         Refresh();
     }
@@ -731,8 +746,10 @@ public partial class IslandWindow : Window
         e.Handled = true;
         if (!files) return;
         _lastDragOver = Environment.TickCount64;
+        var opened = !_isWide;
         SetWide(true);
         if (!stays) SelectTab(target);
+        if (opened) MoveGlow(animate: false);
         Refresh();
     }
 

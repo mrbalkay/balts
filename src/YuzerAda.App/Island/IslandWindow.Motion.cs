@@ -55,6 +55,7 @@ public partial class IslandWindow
     private bool _enteredInFlight;
     private bool _byKeyboard;
     private bool _released;
+    private bool _caught;
     private int _unreadSeen, _downSeen;
 
     private void InitializeMotion()
@@ -91,8 +92,8 @@ public partial class IslandWindow
 
     private void PulseOnce(Spring spring)
     {
-        if (!IsFluid) return;
-        spring.Kick(PulseSpeed, Pulse.Damping, Pulse.Response);
+        if (!IsFluid || spring.Value > 1.1) return; // Art arda gelen bildirimler rozeti şişirmesin.
+        spring.Kick(Math.Max(0, PulseSpeed - spring.Velocity), Pulse.Damping, Pulse.Response);
         Run();
     }
 
@@ -127,7 +128,9 @@ public partial class IslandWindow
         Pill.Width = Math.Max(CompactHeight, _width.Value);
         Pill.Height = Math.Max(CompactHeight, _height.Value);
         (Slide.X, Slide.Y) = (_slideX.Value, _slideY.Value);
-        Lift.ScaleX = Lift.ScaleY = _lift.Value;
+        // Taşınırken ada büyür; basılınca yalnızca içi küçülür, kenarından tıklanan ada farenin altından çekilmez.
+        Lift.ScaleX = Lift.ScaleY = Math.Max(1, _lift.Value);
+        Press.ScaleX = Press.ScaleY = Math.Min(1, _lift.Value);
         TabGlowSlide.X = _glow.Value;
         _badgeScale.ScaleX = _badgeScale.ScaleY = _badgePulse.Value;
         _downScale.ScaleX = _downScale.ScaleY = _downPulse.Value;
@@ -137,7 +140,7 @@ public partial class IslandWindow
     /// <summary>Pencere gizlenmeden önce her şey son hâline gelir; gizli pencerede hareket ilerlemez.</summary>
     private void FinishMotion()
     {
-        StopFlight();
+        Reposition(); // Uçuyorsa konacağı yere geçer.
         foreach (var spring in _springs) spring.Snap(spring.Target);
         ApplyMotion();
         foreach (var view in new FrameworkElement[] { Compact, MessageView, Wide }) SetView(view, view == _view);
@@ -249,7 +252,7 @@ public partial class IslandWindow
     private void Grab()
     {
         _trail.Clear();
-        _released = false;
+        _released = _caught = false;
         _grabX.Snap(0);
         _grabY.Snap(0);
         Go(_lift, 1.04, Resizing);
@@ -267,23 +270,30 @@ public partial class IslandWindow
         if (!IsFluid || !_released || _monitor is not { } m) return;
         var (vx, vy) = _trail.Velocity(Now);
         (vx, vy) = (vx / Unit(m), vy / Unit(m));
-        if (!Momentum.IsThrow(vx, vy)) return;
+        var thrown = Momentum.IsThrow(vx, vy);
+        // Ada henüz farenin altına varmadıysa yolu tamamlar; varış farenin yerinden hesaplanır.
+        if (!thrown && _grabX.IsSettled && _grabY.IsSettled) return;
+        if (!thrown) (vx, vy) = (0, 0);
+        var (behindX, behindY) = (_grabX.Value, _grabY.Value);
+        var pace = thrown ? Flying : Resizing;
         var (area, island, from) = (Area(m), _ctx.Settings.Island, PillBox(m, _size));
-        (island.X, island.Y) = IslandPlacement.FromDrop(from.CenterX + Momentum.Travel(vx), from.Y + Momentum.Travel(vy), area);
+        (island.X, island.Y) = IslandPlacement.FromDrop(from.CenterX - behindX + Momentum.Travel(vx), from.Y - behindY + Momentum.Travel(vy), area);
         var to = PillBox(m, _size);
         _flightX.Snap(from.CenterX);
         _flightY.Snap(from.Y);
-        _flightX.To(to.CenterX, Flying.Damping, Flying.Response);
-        _flightY.To(to.Y, Flying.Damping, Flying.Response);
-        _flightX.Kick(vx, Flying.Damping, Flying.Response);
-        _flightY.Kick(vy, Flying.Damping, Flying.Response);
+        _flightX.To(to.CenterX, pace.Damping, pace.Response);
+        _flightY.To(to.Y, pace.Damping, pace.Response);
+        _flightX.Kick(vx + _grabX.Velocity, pace.Damping, pace.Response);
+        _flightY.Kick(vy + _grabY.Velocity, pace.Damping, pace.Response);
+        _grabX.Snap(0);
+        _grabY.Snap(0);
         (_inFlight, _enteredInFlight) = (true, false);
         Run();
     }
 
     private void Fly()
     {
-        var landed = _flightX.IsSettled && _flightY.IsSettled;
+        var landed = _flightX.IsSettled && _flightY.IsSettled && _width.IsSettled && _height.IsSettled;
         if (landed) _inFlight = false; // Son kare, ayarlarda saklanan kesin yere koyar.
         PlaceWindow();
         if (landed && _enteredInFlight && Pill.IsMouseOver) OpenByPointer();

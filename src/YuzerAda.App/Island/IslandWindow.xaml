@@ -30,7 +30,10 @@
                     <TranslateTransform x:Name="Slide" />
                 </TransformGroup>
             </Border.RenderTransform>
-            <Grid>
+            <Grid RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="Press" />
+                </Grid.RenderTransform>
                 <!-- Genişliği içeriği kadardır; saat hep durur, yanına o an olan eklenir. -->
                 <StackPanel x:Name="Compact" Orientation="Horizontal" Height="26" Margin="15,0" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <TextBlock x:Name="ClockText" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
