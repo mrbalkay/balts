@@ -1072,11 +1072,11 @@ Check "açık sunucu %100" ($t -match "%100" -and $t -match "Kayıtlı kesinti y
 # Ayar yedeği: yedek alınır, ayar değişir, geri yüklenir; uygulama kendini yeniden açar.
 $backup = "C:\ada-yedek.json" # TEMP yolundaki ~ SendKeys için Enter demektir.
 Remove-Item $backup -ErrorAction SilentlyContinue
-Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "ayarları yedekle"; Send "{ENTER}"; Start-Sleep 2; Send $backup; Shot "47a-yedek"; Send "{ENTER}"; Start-Sleep 2
+Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "ayarları yedekle"; Send "{ENTER}"; Check "yedek penceresi açılıyor" (WaitTitle 20 "^Ayarları yedekle$"); Start-Sleep 2; Send $backup; Shot "47a-yedek"; Send "{ENTER}"; foreach ($i in 1..10) { Start-Sleep 1; if (Test-Path $backup) { break } }; Start-Sleep 1
 Check "ayarlar dosyaya yedekleniyor" ((Test-Path $backup) -and (Get-Content -Raw $backup) -match "Muhasebe")
 Hover; Tab 6; PressButton "Uzak bağlantılar"; PressButton "Bağlantıyı kaldır: Muhasebe"; Away
 Check "deney geçerli: bağlantı silindi" (@((Saved).Tools.Remotes).Count -eq 1)
-Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "yedekten"; Send "{ENTER}"; Start-Sleep 2; Send $backup; Send "{ENTER}"; Start-Sleep 2; Shot "47b-geri"; Send "{LEFT}{ENTER}"; Start-Sleep 12
+Key 0x11, 0x12, 0x20; Start-Sleep 2; Send "yedekten"; Send "{ENTER}"; Check "yedek seçme penceresi açılıyor" (WaitTitle 20 "^Ayar yedeğini seç$"); Start-Sleep 2; Send $backup; Send "{ENTER}"; Start-Sleep 2; Shot "47b-geri"; Send "{LEFT}{ENTER}"; Start-Sleep 12
 $again = @(Get-Process YuzerAda -ErrorAction SilentlyContinue); Write-Host "süreç: $($again.Id)"
 Check "geri yükleyince uygulama yeniden açılıyor" ($again.Count -eq 1 -and $again[0].Id -ne $p.Id)
 if ($again.Count) { $script:p = $again[0] }
@@ -1147,7 +1147,8 @@ $old = Bind "Eski!Parola2026"; $new = Bind "Yeni!Parola2027"; Write-Host "eski p
 $look = powershell -NoProfile -Command "`$e = New-Object DirectoryServices.DirectoryEntry 'LDAP://localhost:3890/CN=Mehmet Demir,CN=deneme,DC=local'; `$s = New-Object DirectoryServices.DirectorySearcher `$e, '(objectClass=user)', @('pwdLastSet'); `$s.SearchScope = 'Base'; `$s.FindOne().Properties['pwdlastset'][0]"
 Write-Host "pwdLastSet: $look"; Check "ilk oturumda değiştirme işaretleniyor" ("$look" -eq "0" -and $t -match "ilk oturumda değiştirilecek")
 PressButton "Parolayı sıfırla…"; WaitTitle 5 "Parolayı sıfırla" | Out-Null; Start-Sleep 1; Send "^a"; Send "Son{!}Parola2028"; PressButton "Kullanıcı ilk oturumda parolasını değiştirsin"; PressButton "Parolayı değiştir"; WaitText 15 "Parola değişti" | Out-Null; PressButton "Kapat"; Start-Sleep 2
-$new = Bind "Son!Parola2028"; $old = Bind "Yeni!Parola2027"; Write-Host "yeni: $new, eski: $old"; Check "yeni parolayla oturum açılıyor, eskisiyle açılmıyor" ($new -eq "oldu" -and $old -ne "oldu")
+$new = Bind "Son!Parola2028"; $old = Bind "Yeni!Parola2027"; Write-Host "yeni: $new, eski: $old"; # Server 2025, doğru parolayı da şifresiz bağlantıda kabul etmez ama yanlış paroladan ayrı yanıt verir.
+Check "yeni parola geçerli, eskisi değil" ($new -match "^oldu$|more secure authentication" -and $old -match "password is incorrect")
 Check "parola ayarlara ve günlüğe yazılmıyor" (-not (Get-ChildItem $data -Recurse -File | Select-String -SimpleMatch "Parola2028", "Parola2027"))
 Away; Start-Sleep 2
 }
