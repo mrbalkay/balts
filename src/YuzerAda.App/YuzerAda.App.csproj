@@ -9,7 +9,7 @@
     <RootNamespace>YuzerAda.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
-    <Version>0.13.0</Version>
+    <Version>0.14.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Product>Yüzer Ada</Product>
     <!-- Sürekli açık küçük bir uygulama: arka plan çöp toplayıcısı ve profil toplama belleğe değmez. -->

@@ -129,8 +129,10 @@ $a = Open "CN=Ayşe Yılmaz,CN=deneme,DC=local"; $a.RefreshCache(@("lockoutTime"
 if ($Part -eq 10) {
   $settings.Updates = @{ Check = $false }
   # Türkçe tanıma dili Windows Update'ten iner; inmezse kurulu dille denenir.
-  $ocr = Start-Job { powershell -NoProfile -Command "Get-WindowsCapability -Online -Name 'Language.OCR*tr-TR*' | Add-WindowsCapability -Online | Out-String; Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object State -eq Installed | ForEach-Object Name" }
-  $ocrState = Receive-Job (Wait-Job $ocr -Timeout 660) 2>&1 | Out-String; Write-Host "metin tanıma dilleri: $ocrState"
+  $ocr = Start-Job { powershell -NoProfile -Command "Get-WindowsCapability -Online -Name 'Language.OCR*tr-TR*' | Add-WindowsCapability -Online | Out-Null" }
+  $done = Wait-Job $ocr -Timeout 540
+  $ocrState = powershell -NoProfile -Command "[void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]; ([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object LanguageTag) -join ' '"
+  Write-Host "metin tanıma dilleri: $ocrState (indirme bitti: $([bool]$done))"
 }
 $settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
@@ -1130,12 +1132,12 @@ PressButton "Kilidi aç…"; $t = Texts; Shot "52b-onay"; Check "kilit açma ön
 PressButton "ayilmaz: kilidi açmayı onayla"; $t = WaitText 20 "kilit açıldı"; Shot "52c-acildi"; Check "kilit açılıyor" ($t -match "Ayşe Yılmaz: kilit açıldı")
 PressButton "Aranacak kullanıcı"; Send "mehmet{ENTER}"; $t = WaitText 20 "Mehmet Demir"; Shot "52d-arama"; Check "kullanıcı aranıp bulunuyor" ($t -match "Mehmet Demir" -and $t -match "Satış" -and $t -notmatch "Ayşe Yılmaz\|")
 PressButton "Parolayı sıfırla…"; Check "parola penceresi açılıyor" (WaitTitle 5 "Parolayı sıfırla"); Start-Sleep 1; Send "^a"; Send "Yeni{!}Parola2027"; Shot "52e-parola"
-PressButton "Parolayı değiştir"; $t = WaitText 15 "Parola değişti"; Shot "52f-degisti"; Check "parola değişince söyleniyor ve kopyalanabiliyor" ($t -match "Parola değişti. Kapatmadan önce kopyala" -and $t -match "Kopyala"); PressButton "Kapat"; $t = WaitText 15 "Mehmet Demir: parola değişti"; Check "ada parolanın değiştiğini yazıyor" ($t -match "Mehmet Demir: parola değişti")
+PressButton "Parolayı değiştir"; $t = WaitText 15 "Parola değişti"; Shot "52f-degisti"; Check "parola değişince söyleniyor ve kopyalanabiliyor" ($t -match "Parola değişti. Kapatmadan önce kopyala" -and $t -match "Kopyala"); PressButton "Kapat"; Hover; $t = WaitText 15 "Mehmet Demir: parola değişti"; Start-Sleep 1; $t = Texts; Shot "52g-donus"; Check "ada parolanın değiştiğini yazıyor" ($t -match "Mehmet Demir: parola değişti")
 function Bind($password) { try { $e = [System.DirectoryServices.DirectoryEntry]::new("LDAP://localhost:50000/CN=deneme,DC=local", "CN=Mehmet Demir,CN=deneme,DC=local", $password, "ServerBind"); $e.RefreshCache(); "oldu" } catch { $_.Exception.InnerException.Message } }
 $old = Bind "Eski!Parola2026"; $new = Bind "Yeni!Parola2027"; Write-Host "eski parola: $old / yeni parola: $new"
 # İlk oturumda değiştirilecek parola da reddedilir ama nedeni başkadır; bu yüzden kayda bakılır.
 $look = powershell -NoProfile -Command "`$e = New-Object DirectoryServices.DirectoryEntry 'LDAP://localhost:50000/CN=Mehmet Demir,CN=deneme,DC=local'; `$s = New-Object DirectoryServices.DirectorySearcher `$e, '(objectClass=user)', @('pwdLastSet'); `$s.SearchScope = 'Base'; `$s.FindOne().Properties['pwdlastset'][0]"
-Write-Host "pwdLastSet: $look"; Check "ilk oturumda değiştirme işaretleniyor" ("$look" -eq "0")
+Write-Host "pwdLastSet: $look"; Check "ilk oturumda değiştirme işaretleniyor" ("$look" -eq "0" -and $t -match "ilk oturumda değiştirilecek"); Hover
 PressButton "Parolayı sıfırla…"; WaitTitle 5 "Parolayı sıfırla" | Out-Null; Start-Sleep 1; Send "^a"; Send "Son{!}Parola2028"; PressButton "Kullanıcı ilk oturumda parolasını değiştirsin"; PressButton "Parolayı değiştir"; WaitText 15 "Parola değişti" | Out-Null; PressButton "Kapat"; Start-Sleep 2
 $new = Bind "Son!Parola2028"; $old = Bind "Yeni!Parola2027"; Write-Host "yeni: $new, eski: $old"; Check "yeni parolayla oturum açılıyor, eskisiyle açılmıyor" ($new -eq "oldu" -and $old -ne "oldu")
 Check "parola ayarlara ve günlüğe yazılmıyor" (-not (Get-ChildItem $data -Recurse -File | Select-String -SimpleMatch "Parola2028", "Parola2027"))
@@ -1148,8 +1150,8 @@ Start-Sleep 4; [System.Windows.Forms.Clipboard]::Clear(); Palette "ekrandan meti
 [Smoke.Win]::SetCursorPos(310, 455) | Out-Null; Start-Sleep -Milliseconds 300; [Smoke.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); foreach ($i in 1..8) { [Smoke.Win]::SetCursorPos(310 + 54 * $i, 455 + 18 * $i) | Out-Null; Start-Sleep -Milliseconds 40 }; [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 Start-Sleep 4; $copied = [System.Windows.Forms.Clipboard]::GetText(); $t = Texts; Shot "53a-metin"; Write-Host "okunan: $($copied -replace "`r?`n", ' / ')"
 Check "metin için bölge seçiliyor" $open
-if ($ocrState -match "Language.OCR") { Check "ekrandaki yazı panoya kopyalanıyor" ($copied -match "Fatura" -and $copied -match "1250" -and $copied -match "satir|satır"); Check "kopyalandığı adada yazıyor" ($t -match "Metin kopyalandı")
-  if ($ocrState -match "tr-TR") { Check "Türkçe harf doğru okunuyor" ($copied -cmatch "toplamı") } }
+if ("$ocrState".Trim()) { Check "ekrandaki yazı panoya kopyalanıyor" ($copied -match "Fatura" -and $copied -match "1250" -and $copied -match "satir|satır"); Check "kopyalandığı adada yazıyor" ($t -match "Metin kopyalandı")
+  if ($ocrState -match "\btr") { Check "Türkçe harf doğru okunuyor" ($copied -cmatch "toplamı") } }
 else { Check "tanıma dili yoksa ada söylüyor" ($t -match "Metin tanıma dili kurulu değil") }
 Stop-Process -Id $form.Id -ErrorAction SilentlyContinue
 }

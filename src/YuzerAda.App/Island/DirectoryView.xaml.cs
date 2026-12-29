@@ -18,12 +18,17 @@ public partial class DirectoryView : UserControl
     private bool _lockedOnly;
     private string _searched = "";
     private int _turn;
+    private string? _news; // Ada kapalıyken değişen parola; ada açılınca liste yenilenir.
 
     public DirectoryView(IslandContext ctx)
     {
         _ctx = ctx;
         InitializeComponent();
         Rows.MouseLeftButtonDown += (_, e) => e.Handled = true; // Satıra basıp kaydırmak adayı taşımasın.
+        Loaded += (_, _) =>
+        {
+            if (_news is { } news) Search(news);
+        };
     }
 
     public event Action? TypingRequested;
@@ -33,6 +38,7 @@ public partial class DirectoryView : UserControl
     private async void Search(string done = "")
     {
         var turn = ++_turn;
+        _news = null;
         var (client, text, locked) = (Client, _searched, _lockedOnly);
         Say("Aranıyor…", false);
         try
@@ -146,7 +152,10 @@ public partial class DirectoryView : UserControl
         window.Closed += (_, _) =>
         {
             if (_reset == window) _reset = null;
-            if (window.Done && IsLoaded) Search($"{user.Name}: parola değişti.");
+            if (!window.Done) return;
+            var news = $"{user.Name}: parola değişti.";
+            if (IsLoaded) Search(news);
+            else _news = news;
         };
         window.Show();
         window.Activate();
