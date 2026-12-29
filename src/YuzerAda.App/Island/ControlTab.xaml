@@ -1,0 +1,15 @@
+<UserControl x:Class="YuzerAda.App.Island.ControlTab" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:YuzerAda.App.Island">
+    <UserControl.Resources><ResourceDictionary Source="IslandStyles.xaml" /></UserControl.Resources>
+    <StackPanel>
+        <!-- Ses, mikrofon ve her ekranın parlaklığı kodda aynı biçimde eklenir. -->
+        <StackPanel x:Name="Rows" />
+        <Border Style="{StaticResource Row}" Padding="12,0" Height="34" Margin="0,2,0,0">
+            <DockPanel LastChildFill="True">
+                <Ellipse x:Name="CameraDot" Width="8" Height="8" Margin="0,0,6,0" Fill="#30D158" />
+                <Ellipse x:Name="MicrophoneDot" Width="8" Height="8" Margin="0,0,6,0" Fill="#FF9F0A" />
+                <TextBlock x:Name="PrivacyText" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

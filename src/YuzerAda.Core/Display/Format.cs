@@ -32,4 +32,8 @@ public static class Format
             ? string.Create(Turkish, $"{kb:0} KB/sn")
             : string.Create(Turkish, $"{kb / 1024:0.0} MB/sn");
     }
+
+    /// <summary>Kabarcığa sığan kalan süre: dakika, son dakikada saniye.</summary>
+    public static string Bubble(TimeSpan left) => left.TotalSeconds <= 59 ? $"{Math.Max(0, Math.Ceiling(left.TotalSeconds)):0}s"
+        : left.TotalMinutes < 100 ? $"{Math.Ceiling(left.TotalMinutes):0}" : $"{Math.Ceiling(left.TotalHours):0}sa";
 }

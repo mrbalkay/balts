@@ -23,7 +23,7 @@ namespace YuzerAda.App.Services;
 /// </summary>
 public sealed class AppCommands
 {
-    private static readonly string[] Tabs = ["home", "notifications", "shelf", "clipboard", "apps", "widgets", "tools"];
+    private static readonly string[] Tabs = ["home", "notifications", "shelf", "clipboard", "apps", "widgets", "tools", "control"];
 
     private readonly IslandContext _ctx;
     private readonly IslandWindow _island;
@@ -180,12 +180,16 @@ public sealed class AppCommands
             case "tools:wake": _island.OpenTools(ToolsSection.Wake); break;
             case "tools:remote": _island.OpenTools(ToolsSection.Remote); break;
             case "tools:health": _island.OpenTools(ToolsSection.Health); break;
+            case "tools:directory": _island.OpenTools(ToolsSection.Directory); break;
             case "tools:shots": _island.OpenTools(ToolsSection.Shots); break;
             case "shot:region": _shots.Take(ShotKind.Region); break;
             case "shot:window": _shots.Take(ShotKind.Window); break;
             case "shot:screen": _shots.Take(ShotKind.Screen); break;
             case "shot:last": _shots.Take(ShotKind.Last); break;
             case "shot:all": _shots.Take(ShotKind.All); break;
+            case "shot:text": _shots.Take(ShotKind.Text); break;
+            case "mic" when !_ctx.Microphone.IsAvailable: Say("Mikrofon yok"); break;
+            case "mic": _ctx.Microphone.ToggleMute(); break;
             case "settings:export": ExportSettings(); break;
             case "settings:import": ImportSettings(); break;
             case "update": CheckUpdate(); break;

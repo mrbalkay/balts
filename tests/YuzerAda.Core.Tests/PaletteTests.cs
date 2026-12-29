@@ -75,6 +75,8 @@ public class AppActionTests
             "tab:apps|Uygulamalar",
             "tab:widgets|Widget'lar",
             "tab:tools|Araçlar",
+            "tab:control|Denetim merkezi",
+            "mic|Mikrofonu kapat / aç",
             "tools:servers|Sunucu izleme",
             "tools:expiry|SSL ve alan adı süreleri",
             "tools:windows|Windows hizmetleri ve olaylar",
@@ -88,6 +90,8 @@ public class AppActionTests
             "watch:check|Sunucuları şimdi denetle",
             "tools:remote|Uzak bağlantılar (RDP, SSH)",
             "tools:health|Sunucu sağlığı: disk, bellek, hizmet",
+            "tools:directory|Active Directory: kullanıcı, kilit, parola",
+            "shot:text|Ekrandan metin kopyala",
             "shot:region|Ekran görüntüsü: bölge seç",
             "shot:window|Ekran görüntüsü: etkin pencere",
             "shot:screen|Ekran görüntüsü: tam ekran",
@@ -108,7 +112,7 @@ public class AppActionTests
     }
 
     [Fact]
-    public void Ids_AreUnique() => Assert.Equal(46, AppActions.All.Select(a => a.Id).Distinct().Count());
+    public void Ids_AreUnique() => Assert.Equal(50, AppActions.All.Select(a => a.Id).Distinct().Count());
 
     [Fact]
     public void Find_ReturnsTheAction_OrNull()
@@ -120,9 +124,9 @@ public class AppActionTests
     }
 
     [Fact]
-    public void OnlyThePaletteAndScreenshots_HaveDefaultHotkeys() =>
+    public void OnlyThePaletteMicrophoneAndScreenshots_HaveDefaultHotkeys() =>
         Assert.Equal(
-            ["palette=Ctrl+Alt+Space", "shot:region=PrintScreen", "shot:window=Alt+PrintScreen", "shot:screen=Ctrl+PrintScreen", "shot:last=Shift+PrintScreen"],   // ada kısayolu isteğe bağlıdır; başka programların tuşunu almasın
+            ["palette=Ctrl+Alt+Space", "mic=Ctrl+Alt+F9", "shot:region=PrintScreen", "shot:window=Alt+PrintScreen", "shot:screen=Ctrl+PrintScreen", "shot:last=Shift+PrintScreen"],   // ada kısayolu isteğe bağlıdır; başka programların tuşunu almasın
             AppActions.All.Where(a => a.DefaultHotkey != "").Select(a => $"{a.Id}={a.DefaultHotkey}"));
 
     [Fact]

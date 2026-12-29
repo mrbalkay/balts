@@ -10,7 +10,7 @@ using YuzerAda.Core.Layout;
 
 namespace YuzerAda.App.Capture;
 
-public enum ShotKind { Region, Window, Screen, Last, All }
+public enum ShotKind { Region, Window, Screen, Last, All, Text }
 
 /// <summary>Ekran görüntüsünü alır ve ayarda seçilen yere gönderir: düzenleyici, pano, dosya.</summary>
 public sealed class ScreenshotService(ShotSettings settings, MonitorService monitors, Action save)
@@ -92,6 +92,7 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
         area = ShotMath.Pixels(ShotMath.Intersect(area.Value, whole));
         if (area is not { Width: >= 1, Height: >= 1 }) return;
 
+        var picks = kind is ShotKind.Region or ShotKind.Text;
         BitmapSource image;
         IReadOnlyList<Box> windows;
         var hide = !settings.ShowIsland;
@@ -99,7 +100,7 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
         try
         {
             await Task.Delay(Settle);
-            windows = kind == ShotKind.Region ? ScreenGrab.Windows(island) : [];
+            windows = picks ? ScreenGrab.Windows(island) : [];
             image = ScreenGrab.Take(area.Value);
         }
         finally
@@ -107,23 +108,37 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
             if (hide) HideIsland?.Invoke(false);
         }
 
-        if (kind == ShotKind.Region)
+        if (picks)
         {
             if (await RegionWindow.PickAsync(image, whole, windows, [.. screens.Select(m => m.Bounds)]) is not { } picked)
             {
                 Release();
                 return;
             }
-            settings.LastRegion = [(int)picked.X, (int)picked.Y, (int)picked.Width, (int)picked.Height];
+            if (kind == ShotKind.Region) settings.LastRegion = [(int)picked.X, (int)picked.Y, (int)picked.Width, (int)picked.Height];
             save();
             image = Cut(image, new Int32Rect((int)(picked.X - whole.X), (int)(picked.Y - whole.Y), (int)picked.Width, (int)picked.Height));
         }
-        Deliver(image, taken);
+        if (kind == ShotKind.Text) await CopyTextAsync(image);
+        else Deliver(image, taken);
         Release(); // Bütün ekranın görüntüsü.
     }
 
     /// <summary>Ada açıkken de kaybolmasın diye kısa uyarı değil ileti gösterilir.</summary>
     private void Say(string title, string text) => Message?.Invoke(new IslandMessage("Ekran", title, text, Glow: false));
+
+    private async Task CopyTextAsync(BitmapSource image)
+    {
+        var (text, isTurkish) = await TextReader.ReadAsync(image);
+        if (text is null)
+        {
+            Message?.Invoke(new IslandMessage("Ekran", "Metin tanıma dili kurulu değil", "Windows'a eklemek için tıkla", Dismissed: () => AppLauncher.Open("ms-settings:regionlanguage"), Glow: false));
+            return;
+        }
+        if (text.Length == 0) Say("Yazı bulunamadı", "daha yakından ve düz bir bölge seç");
+        else if (!ClipboardService.TryCopy(text)) Say("Kopyalanamadı", "pano başka bir programın elinde");
+        else Say(isTurkish ? "Metin kopyalandı" : "Metin kopyalandı · Türkçe dili kurulu değil", text.ReplaceLineEndings(" "));
+    }
 
     private void Deliver(BitmapSource image, DateTime taken)
     {

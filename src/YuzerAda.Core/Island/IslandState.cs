@@ -33,7 +33,30 @@ public sealed class IslandState(TimeProvider time, CountdownTimer timer)
     private readonly Queue<IslandMessage> _sticky = new();
     private long _messageShownAt;
 
-    public MediaInfo? Media { get; set; }
+    private MediaInfo? _media;
+    private bool _mediaFirst;
+
+    public MediaInfo? Media
+    {
+        get => _media;
+        set
+        {
+            _media = value;
+            if (!IsMediaPlaying) _mediaFirst = false;
+        }
+    }
+
+    /// <summary>Kullanıcı şarkının kapalı adada görünmesini istemiyorsa false.</summary>
+    public bool MediaAllowed { get; set; } = true;
+
+    private bool IsMediaPlaying => _media is { IsPlaying: true } media && !string.IsNullOrWhiteSpace(media.Title);
+
+    /// <summary>Geri sayım ile şarkı aynı anda sürüyorsa adanın yanındaki kabarcıkta duran; yoksa null.</summary>
+    public IslandMode? Companion => !timer.IsActive || !IsMediaPlaying || !MediaAllowed ? null
+        : Mode switch { IslandMode.Timer => IslandMode.Media, IslandMode.Media => IslandMode.Timer, _ => null };
+
+    /// <summary>Adadaki ile kabarcıktaki yer değiştirir.</summary>
+    public void Swap() => _mediaFirst = !_mediaFirst;
 
     private IslandAlert? ShortAlert =>
         _alert is not null && time.GetElapsedTime(_alertShownAt) < AlertDuration ? _alert : null;
@@ -56,8 +79,8 @@ public sealed class IslandState(TimeProvider time, CountdownTimer timer)
     public IslandMode Mode =>
         CurrentAlert is not null ? IslandMode.Alert
         : CurrentMessage is not null ? IslandMode.Message
-        : timer.IsActive ? IslandMode.Timer
-        : Media is { IsPlaying: true } media && !string.IsNullOrWhiteSpace(media.Title) ? IslandMode.Media
+        : timer.IsActive && !(_mediaFirst && MediaAllowed && IsMediaPlaying) ? IslandMode.Timer
+        : IsMediaPlaying ? IslandMode.Media
         : IslandMode.Clock;
 
     /// <summary>Süreli değildir; kullanıcı uykudan veya tam ekrandan dönünce de görebilsin.</summary>

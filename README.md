@@ -11,7 +11,7 @@ Hazır dosya, GitHub'da **Releases** sayfasındaki son sürümdedir. Yeni sürü
 ## Kullanım
 
 - **Ada:** Saati, çalan şarkıyı veya kalan süreyi gösterir; ses, pil ve Caps Lock değişiminde kısa uyarı verir.
-  Üzerine gelince yedi sekme açılır:
+  Üzerine gelince sekiz sekme açılır:
   - **Ana:** albüm kapağı, şarkı çubuğu, ses, 1/3/5/15/25/45 dakikalık geri sayım; sürerken +1/+3/+5 ile süre eklenir. Süre dolunca kısa bir çan sesi çalar.
     Döngü düğmesi **Pomodoro**'yu açar: çalışma ve mola dakikalarını seçip Başlat'a basın; biri bitince diğeri
     kendiliğinden başlar ve siz iptal edene kadar döner. Molada süre yeşil, çalışmada turuncu görünür.
@@ -32,6 +32,12 @@ Hazır dosya, GitHub'da **Releases** sayfasındaki son sürümdedir. Yeni sürü
   - Sekmelerin sırası ve hangilerinin görüneceği. Ada, sıradaki ilk sekmeyle açılır.
 - **Gökkuşağı:** Uyarı, bildirim ya da e-posta gelince adanın çevresinde gökkuşağı parlayıp söner. Görünüm penceresindeki
   **Bildirim gelince gökkuşağı parlasın** ile kapanır. Ses düzeyi ve ekran görüntüsü onayı gibi kendi yaptıklarınızda parlamaz.
+- **Canlı etkinlikler:** Geri sayım ile şarkı aynı anda sürerken biri adada, öbürü yanındaki kabarcıkta durur. Kabarcığa
+  tıklayınca yer değiştirirler.
+- **Denetim merkezi:** Adanın son sekmesi. Ses, mikrofon ve ekran parlaklığı; altında o an mikrofonu ya da kamerayı
+  kullanan programlar. Kullanım sürerken kapalı adada turuncu (mikrofon) ya da yeşil (kamera) nokta yanar.
+  - Mikrofon **Ctrl+Alt+F9** ile her programda birden kapanır ve açılır; kapalıyken adada kırmızı simge durur.
+  - Dış ekranın parlaklığı, ekran DDC/CI destekliyorsa ve menüsünde açıksa değişir.
 - **Gizlenme:** tepsi menüsü → **Ada**. Ada her zaman görünebilir, pencere ekranı kaplayınca gizlenebilir veya
   hep gizli durup yalnızca bir olay olunca çıkabilir. Gizliyken üstte ince bir çizgi kalır; fareyi üst kenara
   götürünce ada açılır. Aynı menüde tarih gösterimi vardır; adayı tuşla açmak için Kısayol tuşları penceresinden bir tuş atayın. Tam ekranda ada hep gizlenir.
@@ -89,6 +95,10 @@ Hazır dosya, GitHub'da **Releases** sayfasındaki son sürümdedir. Yeni sürü
     sınırı (%80-95) geçince ada haber verir. Oturum açtığınız hesabın o sunucuda yönetici olması ve sunucuda uzaktan yönetimin (WinRM)
     açık olması gerekir. Bu bilgisayar için `localhost` yazın.
   - **Ekran:** Ekran görüntüsü (aşağıda).
+- **Active Directory:** Araçlar → **AD**. Kullanıcı bulur, kilitli hesapları listeler, kilit açar, parola sıfırlar.
+  - Kendi Windows oturumunuzun yetkisi kullanılır; ad ve parola sorulmaz. Her değişiklik önce sorulur.
+  - Yeni parola hiçbir yere yazılmaz; kopyalanınca pano geçmişine girmez.
+  - Başka bir etki alanı ya da sunucu için `settings.json` içindeki `Tools.DirectoryServer` değerine adını yazın.
 - **Ekran görüntüsü:** Greenshot'taki gibi çalışır.
 
   | Tuş | Ne çeker |
@@ -102,6 +112,9 @@ Hazır dosya, GitHub'da **Releases** sayfasındaki son sürümdedir. Yeni sürü
   Çekimden sonra düzenleyici açılır ya da görüntü doğrudan kopyalanır, kaydedilir. Düzenleyicide ok, çerçeve, daire, çizgi, kalem,
   vurgu, yazı, numara, gizleme (kareleme) ve kırpma vardır; sonuç kopyalanır, kaydedilir, yazdırılır ya da Outlook'ta yeni e-postaya eklenir.
   Windows 11'de PrintScreen Ekran Alıntısı Aracı'nı açıyorsa Ayarlar → Erişilebilirlik → Klavye'den o seçeneği kapatın.
+- **Ekrandan metin kopyalama:** Tepsi → Ekran görüntüsü → **Metin kopyala** ya da paletten "metin". Seçtiğiniz bölgedeki yazı
+  panoya kopyalanır. Windows'un kendi tanıyıcısı kullanılır, internete bir şey gönderilmez. Türkçe harfler için
+  Windows'ta Türkçe dil paketinin "Optik karakter tanıma" özelliği kurulu olmalıdır.
 - **Ayar yedeği:** Tepsi → **Ayar yedeği**. Bütün ayarlar, notlar ve listeler tek dosyaya yazılır; başka bilgisayarda geri yüklenir.
   Yedek şifreli değildir. Geri yüklemeden önceki hâl `settings.onceki.json` adıyla saklanır.
 - **Güncelleme:** Tepsi → **Güncelleme**. Günde bir kez denetlenir, sormadan hiçbir şey kurulmaz.

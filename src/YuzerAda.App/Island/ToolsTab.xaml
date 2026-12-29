@@ -17,6 +17,7 @@
             <Button Style="{StaticResource Chip}" Content="Bağlan" AutomationProperties.Name="Uzak bağlantılar" ToolTip="Uzak masaüstü ve SSH bağlantıları" Click="OnSection" />
             <Button Style="{StaticResource Chip}" Content="Sağlık" AutomationProperties.Name="Sunucu sağlığı" ToolTip="Sunucuların diski, belleği ve durmuş hizmetleri" Click="OnSection" />
             <Button Style="{StaticResource Chip}" Content="Ekran" AutomationProperties.Name="Ekran görüntüsü" ToolTip="Ekran görüntüsü al ve ayarla" Click="OnSection" />
+            <Button Style="{StaticResource Chip}" Content="AD" AutomationProperties.Name="Active Directory" ToolTip="Active Directory: kullanıcı bul, kilit aç, parola sıfırla" Click="OnSection" />
         </WrapPanel>
         <Grid>
             <DockPanel x:Name="ServersView" LastChildFill="True">

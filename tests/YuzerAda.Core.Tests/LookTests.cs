@@ -68,7 +68,7 @@ public class LookTests
         look.Normalize();
         Assert.Equal(("#000000", "#7AA2FF", null, true), (look.Colors.Island, look.Colors.Accent, look.Colors.Widget, look.Colors.TintWidgets));
         Assert.Equal(("", 1.5, 1.0, 0.0), (look.Font, look.IslandScale, look.IslandOpacity, look.Corners));
-        Assert.Equal(7, look.Tabs.Count);
+        Assert.Equal(8, look.Tabs.Count);
         Assert.Equal((IslandTab.Tools, false), (look.Tabs[0].Tab, look.Tabs[0].Visible));
         Assert.True(look.Tabs.Single(t => t.Tab == IslandTab.Home).Visible); // Ana sekme gizlenemez.
         Assert.Equal("Ofis", Assert.Single(look.Saved).Name);
@@ -79,10 +79,10 @@ public class LookTests
     {
         var look = new LookSettings();
         look.Normalize();
-        Assert.True(look.Move(IslandTab.Tools, -1));
-        Assert.Equal([IslandTab.Tools, IslandTab.Widgets], look.Tabs.TakeLast(2).Select(t => t.Tab));
+        Assert.True(look.Move(IslandTab.Control, -1));
+        Assert.Equal([IslandTab.Control, IslandTab.Tools], look.Tabs.TakeLast(2).Select(t => t.Tab));
         Assert.False(look.Move(IslandTab.Home, -1));
-        Assert.False(look.Move(IslandTab.Widgets, 1));
+        Assert.False(look.Move(IslandTab.Tools, 1));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class LookTests
             File.WriteAllText(path, """{"Notes":"x"}""");
             var store = new SettingsStore(path);
             var s = store.Load();
-            Assert.Equal(("#000000", 7), (s.Look.Colors.Island, s.Look.Tabs.Count));
+            Assert.Equal(("#000000", 8), (s.Look.Colors.Island, s.Look.Tabs.Count));
             s.Look.Colors = LookPresets.All[^1].Colors;
             s.Look.Tabs[3].Visible = false;
             store.Save(s);

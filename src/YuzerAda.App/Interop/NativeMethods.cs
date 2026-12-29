@@ -72,6 +72,31 @@ internal static class NativeMethods
     public delegate bool MonitorEnumProc(nint monitor, nint hdc, nint rect, nint data);
     public delegate bool EnumWindowsProc(nint hwnd, nint data);
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct PHYSICAL_MONITOR
+    {
+        public nint Handle;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Description;
+    }
+
+    [DllImport("dxva2.dll", SetLastError = true)]
+    public static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(nint monitor, out uint count);
+
+    [DllImport("dxva2.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern bool GetPhysicalMonitorsFromHMONITOR(nint monitor, uint count, [Out] PHYSICAL_MONITOR[] monitors);
+
+    [DllImport("dxva2.dll", SetLastError = true)]
+    public static extern bool DestroyPhysicalMonitor(nint monitor);
+
+    [DllImport("dxva2.dll", SetLastError = true)]
+    public static extern bool GetMonitorBrightness(nint monitor, out uint min, out uint current, out uint max);
+
+    [DllImport("dxva2.dll", SetLastError = true)]
+    public static extern bool SetMonitorBrightness(nint monitor, uint value);
+
+    [DllImport("advapi32.dll")]
+    public static extern int RegNotifyChangeKeyValue(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, bool subtree, uint filter, Microsoft.Win32.SafeHandles.SafeWaitHandle signal, bool asynchronous);
+
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     public static extern nint GetWindowLongPtr(nint hwnd, int index);
 

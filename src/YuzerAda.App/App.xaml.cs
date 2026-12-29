@@ -27,6 +27,8 @@ public partial class App : Application
     private AppSettings? _settings;
     private MonitorService? _monitors;
     private VolumeService? _volume;
+    private VolumeService? _microphone;
+    private PrivacyWatch? _privacy;
     private PowerService? _power;
     private OutlookService? _outlook;
     private NotificationService? _notifications;
@@ -108,6 +110,8 @@ public partial class App : Application
         var state = new IslandState(TimeProvider.System, timer);
         var media = new MediaService();
         _volume = new VolumeService();
+        _microphone = new VolumeService(NAudio.CoreAudioApi.DataFlow.Capture);
+        _privacy = new PrivacyWatch();
         _notifications = new NotificationService(settings.Notifications, _outlook = new OutlookService(), Save);
         _clipboard = new ClipboardService(settings.Island);
         _calendar = new CalendarWatch(settings.Notifications, _outlook);
@@ -125,7 +129,7 @@ public partial class App : Application
             Save();
         };
         var context = new IslandContext(settings, SaveFromIsland, state, timer, pomodoro, media, _volume, _notifications, _clipboard, widgets,
-            _servers, _expiry, _windows, _calendar, _health, _http);
+            _servers, _expiry, _windows, _calendar, _health, _microphone, _privacy, new BrightnessService(), _http);
         var island = new IslandWindow(context, _monitors);
         media.Changed += info =>
         {
@@ -141,6 +145,18 @@ public partial class App : Application
             ? new IslandAlert("mute", "Sessiz", null)
             : new IslandAlert("volume", $"%{level * 100:0}", level));
         _volume.Start();
+        // Görüşme programları düzeyi kendiliğinden değiştirir; yalnızca açılıp kapanması haberdir.
+        var wasMuted = false;
+        _microphone.Changed += (_, muted) =>
+        {
+            if (muted != wasMuted) island.ShowAlert(new IslandAlert(muted ? "micoff" : "mic", muted ? "Mikrofon kapalı" : "Mikrofon açık", null));
+            wasMuted = muted;
+            island.Refresh();
+        };
+        _microphone.Start();
+        wasMuted = _microphone.IsMuted;
+        _privacy.Changed += island.Refresh;
+        _privacy.Start();
         _power = new PowerService();
         _power.Alert += island.ShowAlert;
         _power.Start();
@@ -275,6 +291,8 @@ public partial class App : Application
         _outlook?.Dispose();
         _power?.Dispose();
         _volume?.Dispose();
+        _microphone?.Dispose();
+        _privacy?.Dispose();
         _monitors?.Dispose();
         _http.Dispose();
         _singleInstance?.Dispose();

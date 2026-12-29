@@ -26,7 +26,7 @@ public partial class LookWindow : Window
     private static readonly (IslandTab Tab, string Name)[] TabNames =
     [
         (IslandTab.Home, "Ana"), (IslandTab.Notifications, "Bildirimler"), (IslandTab.Shelf, "Raf"), (IslandTab.Clipboard, "Pano"),
-        (IslandTab.Apps, "Uygulamalar"), (IslandTab.Widgets, "Widget'lar"), (IslandTab.Tools, "Araçlar"),
+        (IslandTab.Apps, "Uygulamalar"), (IslandTab.Widgets, "Widget'lar"), (IslandTab.Tools, "Araçlar"), (IslandTab.Control, "Denetim"),
     ];
 
     private readonly LookSettings _look;

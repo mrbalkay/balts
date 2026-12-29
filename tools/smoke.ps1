@@ -89,6 +89,34 @@ if ($Part -eq 8) {
   foreach ($i in 1..40) { if (Test-Path "$feed\tutuldu.txt") { break }; Start-Sleep 1 }; Start-Sleep 1; $held = Get-Content "$feed\tutuldu.txt"; Start-Sleep 1
   $probe = (New-Object System.Windows.Forms.Form).Handle; $bare = [Smoke.Win]::TryKey($probe, 0x4000, 0x2C); Write-Host "PrintScreen tutuldu: $held; yalın: $bare, yinelemesiz olmadan: $([Smoke.Win]::TryKey($probe, 0, 0x2C)), Shift: $([Smoke.Win]::TryKey($probe, 0x4004, 0x2C)), Ctrl: $([Smoke.Win]::TryKey($probe, 0x4002, 0x2C))"
 }
+if ($Part -eq 9) {
+  # Active Directory yerine aynı arayüzü konuşan yerel bir dizin (AD LDS) kurulur; içinde bir kilitli, bir etkin hesap durur.
+  $settings.Tools = @{ EventAlerts = "Off"; DirectoryServer = "localhost:50000" }; $settings.Updates = @{ Check = $false }
+  $ocr = Start-Job { powershell -NoProfile -Command "Get-WindowsCapability -Online -Name 'Language.OCR*tr-TR*' | Add-WindowsCapability -Online | Out-String; Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object State -eq Installed | ForEach-Object Name" }
+  Install-WindowsFeature ADLDS | Out-Null
+  $answer = Join-Path $env:TEMP "adlds.txt"
+  @("[ADAMInstall]", "InstallType=Unique", "InstanceName=ada", "LocalLDAPPortToListenOn=50000", "LocalSSLPortToListenOn=50001", 'NewApplicationPartitionToCreate="CN=deneme,DC=local"',
+    'DataFilesPath=C:\adlds\data', 'LogFilesPath=C:\adlds\data', 'ImportLDIFFiles="MS-AdamSchemaW2K8.LDF"') | Set-Content -Encoding ascii $answer
+  $setup = Start-Process "$env:windir\ADAM\adaminstall.exe" "/answer:$answer" -PassThru; if (-not $setup.WaitForExit(180000)) { Stop-Process -Id $setup.Id }
+  Write-Host "AD LDS kurulumu: $($setup.ExitCode)"; Get-Content "$env:windir\debug\adamsetup.log" -Tail 6 -ErrorAction SilentlyContinue
+  net accounts /lockoutthreshold:3 | Out-Null
+  # Dizin nesneleri Windows PowerShell'de kurulur; [ADSI] orada sorunsuzdur.
+  $prepare = Join-Path $env:TEMP "adlds.ps1"
+  @'
+$ErrorActionPreference = "Stop"; $safe = [DirectoryServices.AuthenticationTypes]"Secure,Signing,Sealing,ServerBind"
+function Open($dn) { New-Object DirectoryServices.DirectoryEntry "LDAP://localhost:50000/$dn", $null, $null, $safe }
+$service = Open ([string](Open "RootDSE").Properties["dsServiceName"].Value); $service.Properties["msDS-DefaultNamingContext"].Value = "CN=deneme,DC=local"; $service.CommitChanges()
+$root = Open "CN=deneme,DC=local"
+foreach ($u in @("ayilmaz", "Ayşe Yılmaz", "Muhasebe"), @("mdemir", "Mehmet Demir", "Satış")) {
+  $e = $root.Children.Add("CN=$($u[1])", "user"); $e.Properties["sAMAccountName"].Value = $u[0]; $e.Properties["displayName"].Value = $u[1]; $e.Properties["department"].Value = $u[2]
+  $e.Properties["userPrincipalName"].Value = "$($u[0])@deneme.local"; $e.CommitChanges()
+  $e.Properties["unicodePwd"].Value = [Text.Encoding]::Unicode.GetBytes('"Eski!Parola2026"'); $e.CommitChanges(); $e.Properties["msDS-UserAccountDisabled"].Value = $false; $e.CommitChanges() }
+foreach ($i in 1..5) { try { (New-Object DirectoryServices.DirectoryEntry "LDAP://localhost:50000/CN=deneme,DC=local", "CN=Ayşe Yılmaz,CN=deneme,DC=local", "yanlis$i", "ServerBind").RefreshCache() } catch { } }
+$a = Open "CN=Ayşe Yılmaz,CN=deneme,DC=local"; $a.RefreshCache(@("lockoutTime", "msDS-User-Account-Control-Computed")); "kilit: $($a.Properties['lockoutTime'].Count), hesap: $($a.Properties['msDS-User-Account-Control-Computed'].Value)"
+'@ | Set-Content -Encoding utf8BOM $prepare
+  powershell -NoProfile -ExecutionPolicy Bypass -File $prepare
+  $ocrState = Receive-Job (Wait-Job $ocr -Timeout 240) 2>&1 | Out-String; Write-Host "metin tanıma dilleri: $ocrState"
+}
 $settings | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $data "settings.json")
 
 # Bildirim izni: gerçek kullanımda bunu kullanıcı Windows ayarlarından verir.
@@ -137,6 +165,11 @@ function Shot($name) {
   $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
   $bmp.Save((Join-Path $Out "$name.png"))
   $g.Dispose(); $bmp.Dispose()
+}
+function Pixel($x, $y) {
+  $bmp = New-Object System.Drawing.Bitmap 1, 1
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size); $c = $bmp.GetPixel(0, 0)
+  $g.Dispose(); $bmp.Dispose(); "#{0:X2}{1:X2}{2:X2}" -f $c.R, $c.G, $c.B
 }
 function Click($x, $y) {
   [Smoke.Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 400
@@ -790,11 +823,6 @@ function Do-Toggle($name) { $e = El $name; if ($e) { $e.GetCurrentPattern([Syste
 function Do-Text($name, $text) { $e = El $name; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($text) }; Start-Sleep -Milliseconds 700 }
 function Do-Slide($name, $value) { $e = El $name; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($value) }; Start-Sleep -Milliseconds 700 }
 function Do-Select($name) { $e = El $name; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }; Start-Sleep -Milliseconds 700 }
-function Pixel($x, $y) {
-  $bmp = New-Object System.Drawing.Bitmap 1, 1
-  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size); $c = $bmp.GetPixel(0, 0)
-  $g.Dispose(); $bmp.Dispose(); "#{0:X2}{1:X2}{2:X2}" -f $c.R, $c.G, $c.B
-}
 function LookOpen { @([Smoke.Win]::Titles($p.Id)) -contains "Görünüm" }
 
 Key 0x11, 0x12, 0x20; Start-Sleep 2; [System.Windows.Forms.SendKeys]::SendWait("görünüm"); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep 3
@@ -1034,6 +1062,73 @@ Check "indirilen sürüm yerine geçiyor" ((Get-FileHash "$home8\YuzerAda.exe").
 Check "güncellemeden sonra ada yeniden açılıyor" ($again.Count -eq 1 -and -not $p.HasExited -and (Island))
 Start-Sleep 5; Check "kurulum artıkları siliniyor" (-not (Test-Path "$home8\YuzerAda.exe.eski") -and -not (Test-Path (Join-Path $data "guncelleme")))
 Check "güncellemede ayarlar korunuyor" (@((Saved).Tools.Remotes).Count -eq 2)
+}
+
+elseif ($Part -eq 9) {
+# Beşinci paket: canlı etkinlikler, denetim merkezi, Active Directory, ekrandan metin.
+function Saved { Get-Content -Raw -Encoding utf8 (Join-Path $data "settings.json") | ConvertFrom-Json }
+function WaitText($seconds, $pattern) { foreach ($i in 1..$seconds) { $t = Texts; if ($t -match $pattern) { return $t }; Start-Sleep 1 }; $t }
+function Send($keys) { [System.Windows.Forms.SendKeys]::SendWait($keys); Start-Sleep -Milliseconds 700 }
+function Titles { @([Smoke.Win]::Titles($p.Id)) }
+function WaitTitle($seconds, $pattern) { foreach ($i in 1..$seconds) { if ((Titles) -match $pattern) { return $true }; Start-Sleep 1 }; $false }
+function Palette($text) { Key 0x11, 0x12, 0x20; Start-Sleep 2; Send $text; Send "{ENTER}" }
+
+# Mikrofonu kullanan bir program varmış gibi Windows'un kaydı yazılır.
+Away; $before = PillWidth
+$mic = "HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged\C:#deneme#zoom.exe"
+New-Item $mic -Force | Out-Null; Set-ItemProperty $mic LastUsedTimeStop 0 -Type QWord; Set-ItemProperty $mic LastUsedTimeStart 134000000000000000 -Type QWord
+Start-Sleep 3; $with = PillWidth; Shot "50a-mikrofon-noktasi"; Write-Host "ada: $before, mikrofon kullanılırken $with"
+Hover; Tab 7; Start-Sleep 2; $t = Texts; Shot "50b-denetim"
+Check "denetim merkezi açılıyor" ($t -match "Mikrofon" -and $t -match "Ses" -and $t -match "arlaklı")
+Check "mikrofonu kullanan yazıyor" ($t -match "Mikrofon: Zoom")
+Set-ItemProperty $mic LastUsedTimeStop 134000000100000000 -Type QWord; Start-Sleep 2
+Check "kullanım bitince yazı değişiyor" ((Texts) -match "kullanılmıyor"); Away; Start-Sleep 1
+Key 0x11, 0x12, 0x78; Start-Sleep -Milliseconds 700; $t = Texts; Shot "50c-mikrofon-tusu"; Check "mikrofon tuşu yanıt veriyor" ($t -match "Mikrofon (yok|kapalı|açık)"); Start-Sleep 3
+
+# Canlı etkinlikler: gerçek bir medya oturumu ve geri sayım.
+$player = Join-Path $env:TEMP "calar.ps1"
+@'
+[void][Windows.Media.Playback.MediaPlayer, Windows.Media, ContentType = WindowsRuntime]
+$m = New-Object Windows.Media.Playback.MediaPlayer; $m.CommandManager.IsEnabled = $false; $c = $m.SystemMediaTransportControls; $c.IsEnabled = $true; $c.IsPlayEnabled = $true; $c.IsPauseEnabled = $true
+$c.DisplayUpdater.Type = "Music"; $c.DisplayUpdater.MusicProperties.Title = "Deneme Şarkısı"; $c.DisplayUpdater.MusicProperties.Artist = "Sanatçı"; $c.DisplayUpdater.Update(); $c.PlaybackStatus = "Playing"; Start-Sleep 90
+'@ | Set-Content -Encoding utf8BOM $player
+$playing = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $player
+$t = WaitText 20 "Deneme Şarkısı"; Shot "51a-sarki"; Check "deney geçerli: şarkı adada" ($t -match "Deneme Şarkısı")
+Palette "Geri sayım: 5 dk"; Start-Sleep 2; Away; $t = Texts; Shot "51b-iki-etkinlik"; $x = PillWidth
+Check "geri sayım ve şarkı yan yana duruyor" ($t -match "\|0?[45]:\d\d" -and $t -notmatch "\|Deneme Şarkısı")
+$b = 0; foreach ($i in 0..200) { $c = Pixel ($mid + $i) 20; if ($c -ne "#000000" -and -not $b) { $b = $i } }; Write-Host "adanın sağ kenarı: $b"
+Click ($mid + $b + 6 + 14) 20; Away; $t = Texts; Shot "51c-yer-degisti"
+Check "kabarcığa tıklayınca yer değiştiriyorlar" ($t -match "\|Deneme Şarkısı" -and $t -match "\|[45]\|")
+Stop-Process -Id $playing.Id; Start-Sleep 3; $t = Texts; Shot "51d-sarki-bitti"; Check "şarkı bitince geri sayım adaya dönüyor" ($t -match "\|0?[45]:\d\d"); Palette "geri sayımı iptal"; Away
+
+# Active Directory.
+Hover; Tab 6; PressButton "Active Directory"; PressButton "Kilitli hesapları göster"; $t = WaitText 20 "Kilitli\||yok\.|Yapılamadı"; Start-Sleep 1; $t = Texts; Shot "52a-kilitliler"
+Check "kilitli hesap listeleniyor" ($t -match "Ayşe Yılmaz" -and $t -match "\|Kilitli\|" -and $t -notmatch "Mehmet Demir")
+Check "tek sonucun ayrıntısı açılıyor" ($t -match "Muhasebe")
+PressButton "Kilidi aç…"; $t = Texts; Shot "52b-onay"; Check "kilit açma önce soruluyor" ($t -match "ayilmaz: kilidi açmayı onayla")
+PressButton "ayilmaz: kilidi açmayı onayla"; $t = WaitText 20 "kilit açıldı"; Shot "52c-acildi"; Check "kilit açılıyor" ($t -match "Ayşe Yılmaz: kilit açıldı")
+PressButton "Aranacak kullanıcı"; Send "mehmet{ENTER}"; $t = WaitText 20 "Mehmet Demir"; Shot "52d-arama"; Check "kullanıcı aranıp bulunuyor" ($t -match "Mehmet Demir" -and $t -match "Satış" -and $t -notmatch "Ayşe Yılmaz\|")
+PressButton "Parolayı sıfırla…"; Check "parola penceresi açılıyor" (WaitTitle 5 "Parolayı sıfırla"); Start-Sleep 1; Send "^a"; Send "Yeni{!}Parola2027"; Shot "52e-parola"
+PressButton "Parolayı değiştir"; Start-Sleep 4; $t = Texts; Shot "52f-degisti"; Check "parola penceresi işi bitince kapanıyor" (-not ((Titles) -match "Parolayı sıfırla"))
+function Bind($password) { try { $e = [System.DirectoryServices.DirectoryEntry]::new("LDAP://localhost:50000/CN=deneme,DC=local", "CN=Mehmet Demir,CN=deneme,DC=local", $password, "ServerBind"); $e.RefreshCache(); "oldu" } catch { $_.Exception.InnerException.Message } }
+$old = Bind "Eski!Parola2026"; $new = Bind "Yeni!Parola2027"; Write-Host "eski parola: $old / yeni parola: $new"
+# İlk oturumda değiştirilecek parola da reddedilir ama nedeni başkadır; bu yüzden kayda bakılır.
+$look = powershell -NoProfile -Command "`$e = New-Object DirectoryServices.DirectoryEntry 'LDAP://localhost:50000/CN=Mehmet Demir,CN=deneme,DC=local'; `$s = New-Object DirectoryServices.DirectorySearcher `$e, '(objectClass=user)', @('pwdLastSet'); `$s.SearchScope = 'Base'; `$s.FindOne().Properties['pwdlastset'][0]"
+Write-Host "pwdLastSet: $look"; Check "ilk oturumda değiştirme işaretleniyor" ("$look" -eq "0")
+PressButton "Parolayı sıfırla…"; WaitTitle 5 "Parolayı sıfırla" | Out-Null; Start-Sleep 1; Send "^a"; Send "Son{!}Parola2028"; PressButton "Kullanıcı ilk oturumda parolasını değiştirsin"; PressButton "Parolayı değiştir"; Start-Sleep 4
+$new = Bind "Son!Parola2028"; $old = Bind "Yeni!Parola2027"; Write-Host "yeni: $new, eski: $old"; Check "yeni parolayla oturum açılıyor, eskisiyle açılmıyor" ($new -eq "oldu" -and $old -ne "oldu")
+Check "parola ayarlara ve günlüğe yazılmıyor" (-not (Get-ChildItem $data -Recurse -File | Select-String -SimpleMatch "Parola2028", "Parola2027"))
+Away; Start-Sleep 2
+
+# Ekrandan metin.
+$form = Start-Process powershell -PassThru -ArgumentList "-NoProfile", "-WindowStyle", "Hidden", "-Command", "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.StartPosition = 'Manual'; `$f.Left = 300; `$f.Top = 420; `$f.Width = 460; `$f.Height = 200; `$f.TopMost = `$true; `$l = New-Object Windows.Forms.Label; `$l.Text = 'Fatura toplami 1250 TL' + [char]10 + 'Ikinci satir'; `$l.AutoSize = `$true; `$l.Font = New-Object Drawing.Font 'Segoe UI', 16; `$l.Left = 20; `$l.Top = 20; `$f.Controls.Add(`$l); [void]`$f.ShowDialog()"
+Start-Sleep 4; [System.Windows.Forms.Clipboard]::Clear(); Palette "ekrandan metin"; $open = WaitTitle 5 "bölge seç"
+[Smoke.Win]::SetCursorPos(310, 455) | Out-Null; Start-Sleep -Milliseconds 300; [Smoke.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); foreach ($i in 1..8) { [Smoke.Win]::SetCursorPos(310 + 54 * $i, 455 + 18 * $i) | Out-Null; Start-Sleep -Milliseconds 40 }; [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep 4; $copied = [System.Windows.Forms.Clipboard]::GetText(); $t = Texts; Shot "53a-metin"; Write-Host "okunan: $($copied -replace "`r?`n", ' / ')"
+Check "metin için bölge seçiliyor" $open
+if ($ocrState -match "Language.OCR") { Check "ekrandaki yazı panoya kopyalanıyor" ($copied -match "Fatura" -and $copied -match "1250" -and $copied -match "satir|satır"); Check "kopyalandığı adada yazıyor" ($t -match "Metin kopyalandı") }
+else { Check "tanıma dili yoksa ada söylüyor" ($t -match "Metin tanıma dili kurulu değil") }
+Stop-Process -Id $form.Id -ErrorAction SilentlyContinue
 }
 
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }

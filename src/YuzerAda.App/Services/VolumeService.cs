@@ -4,9 +4,11 @@ using NAudio.CoreAudioApi.Interfaces;
 
 namespace YuzerAda.App.Services;
 
-/// <summary>Varsayılan çıkış aygıtının sesini izler; aygıt değişince yenisine bağlanır.</summary>
-public sealed class VolumeService : IMMNotificationClient, IDisposable
+/// <summary>Varsayılan hoparlörün ya da mikrofonun düzeyini izler; aygıt değişince yenisine bağlanır.</summary>
+public sealed class VolumeService(DataFlow flow = DataFlow.Render) : IMMNotificationClient, IDisposable
 {
+    // Görüşme programları "iletişim" mikrofonunu kullanır.
+    private readonly Role _role = flow == DataFlow.Capture ? Role.Communications : Role.Multimedia;
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private MMDeviceEnumerator? _enumerator;
     private MMDevice? _device;
@@ -26,7 +28,29 @@ public sealed class VolumeService : IMMNotificationClient, IDisposable
         if (v.Mute) v.Mute = false;
     });
 
-    public void ToggleMute() => Control(v => v.Mute = !v.Mute);
+    public void ToggleMute()
+    {
+        var mute = !IsMuted;
+        Control(v => v.Mute = mute);
+        if (flow == DataFlow.Capture) MuteOthers(mute);
+    }
+
+    /// <summary>Görüşme programında başka bir mikrofon seçiliyse o da susmalı.</summary>
+    private void MuteOthers(bool mute)
+    {
+        try
+        {
+            if (_enumerator is null) return;
+            foreach (var device in _enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active))
+            {
+                using (device) device.AudioEndpointVolume.Mute = mute;
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Error("Mikrofonların hepsi değiştirilemedi", e);
+        }
+    }
 
     private void Control(Action<AudioEndpointVolume> action)
     {
@@ -64,8 +88,8 @@ public sealed class VolumeService : IMMNotificationClient, IDisposable
         Detach();
         try
         {
-            if (_enumerator?.HasDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia) != true) return;
-            _device = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            if (_enumerator?.HasDefaultAudioEndpoint(flow, _role) != true) return;
+            _device = _enumerator.GetDefaultAudioEndpoint(flow, _role);
             _volume = _device.AudioEndpointVolume;
             _last = (Percent(_volume.MasterVolumeLevelScalar), _volume.Mute);
             _volume.OnVolumeNotification += OnVolume;
@@ -109,10 +133,10 @@ public sealed class VolumeService : IMMNotificationClient, IDisposable
 
     private static int Percent(double level) => (int)Math.Round(level * 100);
 
-    void IMMNotificationClient.OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId)
+    void IMMNotificationClient.OnDefaultDeviceChanged(DataFlow changed, Role role, string defaultDeviceId)
     {
         // Geri çağrı içinde aygıt açmak kilitlenebilir; UI iş parçacığına bırakılır.
-        if (flow == DataFlow.Render && role == Role.Multimedia) _dispatcher.BeginInvoke(Attach);
+        if (changed == flow && role == _role) _dispatcher.BeginInvoke(Attach);
     }
 
     void IMMNotificationClient.OnDeviceStateChanged(string deviceId, DeviceState newState) { }

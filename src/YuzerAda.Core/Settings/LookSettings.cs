@@ -3,7 +3,7 @@ using YuzerAda.Core.Look;
 namespace YuzerAda.Core.Settings;
 
 /// <summary>Adanın sekmeleri; sıraları ve görünürlükleri LookSettings.Tabs'tadır.</summary>
-public enum IslandTab { Home, Notifications, Shelf, Clipboard, Apps, Widgets, Tools }
+public enum IslandTab { Home, Notifications, Shelf, Clipboard, Apps, Widgets, Tools, Control }
 
 public sealed class TabLook
 {

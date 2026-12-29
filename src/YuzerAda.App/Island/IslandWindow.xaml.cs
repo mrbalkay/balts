@@ -31,6 +31,7 @@ public partial class IslandWindow : Window
     private const double HiddenOffset = -48;
     private const double HeaderHeight = 48;
     private const double MoveThreshold = 8;
+    private const double BubbleGap = 6;
 
     private static readonly TimeSpan Slow = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(200);
@@ -77,7 +78,7 @@ public partial class IslandWindow : Window
         InitializeComponent();
         _tabButtons = [.. TabBar.Children.Cast<Button>()];
         _tabs = [new HomeTab(ctx), new NotificationsTab(ctx), new ShelfTab(ctx), new ClipboardTab(ctx), new AppsTab(ctx), _widgetsTab = new WidgetsTab(ctx.Widgets, IsPointerOverPill),
-            _toolsTab = new ToolsTab(ctx, ctx.Servers, ctx.Http)];
+            _toolsTab = new ToolsTab(ctx, ctx.Servers, ctx.Http), new ControlTab(ctx)];
         foreach (var tab in _tabs)
         {
             if (tab is ITypingTab typing)
@@ -349,7 +350,9 @@ public partial class IslandWindow : Window
         }
         // Okunurken veya geniş görünüm açıkken mesajın süresi işlemesin.
         if (_isWide || (_isMessage && Pill.IsMouseOver)) _state.KeepMessage();
+        _state.MediaAllowed = Look.ShowMedia;
         UpdateShape();
+        RenderBubble();
         UpdateTuck();
 
         if (_isWide) RenderWide(DateTime.Now);
@@ -391,7 +394,7 @@ public partial class IslandWindow : Window
 
     private void UpdateTuck()
     {
-        var active = _isWide || _isMoving || Pill.IsMouseOver || IsDraggedOver || IsCursorAtEdge() ||
+        var active = _isWide || _isMoving || Pill.IsMouseOver || Bubble.IsMouseOver || IsDraggedOver || IsCursorAtEdge() ||
             _state.Mode is IslandMode.Alert or IslandMode.Message;
         if (active) _lastActive = Environment.TickCount64;
         var tuck = AutoHide.ShouldHide(_ctx.Settings.Island.AutoHide, _cover == WindowCover.Maximized, active,
@@ -433,6 +436,11 @@ public partial class IslandWindow : Window
         DownText.Text = down.ToString();
         System.Windows.Automation.AutomationProperties.SetName(DownText, services == 0 ? $"Yanıt vermeyen sunucu: {servers}" : $"Yanıt vermeyen sunucu: {servers}, durmuş hizmet: {services}");
 
+        var microphone = _ctx.Microphone;
+        CameraDot.Visibility = When(_ctx.Privacy.Camera.Count > 0 && mode != IslandMode.Alert);
+        MicrophoneDot.Visibility = When(_ctx.Privacy.Microphone.Count > 0 && !microphone.IsMuted && mode != IslandMode.Alert);
+        MicrophoneOff.Visibility = When(microphone.IsAvailable && microphone.IsMuted && mode != IslandMode.Alert);
+
         switch (mode)
         {
             case IslandMode.Media:
@@ -452,10 +460,41 @@ public partial class IslandWindow : Window
         }
     }
 
+    private void RenderBubble()
+    {
+        var companion = _isWide || _isMessage || _isMoving ? null : _state.Companion;
+        BubbleHost.Visibility = When(companion is not null);
+        if (companion is null) return;
+        var art = companion == IslandMode.Media ? _ctx.Media.Art : null;
+        if ((BubbleArt.Fill as ImageBrush)?.ImageSource != art) BubbleArt.Fill = art is null ? null : new ImageBrush(art) { Stretch = Stretch.UniformToFill };
+        BubbleIcon.Visibility = When(companion == IslandMode.Media && art is null);
+        BubbleText.Visibility = When(companion == IslandMode.Timer);
+        BubbleText.Text = Format.Bubble(_timer.Remaining);
+        BubbleText.SetResourceReference(TextBlock.ForegroundProperty, _ctx.Pomodoro.Phase == PomodoroPhase.Break ? "IslandBreak" : "IslandTimer");
+        Bubble.ToolTip = companion == IslandMode.Media ? $"{_state.Media?.Title}\nTıkla: adaya al" : "Geri sayım\nTıkla: adaya al";
+        PlaceBubble();
+    }
+
+    /// <summary>Adanın sağında durur; sağda yer yoksa soluna geçer. Ada genişlerken onunla kayar.</summary>
+    private void PlaceBubble()
+    {
+        var side = _monitor is { } m && PillBox(m, _size) is var pill && pill.Right + BubbleGap + CompactHeight > Area(m).Width ? -1 : 1;
+        BubbleSlide.X = side * (Pill.ActualWidth / 2 + BubbleGap + CompactHeight / 2);
+    }
+
+    private void OnBubblePress(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
+    private void OnBubble(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        _state.Swap();
+        Refresh();
+    }
+
     private void RenderWide(DateTime now)
     {
         WideClock.Text = now.ToString("HH:mm", Format.Turkish);
-        WideDate.Text = now.ToString("d MMM ddd", Format.Turkish);
+        WideDate.Text = now.ToString(TabBar.Children.Count > 7 ? "d MMM" : "d MMM ddd", Format.Turkish); // Sekmeler sığsın.
         ((IIslandTab)_tabs[_tab]).Refresh();
         // "Süre doldu" yalnızca Ana sekmede yazar; başka sekmedeyken okunmuş sayılmaz.
         _timerSeen |= _tab == 0 && _state.IsTimerFinished;
@@ -588,6 +627,8 @@ public partial class IslandWindow : Window
     {
         "volume" => "\uE767",
         "mute" => "\uE74F",
+        "mic" => "\uE720",
+        "micoff" => "\uF781",
         "charging" => "\uE945",
         "battery" => "\uE83F",
         "lowbattery" => "\uE851",
@@ -597,7 +638,11 @@ public partial class IslandWindow : Window
         _ => "\uE946",
     };
 
-    private void OnPillSizeChanged(object sender, SizeChangedEventArgs e) => RoundCorners(e.NewSize.Height);
+    private void OnPillSizeChanged(object sender, SizeChangedEventArgs e) 
+    {
+        RoundCorners(e.NewSize.Height);
+        if (BubbleHost.Visibility == Visibility.Visible) PlaceBubble();
+    }
 
     private void RoundCorners(double height)
     {

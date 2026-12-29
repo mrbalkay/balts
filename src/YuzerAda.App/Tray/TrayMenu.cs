@@ -179,7 +179,7 @@ public sealed class TrayMenu : IDisposable
             var key = _commands.HotkeyText(id);
             return Item(key.Length > 0 ? $"{name}  ({key})" : name, false, () => _menu.Dispatcher.BeginInvoke(() => _commands.Run(id), DispatcherPriority.Background));
         }
-        return Group("Ekran görüntüsü", Shot("Bölge ya da pencere seç", "shot:region"), Shot("Tam ekran", "shot:screen"), Shot("Son bölge", "shot:last"), Shot("Bütün ekranlar", "shot:all"),
+        return Group("Ekran görüntüsü", Shot("Bölge ya da pencere seç", "shot:region"), Shot("Tam ekran", "shot:screen"), Shot("Son bölge", "shot:last"), Shot("Bütün ekranlar", "shot:all"), Shot("Metin kopyala", "shot:text"),
             Shot("Ayarlar…", "tools:shots"));
     }
 

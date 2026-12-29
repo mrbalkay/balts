@@ -18,7 +18,7 @@ using YuzerAda.Core.Settings;
 
 namespace YuzerAda.App.Island;
 
-public enum ToolsSection { Servers, Expiry, Windows, Network, Commands, Processes, Snippets, Password, Subnet, Wake, Remote, Health, Shots }
+public enum ToolsSection { Servers, Expiry, Windows, Network, Commands, Processes, Snippets, Password, Subnet, Wake, Remote, Health, Shots, Directory }
 
 /// <summary>BT araçları: sunucu izleme, süre takibi, Windows hizmetleri ve olayları, ağ sorguları, hızlı komutlar, süreçler ve küçük yardımcılar.</summary>
 public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
@@ -129,6 +129,7 @@ public partial class ToolsTab : UserControl, IIslandTab, ITypingTab, ISizedTab
             case ToolsSection.Remote: { var view = new RemoteView(_ctx); view.TypingRequested += Type; return view; }
             case ToolsSection.Health: { var view = new HealthView(_ctx); view.TypingRequested += Type; return view; }
             case ToolsSection.Shots: { var view = new ShotsView(_ctx); view.DialogOpened += Type; return view; }
+            case ToolsSection.Directory: { var view = new DirectoryView(_ctx); view.TypingRequested += Type; return view; }
             default: return null;
         }
     }

@@ -45,6 +45,10 @@
                         <TextBlock x:Name="TimerIcon" Style="{StaticResource Icon}" Text="&#xE769;" FontSize="11" Foreground="{DynamicResource IslandTimer}" Margin="0,0,4,0" />
                         <TextBlock x:Name="TimerText" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource IslandTimer}" Typography.NumeralAlignment="Tabular" />
                     </StackPanel>
+                    <!-- Kamera (yeşil) ya da mikrofon (turuncu) kullanılıyor. -->
+                    <Ellipse x:Name="CameraDot" Width="7" Height="7" Margin="8,1,0,0" Fill="#30D158" VerticalAlignment="Center" />
+                    <Ellipse x:Name="MicrophoneDot" Width="7" Height="7" Margin="8,1,0,0" Fill="#FF9F0A" VerticalAlignment="Center" />
+                    <TextBlock x:Name="MicrophoneOff" Style="{StaticResource Icon}" Text="&#xF781;" FontSize="12" Foreground="#FF6B6B" Margin="7,0,0,0" />
                     <StackPanel x:Name="AlertView" Orientation="Horizontal">
                         <TextBlock x:Name="AlertIcon" Style="{StaticResource Icon}" />
                         <Grid x:Name="AlertBar" Width="90" Height="5" Margin="8,0,0,0" VerticalAlignment="Center">
@@ -96,6 +100,7 @@
                                 <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE71D;" ToolTip="Uygulamalar" AutomationProperties.Name="Uygulamalar sekmesi" Click="OnTab" DragEnter="OnTabDragEnter" />
                                 <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xECA5;" ToolTip="Widget'lar" AutomationProperties.Name="Widget'lar sekmesi" Click="OnTab" />
                                 <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE90F;" ToolTip="Araçlar" AutomationProperties.Name="Araçlar sekmesi" Click="OnTab" />
+                                <Button Style="{StaticResource IconButton}" Width="32" Margin="0,0,3,0" Content="&#xE9E9;" ToolTip="Denetim" AutomationProperties.Name="Denetim sekmesi" Click="OnTab" />
                             </StackPanel>
                             <TextBlock x:Name="WideClock" DockPanel.Dock="Right" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                             <TextBlock x:Name="WideDate" DockPanel.Dock="Right" Opacity="0.7" FontSize="12" VerticalAlignment="Center" Margin="0,2,10,0" />
@@ -105,5 +110,21 @@
                 </Grid>
             </Grid>
         </Border>
+
+        <!-- İkinci etkinlik: geri sayım ile şarkı aynı anda sürerken adanın yanında durur. Tıklanınca adadakiyle yer değiştirir. -->
+        <Grid x:Name="BubbleHost" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0" Visibility="Collapsed"
+              RenderTransform="{Binding RenderTransform, ElementName=Pill}" Opacity="{Binding Opacity, ElementName=Pill}">
+            <Border x:Name="Bubble" Width="28" Height="28" CornerRadius="14" Background="{DynamicResource IslandBack}" BorderBrush="{DynamicResource IslandEdge}" BorderThickness="1"
+                    Cursor="Hand" AutomationProperties.Name="İkinci etkinlik" MouseLeftButtonDown="OnBubblePress" MouseLeftButtonUp="OnBubble">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="BubbleSlide" />
+                </Border.RenderTransform>
+                <Grid>
+                    <Ellipse x:Name="BubbleArt" Width="22" Height="22" />
+                    <TextBlock x:Name="BubbleIcon" Style="{StaticResource Icon}" Text="&#xE8D6;" FontSize="12" Foreground="{DynamicResource IslandBreak}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="BubbleText" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

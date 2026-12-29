@@ -9,7 +9,8 @@ namespace YuzerAda.App.Island;
 /// <summary>Ada sekmelerinin kullandığı ortak servisler.</summary>
 public sealed record IslandContext(AppSettings Settings, Action Save, IslandState State, CountdownTimer Timer, Pomodoro Pomodoro,
     MediaService Media, VolumeService Volume, NotificationService Notifications, ClipboardService Clipboard, WidgetManager Widgets,
-    ServerWatch Servers, ExpiryWatch Expiry, WindowsWatch Windows, CalendarWatch Calendar, HealthWatch Health, HttpClient Http)
+    ServerWatch Servers, ExpiryWatch Expiry, WindowsWatch Windows, CalendarWatch Calendar, HealthWatch Health,
+    VolumeService Microphone, PrivacyWatch Privacy, BrightnessService Brightness, HttpClient Http)
 {
     public AppLinks Links { get; } = new();
 }

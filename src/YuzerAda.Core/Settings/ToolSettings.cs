@@ -68,6 +68,11 @@ public sealed class ToolSettings
     /// <summary>Dolduğu haber verilmiş diskler (HealthBoard).</summary>
     public List<string> HealthAlerts { get; set; } = [];
 
+    /// <summary>
+    /// Active Directory sunucusu ya da etki alanı ("sunucu", "sunucu:kapı"); boşsa oturum açılan etki alanı.
+    /// </summary>
+    public string DirectoryServer { get; set; } = "";
+
     public PasswordOptions Password { get; set; } = new();
 
     /// <summary>
@@ -100,6 +105,7 @@ public sealed class ToolSettings
         HealthServers = Health.HealthServers.Clean(HealthServers);
         HealthDiskPercent = Math.Clamp(HealthDiskPercent, 50, 99);
         HealthAlerts = (HealthAlerts ?? []).Where(a => a is not null).Distinct().ToList();
+        DirectoryServer = (DirectoryServer ?? "").Trim();
         (Password ??= new PasswordOptions()).Normalize();
         Hotkeys = (Hotkeys ?? []).ToDictionary(p => p.Key, p => p.Value ?? "");
         Recent = (Recent ?? []).Where(id => !string.IsNullOrEmpty(id)).Distinct().Take(20).ToList();
