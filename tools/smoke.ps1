@@ -1009,8 +1009,8 @@ Away; Start-Sleep 8 # "Kopyalandı" iletisi kapansın.
 
 # Sunucu sağlığı.
 Hover; Tab 6; PressButton "Sunucu sağlığı"; $t = WaitText 60 "$env:COMPUTERNAME\|[^|]*(%\d+|dolu)"; Start-Sleep 1; $t = Texts; Shot "44a-saglik"; Write-Host "sağlık: $([regex]::Match($t, 'Bu bilgisayar.{0,300}').Value)"
-Check "bu bilgisayarın diski okunuyor" ($t -match "C: %\d+ · Bellek %\d+\|Bu bilgisayar")
-Check "sunucu WinRM ile okunuyor" ($t -match "C: %\d+ · Bellek %\d+\|$env:COMPUTERNAME")
+Check "bu bilgisayarın diski okunuyor" ($t -match "C: %\d+ · Bellek %\d+( · \d+ duran)?\|Bu bilgisayar")
+Check "sunucu WinRM ile okunuyor" ($t -match "C: %\d+ · Bellek %\d+( · \d+ duran)?\|$env:COMPUTERNAME")
 Check "ulaşılamayan sunucu söyleniyor" ($t -match "yok-boyle-sunucu\|[^|%]+")
 PressButton "Bu bilgisayar"; $t = Texts; Shot "44b-ayrinti"; Check "tıklayınca diskler görünüyor" ($t -match "C:" -and $t -match "boş" -and $t -match "Bellek")
 
