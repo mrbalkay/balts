@@ -5,13 +5,18 @@ public enum IslandMode { Clock, Media, Timer, Message, Alert }
 public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 /// <param name="Level">0..1 arası çubuk değeri; yoksa null.</param>
-public record IslandAlert(string Icon, string Text, double? Level);
+public record IslandAlert(string Icon, string Text, double? Level)
+{
+    /// <summary>Ses düzeyi gibi kullanıcının kendi yaptığı değil, ona haber verilen bir şey.</summary>
+    public bool IsWarning => Icon is "timer" or "lowbattery";
+}
 
 /// <param name="AppId">Tıklayınca açılacak uygulama; bilinmiyorsa null.</param>
 /// <param name="Dismissed">Kullanıcı mesajı kapatınca çalışır.</param>
+/// <param name="Glow">Adanın çevresinde gökkuşağı parlar; kullanıcının kendi işinin onayında parlamaz.</param>
 /// <param name="Sticky">Süresi dolmaz, kullanıcı kapatana kadar kalır (hatırlatmalar).</param>
 public record IslandMessage(string App, string Title, string Text, string? AppId = null, bool Sticky = false,
-    Action? Dismissed = null);
+    Action? Dismissed = null, bool Glow = true);
 
 /// <summary>Adanın o an neyi göstereceğine karar verir.</summary>
 public sealed class IslandState(TimeProvider time, CountdownTimer timer)

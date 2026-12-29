@@ -67,8 +67,8 @@ public sealed class LookSettings
     public bool ShowMeeting { get; set; } = true;
     public bool ShowDown { get; set; } = true;
 
-    /// <summary>Yaylı büyüme, savrulma ve yumuşak geçişler; kapalıyken yalnızca kısa bir belirme kalır.</summary>
-    public bool FluidMotion { get; set; } = true;
+    /// <summary>Uyarı, bildirim ya da e-posta gelince adanın çevresi parlar.</summary>
+    public bool Rainbow { get; set; } = true;
 
     public List<TabLook> Tabs { get; set; } = [];
     public List<SavedLook> Saved { get; set; } = [];
@@ -122,7 +122,7 @@ public sealed class LookSettings
     {
         var initial = new LookSettings();
         (Colors, Font, IslandScale, IslandOpacity, Corners) = (initial.Colors, initial.Font, initial.IslandScale, initial.IslandOpacity, initial.Corners);
-        (ShowMedia, ShowUnread, ShowMeeting, ShowDown, FluidMotion) = (true, true, true, true, true);
+        (ShowMedia, ShowUnread, ShowMeeting, ShowDown, Rainbow) = (true, true, true, true, true);
         Tabs = [];
         Normalize();
     }

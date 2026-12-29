@@ -114,16 +114,12 @@ function PillWidth {
   $n = 0; foreach ($x in 0..619) { $c = $bmp.GetPixel($x, 0); if ($c.R + $c.G + $c.B -eq 0) { $n++ } }
   $g.Dispose(); $bmp.Dispose(); $n
 }
-# Adanın ardışık kareleri; ölçüm hızlı olsun diye önce hepsi alınır, sonra sayılır.
-function Film($name, $count) {
-  $clock = [Diagnostics.Stopwatch]::StartNew(); $frames = @()
-  foreach ($i in 1..$count) {
-    $bmp = New-Object System.Drawing.Bitmap 620, 420; $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen($mid - 310, 0, 0, 0, $bmp.Size); $g.Dispose(); $frames += , @($clock.ElapsedMilliseconds, $bmp); Start-Sleep -Milliseconds 8 }
-  $widths = @(); $i = 0
-  foreach ($f in $frames) { $n = 0; foreach ($x in 0..619) { $c = $f[1].GetPixel($x, 13); if ($c.R + $c.G + $c.B -eq 0) { $n++ } }; $widths += $n
-    if ($i % 2 -eq 0) { $f[1].Save((Join-Path (Resolve-Path $Out) ("film-$name-{0:00}-{1}ms.png" -f $i, $f[0]))) }; $f[1].Dispose(); $i++ }
-  Write-Host "$name genişlikleri: $((0..($count - 1) | ForEach-Object { "$($frames[$_][0]):$($widths[$_])" }) -join ' ')"; $widths
+# Tek satırlık adanın hemen altındaki sırada kaç ayrı canlı renk var (6 renk dilimi).
+function Hues {
+  $bmp = New-Object System.Drawing.Bitmap 320, 1; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($mid - 160, 47, 0, 0, $bmp.Size); $g.Dispose()
+  $bins = @{}; foreach ($x in 0..319) { $c = $bmp.GetPixel($x, 0); $max = [Math]::Max($c.R, [Math]::Max($c.G, $c.B)); $min = [Math]::Min($c.R, [Math]::Min($c.G, $c.B))
+    if ($max -gt 110 -and ($max - $min) -gt 0.4 * $max) { $bins[[int][Math]::Floor($c.GetHue() / 60)]++ } }
+  $bmp.Dispose(); @($bins.Values | Where-Object { $_ -ge 6 }).Count
 }
 # Sunucularda Windows'un hareketleri kapalı gelir; kullanıcının bilgisayarındaki gibi açılır (SPI_SETCLIENTAREAANIMATION).
 Add-Type -AssemblyName PresentationFramework; Write-Host "Windows hareketleri: $([System.Windows.SystemParameters]::ClientAreaAnimation)"
@@ -218,13 +214,16 @@ if ($Part -notin 3, 5, 6, 7, 8 -and (QuietMode) -ne "Unrestricted") {
 
 if ($Part -eq 1) {
 
+$calm = Hues
 Toast "Ayşe Yılmaz" "Toplantı notları: çok uzun bir konu satırı adanın dışına taşmadan kısalmalı"
 $h = 0; foreach ($i in 1..16) { Start-Sleep -Milliseconds 250; $h = PillWidth; if ($h -gt 270) { break } }
-Start-Sleep -Milliseconds 400
-Shot "1b-bildirim"
+$hues = @(foreach ($i in 1..12) { Hues; if ($i % 2) { Shot "1b-gokkusagi-$i" }; Start-Sleep -Milliseconds 150 })
+Shot "1b-bildirim"; Write-Host "gökkuşağı renkleri: önce $calm, parlarken $($hues -join ' ')"
+Check "bildirim gelince gökkuşağı parlıyor" ((($hues | Measure-Object -Maximum).Maximum) -ge 4)
 Check "yeni bildirim adada görünüyor" ($h -gt 270)
 Start-Sleep 7
 Check "bildirim sonra kapanıyor" ((PillWidth) -lt 230)
+Check "gökkuşağı sönüyor" ((Hues) -le $calm)
 
 $before = (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds
 Start-Sleep 15
@@ -553,25 +552,6 @@ Drag 600 700 ($mid + 12) 24; Drop; Away
 $i2 = Place; Write-Host "ada: $($i2.X), $($i2.Y)"
 Check "ada üst ortaya oturuyor" ($i2.X -eq 0.5 -and $i2.Y -eq 0 -and (PillWidth) -gt 30)
 
-# Hareket: ada ara boylardan geçerek açılmalı, yarıda dönebilmeli, savrulunca elden ileri konmalı, dururken işlemci harcamamalı.
-Start-Sleep 2; [Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; $w = Film "acilis" 24
-Check "ada yayla büyüyor" (@($w | Where-Object { $_ -gt 90 -and $_ -lt 280 }).Count -ge 1 -and $w[-1] -gt 280)
-Tab 2; $w = Film "sekme" 8
-[Smoke.Win]::SetCursorPos(200, 500) | Out-Null; $w = Film "kapanis" 30
-Check "ada küçülüp yerine oturuyor" ($w[-1] -lt 150 -and $w[-1] -gt 30)
-foreach ($i in 1..6) { [Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep -Milliseconds 130; [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep -Milliseconds 130 }
-Start-Sleep 2; Shot "16a-yarida"; Check "yarıda dönen ada kapalı ve okunur kalıyor" ((PillWidth) -gt 30 -and (PillWidth) -lt 150 -and (Texts) -notmatch "Ana sekmesi")
-Hover; Start-Sleep 1; Shot "16b-acik"; Check "yarıda dönen ada yeniden tam açılıyor" ((PillWidth) -gt 280 -and (Texts) -match "Ana sekmesi"); Away; Start-Sleep 2
-$cpu = (Get-Process -Id $p.Id).TotalProcessorTime; Start-Sleep 5; $cpu = ((Get-Process -Id $p.Id).TotalProcessorTime - $cpu).TotalMilliseconds; Write-Host "dururken işlemci: $cpu ms / 5 sn"
-Check "duran ada işlemciyi yormuyor" ($cpu -lt 750)
-$landings = @(); foreach ($n in 1..3) {
-  Drag $mid 20 400 300; foreach ($i in 1..8) { [Smoke.Win]::SetCursorPos(400 + $i * 14, 300) | Out-Null; Start-Sleep -Milliseconds 10 }; [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-  Start-Sleep -Milliseconds 120; Shot "16c-ucus$n"; Start-Sleep 1; Shot "16d-konus$n"; $x3 = [int]((Place).X * $screen.Width); $landings += if (IsBlack $x3 292) { $x3 } else { 0 }
-  Away; [Smoke.Win]::SetCursorPos($x3, 300) | Out-Null; Start-Sleep 1; Drag $x3 300 $mid 20; Drop; Away }
-Write-Host "savrulan ada: 512 yerine $($landings -join ', ')"
-Check "savrulan ada elden ileri konuyor" (@($landings | Where-Object { $_ -gt 540 }).Count -eq 3)
-Check "ada yerine geri taşınıyor" ((Place).X -eq 0.5 -and (Place).Y -eq 0)
-
 # İzin kapalıyken Outlook bağlı olsa da diğer programlar için izin istenmeli; verilince haber vermeli.
 Stop-Process -Id $p.Id; Start-Sleep 1
 Set-ItemProperty $consent Value Deny; Set-ItemProperty "$consent\NonPackaged" Value Deny
@@ -835,7 +815,7 @@ Check "ada büyüyor" ($c -eq "#5A1030" -and (Saved).Look.IslandScale -eq 1.3)
 Do-Toggle "Sekme: Raf"; Do-Invoke "Araçlar: öne al"; Start-Sleep 1; $t = Texts; Shot "25f-sekmeler"
 Check "gizlenen sekme adadan kalkıyor" ($t -notmatch "Raf sekmesi" -and $t -match "Pano sekmesi")
 Check "sekmenin yeri değişiyor" ($t.IndexOf("Araçlar sekmesi") -gt 0 -and $t.IndexOf("Araçlar sekmesi") -lt $t.IndexOf("Widget'lar sekmesi"))
-Do-Toggle "Akışkan hareket (iOS tarzı)"; Start-Sleep 1; Check "akışkan hareket kapatılabiliyor" ((Saved).Look.FluidMotion -eq $false)
+Do-Toggle "Bildirim gelince gökkuşağı parlasın"; Start-Sleep 1; Check "gökkuşağı kapatılabiliyor" ((Saved).Look.Rainbow -eq $false)
 Do-Text "Görünümün adı" "Ofis"; Do-Invoke "Kaydet"; Start-Sleep 1
 Check "kendi görünümü adıyla saklanıyor" (@((Saved).Look.Saved)[0].Name -eq "Ofis" -and @((Saved).Look.Saved)[0].Colors.Island -eq "#5A1030")
 (El "Görünümün adı").SetFocus(); [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1
@@ -854,7 +834,7 @@ Hover; Start-Sleep 1; [Smoke.Win]::SetCursorPos($mid + 60, 44) | Out-Null; Start
 PressButton "Görünümü düzenle…"; Start-Sleep 2
 Check "görünüm adanın sağ tık menüsünden açılıyor" (LookOpen)
 Do-Invoke "Varsayılana dön"; Start-Sleep 2; $c = Pixel ($mid - 205) 60; $t = Texts; Shot "25j-varsayilan"
-Check "varsayılana dönülüyor" ($c -eq "#000000" -and $t -match "Raf sekmesi" -and (Saved).Look.Font -eq "" -and (Saved).Look.IslandScale -eq 1 -and (Saved).Look.FluidMotion)
+Check "varsayılana dönülüyor" ($c -eq "#000000" -and $t -match "Raf sekmesi" -and (Saved).Look.Font -eq "" -and (Saved).Look.IslandScale -eq 1 -and (Saved).Look.Rainbow)
 Check "saklanan görünüm varsayılana dönünce kalıyor" ($t -match "Görünüm: Ofis")
 }
 

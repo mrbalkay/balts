@@ -1,6 +1,3 @@
 Yenilikler:
-- Ada iOS'taki gibi yaylanarak büyür ve küçülür; yarıda dönülebilir
-- İçerik netleşerek belirir, seçili sekmenin işareti kayarak yer değiştirir
-- Ada tutulup savrulabilir; elin hızıyla kayıp konar
-- Düğmeler basıldığı an tepki verir, yeni bildirimde rozet kabarır
-- Görünüm penceresinden kapatılabilir: Akışkan hareket (iOS tarzı)
+- Uyarı, bildirim ya da e-posta gelince adanın çevresinde gökkuşağı parlayıp söner
+- Adanın önceki sade hareketi geri geldi; yaylanma ve savurma kaldırıldı

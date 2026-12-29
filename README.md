@@ -30,9 +30,8 @@ Hazır dosya, GitHub'da **Releases** sayfasındaki son sürümdedir. Yeni sürü
   - Yazı tipi: bilgisayarda kurulu olanlardan. Ada ve widget'ların hepsinde değişir.
   - Adanın boyutu (%80-150), zeminin saydamlığı, köşelerin yuvarlaklığı ve kapalı adada saatin yanında nelerin çıkacağı.
   - Sekmelerin sırası ve hangilerinin görüneceği. Ada, sıradaki ilk sekmeyle açılır.
-- **Hareket:** Ada iOS'taki gibi yaylanarak büyür, içeriği netleşerek belirir ve yarıda dönebilir. Tutup savurunca
-  elin hızıyla kayıp konar; yavaş bırakılınca bırakıldığı yerde kalır. Düğmeler basıldığı an küçülür. Görünüm penceresindeki
-  **Akışkan hareket (iOS tarzı)** ile kapanır; Windows'un "Animasyon efektleri" ayarı kapalıysa ada da sadeleşir.
+- **Gökkuşağı:** Uyarı, bildirim ya da e-posta gelince adanın çevresinde gökkuşağı parlayıp söner. Görünüm penceresindeki
+  **Bildirim gelince gökkuşağı parlasın** ile kapanır. Ses düzeyi ve ekran görüntüsü onayı gibi kendi yaptıklarınızda parlamaz.
 - **Gizlenme:** tepsi menüsü → **Ada**. Ada her zaman görünebilir, pencere ekranı kaplayınca gizlenebilir veya
   hep gizli durup yalnızca bir olay olunca çıkabilir. Gizliyken üstte ince bir çizgi kalır; fareyi üst kenara
   götürünce ada açılır. Aynı menüde tarih gösterimi vardır; adayı tuşla açmak için Kısayol tuşları penceresinden bir tuş atayın. Tam ekranda ada hep gizlenir.

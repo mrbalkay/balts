@@ -123,7 +123,7 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
     }
 
     /// <summary>Ada açıkken de kaybolmasın diye kısa uyarı değil ileti gösterilir.</summary>
-    private void Say(string title, string text) => Message?.Invoke(new IslandMessage("Ekran", title, text));
+    private void Say(string title, string text) => Message?.Invoke(new IslandMessage("Ekran", title, text, Glow: false));
 
     private void Deliver(BitmapSource image, DateTime taken)
     {
@@ -146,7 +146,7 @@ public sealed class ScreenshotService(ShotSettings settings, MonitorService moni
         {
             var path = Path.Combine(folder, ShotFiles.Name(taken, name => File.Exists(Path.Combine(folder, name))));
             ShotRenderer.Save(image, path);
-            Message?.Invoke(new IslandMessage("Ekran", copied ? "Kopyalandı ve kaydedildi" : "Ekran görüntüsü kaydedildi", Path.GetFileName(path) + " · açmak için tıkla", Dismissed: () => AppLauncher.Open(path)));
+            Message?.Invoke(new IslandMessage("Ekran", copied ? "Kopyalandı ve kaydedildi" : "Ekran görüntüsü kaydedildi", Path.GetFileName(path) + " · açmak için tıkla", Dismissed: () => AppLauncher.Open(path), Glow: false));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

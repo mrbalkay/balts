@@ -100,6 +100,24 @@ public class LookTests
     }
 
     [Fact]
+    public void Rainbow_IsOnByDefaultAndAfterReset()
+    {
+        var look = new LookSettings();
+        Assert.True(look.Rainbow);
+        look.Rainbow = false;
+        look.Reset();
+        Assert.True(look.Rainbow);
+    }
+
+    [Theory]
+    [InlineData("timer", true)]
+    [InlineData("lowbattery", true)]
+    [InlineData("volume", false)]
+    [InlineData("info", false)]
+    public void OnlyNews_IsAWarning(string icon, bool warning) =>
+        Assert.Equal(warning, new YuzerAda.Core.Island.IslandAlert(icon, "", null).IsWarning);
+
+    [Fact]
     public void Reset_KeepsSavedLooks()
     {
         var look = new LookSettings { Font = "Arial", IslandScale = 1.3, ShowMedia = false };
