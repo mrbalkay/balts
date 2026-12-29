@@ -634,7 +634,7 @@ function ClickServer($name) {
 function IconRequests { @(Get-ChildItem $site -Filter "istek-*.txt" | ForEach-Object { Select-String -Path $_.FullName -Pattern "favicon" }).Count }
 function CloseBrowsers { Get-Process msedge, chrome, firefox, iexplore -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
 Hover; Tab 6; ClickServer "Kapi"; Write-Host "özet: $(Texts)"
-Start-Sleep 14; Shot "16f-web-arayuzu"
+foreach ($i in 1..45) { if ((IconRequests) -gt 0) { break }; Start-Sleep 1 }; Start-Sleep 2; Shot "16f-web-arayuzu" # Tarayıcının ilk açılışı uzun sürebilir.
 Check "sunucuya tıklayınca web arayüzü tarayıcıda açılıyor" ((IconRequests) -gt 0)
 CloseBrowsers; Away
 
