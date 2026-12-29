@@ -156,6 +156,16 @@ public sealed class VolumeService(DataFlow flow = DataFlow.Render) : IMMNotifica
         });
     }
 
+    /// <summary>Mikrofon kapalıyken takılan mikrofon da kapalı başlar; Windows'un seçtiği aygıt olmasa bile.</summary>
+    private void OnDeviceArrived()
+    {
+        if (flow != DataFlow.Capture) return;
+        _dispatcher.BeginInvoke(() =>
+        {
+            if (_silenced) MuteAll(true);
+        });
+    }
+
     private void OnDeviceChanged()
     {
         var before = _last.Muted;
@@ -180,8 +190,12 @@ public sealed class VolumeService(DataFlow flow = DataFlow.Render) : IMMNotifica
         if (changed == flow && role == _role) _dispatcher.BeginInvoke(OnDeviceChanged);
     }
 
-    void IMMNotificationClient.OnDeviceStateChanged(string deviceId, DeviceState newState) { }
-    void IMMNotificationClient.OnDeviceAdded(string pwstrDeviceId) { }
+    void IMMNotificationClient.OnDeviceStateChanged(string deviceId, DeviceState newState)
+    {
+        if (newState == DeviceState.Active) OnDeviceArrived();
+    }
+
+    void IMMNotificationClient.OnDeviceAdded(string pwstrDeviceId) => OnDeviceArrived();
     void IMMNotificationClient.OnDeviceRemoved(string deviceId) { }
     void IMMNotificationClient.OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) { }
 }

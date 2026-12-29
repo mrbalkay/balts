@@ -9,7 +9,7 @@ namespace YuzerAda.App.Island;
 /// <summary>Active Directory'de kullanıcı arama, kilit açma ve parola sıfırlama.</summary>
 public partial class DirectoryView : UserControl
 {
-    private static PasswordResetWindow? _reset; // Ada kapansa da pencere açık kalır; ikincisi açılmasın.
+    private static PasswordResetWindow? _reset; // Ada kapansa da pencere açık kalır; bitmemiş iki pencere birden durmasın.
 
     private readonly IslandContext _ctx;
     private List<AdUser> _users = [];
@@ -141,7 +141,7 @@ public partial class DirectoryView : UserControl
 
     private void ResetPassword(AdUser user)
     {
-        _reset?.Close();
+        if (_reset is { Done: false }) _reset.Close(); // Biten pencerede kopyalanmamış parola olabilir; onu kullanıcı kapatır.
         var window = _reset = new PasswordResetWindow(user, Client, _ctx.Settings.Tools.Password);
         window.Closed += (_, _) =>
         {

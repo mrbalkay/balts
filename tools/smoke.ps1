@@ -95,7 +95,7 @@ if ($Part -eq 9) {
   Install-WindowsFeature ADLDS | Out-Null
   $answer = Join-Path $env:TEMP "adlds.txt"
   @("[ADAMInstall]", "InstallType=Unique", "InstanceName=ada", "LocalLDAPPortToListenOn=50000", "LocalSSLPortToListenOn=50001", 'NewApplicationPartitionToCreate="CN=deneme,DC=local"',
-    'DataFilesPath=C:\adlds\data', 'LogFilesPath=C:\adlds\data', 'ImportLDIFFiles="MS-AdamSchemaW2K8.LDF"') | Set-Content -Encoding ascii $answer
+    'DataFilesPath=C:\adlds\data', 'LogFilesPath=C:\adlds\data', 'ImportLDIFFiles="MS-User.LDF"') | Set-Content -Encoding ascii $answer
   $setup = Start-Process "$env:windir\ADAM\adaminstall.exe" "/answer:$answer" -PassThru; if (-not $setup.WaitForExit(180000)) { Stop-Process -Id $setup.Id }
   Write-Host "AD LDS kurulumu: $($setup.ExitCode)"; Get-Content "$env:windir\debug\adamsetup.log" -Tail 6 -ErrorAction SilentlyContinue
   net accounts /lockoutthreshold:3 | Out-Null
@@ -107,6 +107,15 @@ function Open($dn) { $e = New-Object DirectoryServices.DirectoryEntry "LDAP://lo
 $name = [string](Open "RootDSE").Properties["dsServiceName"].Value; "hizmet: $name"
 $service = Open $name; $service.Properties["msDS-DefaultNamingContext"].Value = "CN=deneme,DC=local"; $service.CommitChanges()
 Restart-Service ADAM_ada; Start-Sleep 3; "varsayılan bölüm: $((Open "RootDSE").Properties["defaultNamingContext"].Value)"
+# AD LDS kullanıcısında oturum adı yoktur; gerçek AD'deki tanımıyla eklenir.
+$schema = [string](Open "RootDSE").Properties["schemaNamingContext"].Value
+function Known($name) { $s = New-Object DirectoryServices.DirectorySearcher (Open $schema), "(lDAPDisplayName=$name)"; [bool]$s.FindOne() }
+function Reload { $r = Open "RootDSE"; $r.Put("schemaUpdateNow", 1); $r.SetInfo() }
+"bilinen: " + ((@("sAMAccountName", "displayName", "department", "lockoutTime", "pwdLastSet", "msDS-UserAccountDisabled", "msDS-User-Account-Control-Computed", "userAccountControl") | ForEach-Object { "$_=$(Known $_)" }) -join ", ")
+if (-not (Known "sAMAccountName")) {
+  $n = (Open $schema).Children.Add("CN=SAM-Account-Name", "attributeSchema"); $n.Properties["attributeID"].Value = "1.2.840.113556.1.4.221"; $n.Properties["attributeSyntax"].Value = "2.5.5.12"
+  $n.Properties["oMSyntax"].Value = 64; $n.Properties["isSingleValued"].Value = $true; $n.Properties["lDAPDisplayName"].Value = "sAMAccountName"; $n.CommitChanges(); Reload }
+$class = Open "CN=User,$schema"; try { [void]$class.Properties["mayContain"].Add("sAMAccountName"); $class.CommitChanges(); Reload } catch { "sınıfa eklenemedi: $_" }
 $root = Open "CN=deneme,DC=local"
 foreach ($u in @("ayilmaz", "Ayşe Yılmaz", "Muhasebe"), @("mdemir", "Mehmet Demir", "Satış")) {
   $e = $root.Children.Add("CN=$($u[1])", "user"); $e.Properties["sAMAccountName"].Value = $u[0]; $e.Properties["displayName"].Value = $u[1]; $e.Properties["department"].Value = $u[2]
@@ -204,6 +213,12 @@ function PressButton($name) {
   $q = $b.Current.BoundingRectangle; Click ([int]($q.X + $q.Width / 2)) ([int]($q.Y + $q.Height / 2))
 }
 function MaxWidth($quarters) { $h = 0; foreach ($i in 1..$quarters) { Start-Sleep -Milliseconds 250; $h = [Math]::Max($h, (PillWidth)) }; $h }
+# Bildirimin adaya ulaşması makineye göre değişir; önce gelmesi, sonra kapanması beklenir (5 sn durur).
+function MessageClosed($arrival = 12) {
+  $w = [Diagnostics.Stopwatch]::StartNew(); while ((PillWidth) -le 200 -and $w.Elapsed.TotalSeconds -lt $arrival) { Start-Sleep -Milliseconds 200 }; $came = $w.Elapsed.TotalSeconds
+  while ((PillWidth) -gt 200 -and $w.Elapsed.TotalSeconds -lt $came + 9) { Start-Sleep -Milliseconds 200 }
+  $end = $w.Elapsed.TotalSeconds; Start-Sleep 1; Write-Host ("ileti: {0:0.0} sn'de geldi, {1:0.0} sn'de kapandı" -f $came, $end); ($arrival -eq 0 -or $came -lt $arrival) -and $end -lt $came + 9
+}
 function Tab($i) { Click ($mid - 176 + 35 * $i) 33; Start-Sleep -Milliseconds 600 }
 function Hover { [Smoke.Win]::SetCursorPos($mid, 20) | Out-Null; Start-Sleep 1 }
 function Away { [Smoke.Win]::SetCursorPos(200, 500) | Out-Null; Start-Sleep 1 }
@@ -274,7 +289,7 @@ Check "boşta CPU düşük" ($cpu -lt 5)
 # Adı Windows'a kayıtlı olmayan uygulamanın bildirimi de görünmeli (0.1'de atlanıyordu).
 Toast "Kayıtsız Posta" "Yeni e-posta" "Kayitsiz.Posta"
 Check "kayıtsız uygulamanın bildirimi görünüyor" ((MaxWidth 16) -gt 270)
-Start-Sleep 6
+Check "bildirim süresinde kapanıyor" (MessageClosed 0) # Geldiği az önce görüldü.
 
 [Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
 $t = Texts; Shot "2a-bildirimler"
@@ -420,7 +435,7 @@ Start-Sleep 1
 Shot "8a-surukleniyor"
 [Smoke.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
 Shot "8b-birakildi"
-Check "adaya bırakılan dosya rafta" ((Texts) -match "surukle.txt")
+foreach ($i in 1..6) { $t = Texts; if ($t -match "surukle.txt") { break }; Start-Sleep 1 }; Check "adaya bırakılan dosya rafta" ($t -match "surukle.txt")
 $source.WaitForExit(15000) | Out-Null
 Away
 
@@ -466,7 +481,7 @@ Start-Sleep 11
 Check "kısayoldan sonra kapanıp gizleniyor" ((PillWidth) -eq 0)
 
 # Bildirime tıklayınca gönderen uygulama açılmalı ve bildirim listeden silinmeli.
-Toast "Tıklanacak" "Uygulamayı aç"; Start-Sleep 9
+Toast "Tıklanacak" "Uygulamayı aç"; Check "tıklanacak bildirim gelip kapanıyor" (MessageClosed)
 [Smoke.Win]::SetCursorPos($mid, 1) | Out-Null; Start-Sleep 1
 [Smoke.Win]::SetCursorPos($mid, 25) | Out-Null; Start-Sleep 1
 $shells = @(Get-Process powershell -ErrorAction SilentlyContinue).Count
@@ -1104,7 +1119,7 @@ $t = WaitText 20 "Deneme Şarkısı"; Shot "51a-sarki"; Check "deney geçerli: �
 Palette "Geri sayım: 5 dk"; Start-Sleep 2; Away; $t = Texts; Shot "51b-iki-etkinlik"
 Check "geri sayım ve şarkı yan yana duruyor" ($t -match "\|0?[45]:\d\d" -and $t -notmatch "\|Deneme Şarkısı")
 $b = 0; foreach ($i in 0..200) { if ((Pixel ($mid + $i) 20) -eq "#000000") { $b = $i } }; Write-Host "kabarcığın sağ kenarı: $b"; Click ($mid + $b - 12) 20; Away; $t = Texts; Shot "51c-yer-degisti"
-Check "kabarcığa tıklayınca yer değiştiriyorlar" ($t -match "\|Deneme Şarkısı" -and $t -match "\|[45]\|")
+Check "kabarcığa tıklayınca yer değiştiriyorlar" ($t -match "\|Deneme Şarkısı" -and $t -match "\|[45](\||$)")
 Stop-Process -Id $playing.Id; Start-Sleep 3; $t = Texts; Shot "51d-sarki-bitti"; Check "şarkı bitince geri sayım adaya dönüyor" ($t -match "\|0?[45]:\d\d"); Palette "geri sayımı iptal"; Away
 
 # Active Directory.

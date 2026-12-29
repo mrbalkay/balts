@@ -11,12 +11,12 @@ namespace YuzerAda.App.Services;
 /// </summary>
 public sealed class PrivacyWatch : IDisposable
 {
-    private const string Store = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\";
+    private const string Store = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore";
     private const uint NameChanged = 1, ValueChanged = 4, AnyThread = 0x10000000;
 
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly AutoResetEvent _signal = new(false);
-    private readonly RegistryKey?[] _keys = new RegistryKey?[2];
+    private RegistryKey? _store; // Üst anahtar izlenir; mikrofonun kaydı ilk kullanımda oluşabilir.
     private RegisteredWaitHandle? _wait;
     private bool _disposed;
 
@@ -31,8 +31,8 @@ public sealed class PrivacyWatch : IDisposable
     {
         try
         {
-            _keys[0] = Registry.CurrentUser.OpenSubKey(Store + "microphone");
-            _keys[1] = Registry.CurrentUser.OpenSubKey(Store + "webcam");
+            _store = Registry.CurrentUser.OpenSubKey(Store);
+            if (_store is null) return;
             _wait = ThreadPool.RegisterWaitForSingleObject(_signal, (_, _) => _dispatcher.BeginInvoke(Read), null, Timeout.Infinite, executeOnlyOnce: false);
             Read();
         }
@@ -47,19 +47,18 @@ public sealed class PrivacyWatch : IDisposable
         if (_disposed) return;
         _disposed = true;
         _wait?.Unregister(null);
-        foreach (var key in _keys) key?.Dispose();
+        _store?.Dispose();
         _signal.Dispose();
     }
 
     private void Read()
     {
-        if (_disposed) return;
+        if (_disposed || _store is null) return;
         try
         {
             // Önce haber istenir, sonra okunur; aradaki değişiklik kaçmaz.
-            foreach (var key in _keys)
-                if (key is not null) _ = NativeMethods.RegNotifyChangeKeyValue(key.Handle, true, NameChanged | ValueChanged | AnyThread, _signal.SafeWaitHandle, true);
-            var (microphone, camera) = (Users(_keys[0]), Users(_keys[1]));
+            _ = NativeMethods.RegNotifyChangeKeyValue(_store.Handle, true, NameChanged | ValueChanged | AnyThread, _signal.SafeWaitHandle, true);
+            var (microphone, camera) = (Users(_store, "microphone"), Users(_store, "webcam"));
             if (microphone.SequenceEqual(Microphone) && camera.SequenceEqual(Camera)) return;
             (Microphone, Camera) = (microphone, camera);
             Changed?.Invoke();
@@ -70,8 +69,9 @@ public sealed class PrivacyWatch : IDisposable
         }
     }
 
-    private static List<string> Users(RegistryKey? key)
+    private static List<string> Users(RegistryKey store, string device)
     {
+        using var key = store.OpenSubKey(device);
         var users = new List<string>();
         var boot = DateTime.UtcNow.AddMilliseconds(-Environment.TickCount64).AddMinutes(-2).ToFileTimeUtc();
         if (key is null) return users;
