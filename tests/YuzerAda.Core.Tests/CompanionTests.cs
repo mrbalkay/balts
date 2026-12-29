@@ -50,6 +50,18 @@ public class CompanionTests
     }
 
     [Fact]
+    public void NextCountdown_StartsInTheIsland()
+    {
+        Play();
+        _timer.Start(TimeSpan.FromMinutes(1));
+        _state.Swap();
+        _timer.Cancel();
+        Assert.Equal(IslandMode.Media, _state.Mode);
+        _timer.Start(TimeSpan.FromMinutes(1));
+        Assert.Equal((IslandMode.Timer, IslandMode.Media), (_state.Mode, _state.Companion));
+    }
+
+    [Fact]
     public void HiddenMedia_IsNotACompanion_AndNeverHidesTheTimer()
     {
         Play();

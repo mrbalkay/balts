@@ -39,7 +39,7 @@ public partial class IslandWindow : Window
     private const double CompactHeight = 28;
     private const double AlertBarWidth = 90;
     private static readonly Size WideSize = new(422, 228);
-    private static readonly Size WindowSize = new(620, 410);
+    private static readonly Size WindowSize = new(620, 432);
 
     private readonly IslandContext _ctx;
     private readonly IslandState _state;
@@ -54,6 +54,7 @@ public partial class IslandWindow : Window
     private bool _toolWasRunning;
     private Point? _pressedAt;
     private bool _isMoving;
+    private NativeMethods.POINT? _swappedAt; // Kabarcığa tıklandığında farenin yeri.
     private bool _isTyping;
     private nint _previousWindow;
     private MonitorInfo? _monitor;
@@ -487,6 +488,8 @@ public partial class IslandWindow : Window
     private void OnBubble(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
+        // Ada büyüyünce duran farenin altına girer; kullanıcı adaya gelmiş sayılmasın.
+        _swappedAt = NativeMethods.GetCursorPos(out var at) ? at : null;
         _state.Swap();
         Refresh();
     }
@@ -653,7 +656,21 @@ public partial class IslandWindow : Window
 
     private void OnMouseEnter(object sender, MouseEventArgs e)
     {
-        if (_isMoving) return;
+        if (_isMoving || IsStillAfterSwap()) return;
+        Enter();
+    }
+
+    /// <summary>WPF, yerleşim değişince fare kıpırdamasa da olay üretir; gerçek konuma bakılır.</summary>
+    private bool IsStillAfterSwap()
+    {
+        if (_swappedAt is not { } from) return false;
+        if (NativeMethods.GetCursorPos(out var p) && Math.Abs(p.X - from.X) <= 3 && Math.Abs(p.Y - from.Y) <= 3) return true;
+        _swappedAt = null;
+        return false;
+    }
+
+    private void Enter()
+    {
         _pinnedUntil = 0;
         MelodyPlayer.Stop(); // Kullanıcı adaya geldi; uyarı görevini yaptı.
         if (!_isMessage) SetWide(true);
@@ -675,6 +692,7 @@ public partial class IslandWindow : Window
     private void OnPressMove(object sender, MouseEventArgs e)
     {
         if (e.LeftButton != MouseButtonState.Pressed) _pressedAt = null;
+        if (_swappedAt is not null && !IsStillAfterSwap()) Enter();
         if (!_isMoving)
         {
             if (_pressedAt is not { } start || (e.GetPosition(Pill) - start).Length < MoveThreshold) return;

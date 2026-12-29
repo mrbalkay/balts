@@ -76,7 +76,16 @@ public sealed class IslandState(TimeProvider time, CountdownTimer timer)
         }
     }
 
-    public IslandMode Mode =>
+    public IslandMode Mode
+    {
+        get
+        {
+            if (!timer.IsActive) _mediaFirst = false; // Sonraki geri sayım yine adada başlasın.
+            return Choose();
+        }
+    }
+
+    private IslandMode Choose() =>
         CurrentAlert is not null ? IslandMode.Alert
         : CurrentMessage is not null ? IslandMode.Message
         : timer.IsActive && !(_mediaFirst && MediaAllowed && IsMediaPlaying) ? IslandMode.Timer

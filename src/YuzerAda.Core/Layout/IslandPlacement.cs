@@ -7,6 +7,9 @@ namespace YuzerAda.Core.Layout;
 public static class IslandPlacement
 {
     public const double Gap = 6;
+
+    /// <summary>Pencerenin adanın üstünde bıraktığı boşluk; gökkuşağının ışığı kesilmesin.</summary>
+    public const double HeadRoom = 28;
     private const double SnapDistance = 24;
 
     public static Box Pill(double x, double y, double width, double height, Box area) => new(
@@ -16,7 +19,7 @@ public static class IslandPlacement
     /// <summary>Adanın bütün boyutlarını içine alan saydam pencere.</summary>
     public static Box Window(double x, double y, double width, double height, Box area) => new(
         Limit(area.X + x * area.Width - width / 2, area.X, area.Right - width),
-        Limit(area.Y + y * area.Height - Gap, area.Y, area.Bottom - height), width, height);
+        Limit(area.Y + y * area.Height - HeadRoom, area.Y, area.Bottom - height), width, height);
 
     /// <summary>Bırakılan yeri orana çevirir; üst kenara ve ortaya yakınsa oturtur.</summary>
     public static (double X, double Y) FromDrop(double centerX, double top, Box area) => (

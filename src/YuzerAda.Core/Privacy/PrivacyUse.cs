@@ -10,7 +10,8 @@ public static class PrivacyUse
     };
 
     /// <summary>Başlayıp henüz bitmemiş kullanım; bitiş zamanı o süre boyunca sıfırdır.</summary>
-    public static bool IsActive(long start, long stop) => start != 0 && stop == 0;
+    /// <param name="boot">Bilgisayarın açıldığı an; öncesinden açık kalmış kayıt sayılmaz (elektrik kesintisi).</param>
+    public static bool IsActive(long start, long stop, long boot) => start != 0 && stop == 0 && start >= boot;
 
     /// <param name="key">"C:#Program Files#Zoom#Zoom.exe" ya da "Firma.Uygulama_yayıncı".</param>
     public static string Name(string key)

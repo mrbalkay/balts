@@ -45,9 +45,20 @@ public class DirectoryTests
     [InlineData(0x800708C5, "ilke")]
     [InlineData(0x8007203A, "ulaşılamadı")]
     [InlineData(0x8007054B, "etki alanı")]
+    [InlineData(0x8007054B, "VPN")] // Ağın dışındaki dizüstü de bu kodu alır.
     [InlineData(0x80072020, "etki alanı")]
     [InlineData(0x80072030, "bulunamadı")]
     public void Error_SaysWhatToDo(uint code, string part) => Assert.Contains(part, AdText.Error(unchecked((int)code), "ham"));
+
+    [Fact]
+    public void PasswordThatNeverExpires_IsNotForcedToChange()
+    {
+        var user = new AdUser("", "servis", "Servis", AdState.Normal, NeverExpires: AdUser.PasswordNeverExpires(0x10200));
+        Assert.True(user.NeverExpires);
+        Assert.Contains("Parola: süresi dolmaz", AdText.Details(user));
+        Assert.Contains("Parola: ilk oturumda değiştirilecek", AdText.Details(user with { NeverExpires = false }));
+        Assert.EndsWith("süresi dolmaz", AdText.Details(user with { PasswordSet = DateTimeOffset.Now }).First());
+    }
 
     [Fact]
     public void UnknownError_KeepsWindowsText() => Assert.Contains("ham ileti", AdText.Error(1, "ham ileti\r\n"));

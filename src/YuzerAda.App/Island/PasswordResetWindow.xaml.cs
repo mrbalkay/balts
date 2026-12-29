@@ -22,6 +22,12 @@ public partial class PasswordResetWindow : Window
         WhoText.Text = $"{user.Name}  ({user.Account})";
         PathText.Text = user.Path[(user.Path.LastIndexOf('/') + 1)..];
         UnlockBox.IsChecked = user.State == AdState.Locked;
+        if (user.NeverExpires)
+        {
+            // Windows, süresi dolmayan parolada bu isteği uygulamaz.
+            (ChangeBox.IsChecked, ChangeBox.IsEnabled) = (false, false);
+            ChangeBox.Content = "İlk oturumda değiştirme: süresi dolmayan parolada uygulanamaz";
+        }
         PasswordBox.Text = PasswordMaker.Create(options);
         Loaded += (_, _) => PasswordBox.Focus();
         Closed += (_, _) => PasswordBox.Text = "";
@@ -62,14 +68,12 @@ public partial class PasswordResetWindow : Window
         try
         {
             await Task.Run(() => _client.SetPassword(_user, password, mustChange, unlock));
-            Done = true;
         }
         catch (PasswordHalfDoneException half)
         {
             Log.Error("Parola değişti, ek ayarlar yapılamadı", half);
-            Done = true;
             SetBusy(false);
-            StatusText.Text = half.Message;
+            Finish(half.Message + " Kapatmadan önce parolayı kopyala.");
             return;
         }
         catch (Exception error)
@@ -80,13 +84,24 @@ public partial class PasswordResetWindow : Window
             return;
         }
         SetBusy(false);
-        Close();
+        Finish("Parola değişti. Kapatmadan önce kopyala.");
+    }
+
+    /// <summary>Parola başka yerde yazmaz; kullanıcı kopyalayana kadar pencere açık kalır.</summary>
+    private void Finish(string text)
+    {
+        Done = true;
+        PasswordBox.IsReadOnly = true;
+        CreateButton.Visibility = ApplyButton.Visibility = Visibility.Collapsed;
+        ChangeBox.IsEnabled = UnlockBox.IsEnabled = false;
+        CloseButton.Content = "Kapat";
+        StatusText.Text = text;
     }
 
     private void SetBusy(bool busy)
     {
         _busy = busy;
-        ApplyButton.IsEnabled = PasswordBox.IsEnabled = !busy;
+        ApplyButton.IsEnabled = PasswordBox.IsEnabled = CreateButton.IsEnabled = !busy;
         StatusText.Text = busy ? "Değiştiriliyor…" : "";
     }
 

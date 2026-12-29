@@ -12,7 +12,7 @@ public class IslandPlacementTests
     {
         var s = new IslandSettings();
         Assert.Equal(new Box(924, 6, 72, 28), IslandPlacement.Pill(s.X, s.Y, 72, 28, Area));
-        Assert.Equal(new Box(650, 0, 620, 410), IslandPlacement.Window(s.X, s.Y, 620, 410, Area));
+        Assert.Equal(new Box(650, 0, 620, 432), IslandPlacement.Window(s.X, s.Y, 620, 432, Area));
     }
 
     [Theory]
@@ -24,7 +24,7 @@ public class IslandPlacementTests
     [InlineData(0.13, 0.62)]
     public void EverySize_StaysInsideWindow_AndCoversTheSmallPill(double x, double y)
     {
-        var window = IslandPlacement.Window(x, y, 620, 410, Area);
+        var window = IslandPlacement.Window(x, y, 620, 432, Area);
         var small = IslandPlacement.Pill(x, y, 72, 28, Area);
         foreach (var (w, h) in new[] { (72.0, 28.0), (580, 40), (422, 384) })
         {

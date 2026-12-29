@@ -8,7 +8,8 @@ public class PrivacyUseTests
     [InlineData(5, 0, true)]
     [InlineData(5, 9, false)]
     [InlineData(0, 0, false)] // İzin verilmiş ama hiç kullanılmamış.
-    public void InUse_WhenStartedAndNotStopped(long start, long stop, bool active) => Assert.Equal(active, PrivacyUse.IsActive(start, stop));
+    [InlineData(2, 0, false)] // Bilgisayar o sırada kapanmış; kayıt açık kalmış.
+    public void InUse_WhenStartedAndNotStopped(long start, long stop, bool active) => Assert.Equal(active, PrivacyUse.IsActive(start, stop, boot: 3));
 
     [Theory]
     [InlineData("C:#Program Files#Zoom#bin#Zoom.exe", "Zoom")]

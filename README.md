@@ -19,10 +19,11 @@ Hazır dosya, GitHub'da **Releases** sayfasındaki son sürümdedir. Yeni sürü
   - **Bildirimler:** son bildirimler. Tıklayınca uygulama açılır, × siler.
   - **Raf:** dosyaları adaya bırakın, sonra istediğiniz yere geri sürükleyin. Dosyalar taşınmaz.
   - **Pano:** kopyaladığınız son 30 metin. Tıklayınca yeniden kopyalanır.
-  - **Araçlar:** BT yöneticileri için on üç bölüm (aşağıda).
+  - **Araçlar:** BT yöneticileri için on dört bölüm (aşağıda).
   - **Uygulamalar:** "+ Ekle" ile Başlat menüsünden seçin veya kısayolu bu sekmeye sürükleyin. "Düzenle" kaldırır.
   - **Widget'lar:** Masaüstünde olmayan bütün widget'lar burada açılır; notlar ve yapılacaklar burada da yazılır.
     Adanın dışına sürüklenen widget masaüstüne çıkar, adanın üstüne sürüklenen geri girer. Tepsi menüsünden hepsi birden alınabilir.
+  - **Denetim:** ses, mikrofon, parlaklık (aşağıda).
 - **Görünüm:** Tepsi → **Görünümü düzenle…**, adanın üst şeridine sağ tık ya da paletten "görünüm". Değişiklikler hemen görünür ve saklanır:
   - Hazır görünümler; kendi renklerinizi de adıyla saklayabilirsiniz (sağ tık siler).
   - Ada zemini, vurgu ve widget zemini: örneklerden seçin, renk kodunu yazın ya da renge tıklayıp karıştırın.

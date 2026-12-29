@@ -7,7 +7,8 @@ public enum AdState { Normal, Locked, Disabled, Expired, PasswordExpired }
 /// <param name="Path">Hesabın LDAP yolu; değişiklik buna yapılır.</param>
 /// <param name="PasswordSet">Parolanın son değiştiği an; ilk oturumda değiştirilecekse null.</param>
 public sealed record AdUser(string Path, string Account, string Name, AdState State, string Title = "", string Department = "",
-    string Mail = "", string Phone = "", DateTimeOffset? PasswordSet = null, DateTimeOffset? PasswordExpires = null, DateTimeOffset? LastSignIn = null)
+    string Mail = "", string Phone = "", DateTimeOffset? PasswordSet = null, DateTimeOffset? PasswordExpires = null, DateTimeOffset? LastSignIn = null,
+    bool NeverExpires = false)
 {
     private const int Disabled = 0x2;
     private const int Lockout = 0x10;
@@ -21,6 +22,8 @@ public sealed record AdUser(string Path, string Account, string Name, AdState St
         : Date(expires) <= now ? AdState.Expired
         : (flags & Expired) != 0 ? AdState.PasswordExpired
         : AdState.Normal;
+
+    public static bool PasswordNeverExpires(int flags) => (flags & 0x10000) != 0;
 
     /// <summary>Windows zamanı; 0 ve en büyük değer "yok" ya da "hiçbir zaman" demektir.</summary>
     public static DateTimeOffset? Date(long time)
@@ -50,7 +53,8 @@ public static class AdText
         string[] contact = [.. new[] { user.Mail, user.Phone }.Where(t => t.Length > 0)];
         if (contact.Length > 0) yield return string.Join(" · ", contact);
         yield return user.PasswordSet is { } set
-            ? $"Parola: {Day(set)} değişti" + (user.PasswordExpires is { } until ? $", {Day(until)} doluyor" : "")
+            ? $"Parola: {Day(set)} değişti" + (user.NeverExpires ? ", süresi dolmaz" : user.PasswordExpires is { } until ? $", {Day(until)} doluyor" : "")
+            : user.NeverExpires ? "Parola: süresi dolmaz"
             : "Parola: ilk oturumda değiştirilecek";
         if (user.LastSignIn is { } last) yield return $"Son oturum: {Day(last)} (iki haftaya kadar gecikmeli)";
     }
@@ -63,7 +67,8 @@ public static class AdText
         0x80070005 or 0x80072098 => "Bu hesapta değişiklik yapmaya yetkin yok.",
         0x80072035 or 0x800708C5 or 0x8007202F => "Parola kabul edilmedi: etki alanının parola ilkesine (uzunluk, karmaşıklık, eski parolalar) uymuyor.",
         0x8007203A or 0x800706BA or 0x80072ee7 => "Etki alanı sunucusuna ulaşılamadı. Şirket ağına ya da VPN'e bağlı mısın?",
-        0x8007054B or 0x80072020 or 0x80005000 => "Bu bilgisayar bir etki alanına bağlı görünmüyor.",
+        0x8007054B => "Etki alanına ulaşılamadı. Şirket ağına ya da VPN'e bağlı mısın? Bilgisayar bir etki alanında değilse bu araç çalışmaz.",
+        0x80072020 or 0x80005000 => "Bu bilgisayar bir etki alanına bağlı görünmüyor.",
         0x80072030 => "Hesap bulunamadı; silinmiş ya da taşınmış olabilir. Yeniden ara.",
         0x8007052E => "Etki alanı oturumunu kabul etmedi. Windows'ta oturumu kapatıp açmayı dene.",
         _ => "Yapılamadı: " + message.Trim(),

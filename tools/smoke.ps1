@@ -1109,13 +1109,13 @@ PressButton "Kilidi aç…"; $t = Texts; Shot "52b-onay"; Check "kilit açma ön
 PressButton "ayilmaz: kilidi açmayı onayla"; $t = WaitText 20 "kilit açıldı"; Shot "52c-acildi"; Check "kilit açılıyor" ($t -match "Ayşe Yılmaz: kilit açıldı")
 PressButton "Aranacak kullanıcı"; Send "mehmet{ENTER}"; $t = WaitText 20 "Mehmet Demir"; Shot "52d-arama"; Check "kullanıcı aranıp bulunuyor" ($t -match "Mehmet Demir" -and $t -match "Satış" -and $t -notmatch "Ayşe Yılmaz\|")
 PressButton "Parolayı sıfırla…"; Check "parola penceresi açılıyor" (WaitTitle 5 "Parolayı sıfırla"); Start-Sleep 1; Send "^a"; Send "Yeni{!}Parola2027"; Shot "52e-parola"
-PressButton "Parolayı değiştir"; Start-Sleep 4; $t = Texts; Shot "52f-degisti"; Check "parola penceresi işi bitince kapanıyor" (-not ((Titles) -match "Parolayı sıfırla"))
+PressButton "Parolayı değiştir"; $t = WaitText 15 "Parola değişti"; Shot "52f-degisti"; Check "parola değişince söyleniyor ve kopyalanabiliyor" ($t -match "Parola değişti. Kapatmadan önce kopyala" -and $t -match "Kopyala"); PressButton "Kapat"; $t = WaitText 15 "Mehmet Demir: parola değişti"; Check "ada parolanın değiştiğini yazıyor" ($t -match "Mehmet Demir: parola değişti")
 function Bind($password) { try { $e = [System.DirectoryServices.DirectoryEntry]::new("LDAP://localhost:50000/CN=deneme,DC=local", "CN=Mehmet Demir,CN=deneme,DC=local", $password, "ServerBind"); $e.RefreshCache(); "oldu" } catch { $_.Exception.InnerException.Message } }
 $old = Bind "Eski!Parola2026"; $new = Bind "Yeni!Parola2027"; Write-Host "eski parola: $old / yeni parola: $new"
 # İlk oturumda değiştirilecek parola da reddedilir ama nedeni başkadır; bu yüzden kayda bakılır.
 $look = powershell -NoProfile -Command "`$e = New-Object DirectoryServices.DirectoryEntry 'LDAP://localhost:50000/CN=Mehmet Demir,CN=deneme,DC=local'; `$s = New-Object DirectoryServices.DirectorySearcher `$e, '(objectClass=user)', @('pwdLastSet'); `$s.SearchScope = 'Base'; `$s.FindOne().Properties['pwdlastset'][0]"
 Write-Host "pwdLastSet: $look"; Check "ilk oturumda değiştirme işaretleniyor" ("$look" -eq "0")
-PressButton "Parolayı sıfırla…"; WaitTitle 5 "Parolayı sıfırla" | Out-Null; Start-Sleep 1; Send "^a"; Send "Son{!}Parola2028"; PressButton "Kullanıcı ilk oturumda parolasını değiştirsin"; PressButton "Parolayı değiştir"; Start-Sleep 4
+PressButton "Parolayı sıfırla…"; WaitTitle 5 "Parolayı sıfırla" | Out-Null; Start-Sleep 1; Send "^a"; Send "Son{!}Parola2028"; PressButton "Kullanıcı ilk oturumda parolasını değiştirsin"; PressButton "Parolayı değiştir"; WaitText 15 "Parola değişti" | Out-Null; PressButton "Kapat"; Start-Sleep 2
 $new = Bind "Son!Parola2028"; $old = Bind "Yeni!Parola2027"; Write-Host "yeni: $new, eski: $old"; Check "yeni parolayla oturum açılıyor, eskisiyle açılmıyor" ($new -eq "oldu" -and $old -ne "oldu")
 Check "parola ayarlara ve günlüğe yazılmıyor" (-not (Get-ChildItem $data -Recurse -File | Select-String -SimpleMatch "Parola2028", "Parola2027"))
 Away; Start-Sleep 2

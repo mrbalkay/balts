@@ -29,10 +29,10 @@ public sealed class DirectoryClient(string server)
         return AdText.Error(e is DirectoryServicesCOMException or COMException or UnauthorizedAccessException ? e.HResult : 0, e.Message);
     }
 
-    public List<AdUser> Find(string text) => Search(AdQuery.Find(text), Limit);
+    public List<AdUser> Find(string text) => Search(AdQuery.Find(text), Limit, 0);
 
-    /// <summary>Kilit süresi dolanlar ayıklanır; bu yüzden sunucudan daha çok kayıt istenir.</summary>
-    public List<AdUser> FindLocked() => [.. Search(AdQuery.Locked, 500).Where(u => u.State == AdState.Locked)];
+    /// <summary>Kilit süresi dolanların kaydı durur ve burada ayıklanır; bu yüzden hepsi sayfa sayfa okunur.</summary>
+    public List<AdUser> FindLocked() => [.. Search(AdQuery.Locked, 0, 500).Where(u => u.State == AdState.Locked)];
 
     public void Unlock(AdUser user)
     {
@@ -60,9 +60,9 @@ public sealed class DirectoryClient(string server)
         }
     }
 
-    private DirectoryEntry Open(string path) => new(path, null, null, Safe | (server.Length > 0 ? AuthenticationTypes.ServerBind : 0));
+    private DirectoryEntry Open(string path) => new(path, null, null, Safe);
 
-    private List<AdUser> Search(string filter, int limit)
+    private List<AdUser> Search(string filter, int limit, int page)
     {
         var prefix = server.Length > 0 ? $"LDAP://{server}/" : "LDAP://";
         using var rootInfo = Open(prefix + "RootDSE");
@@ -70,7 +70,7 @@ public sealed class DirectoryClient(string server)
         using var root = Open(prefix + domain);
         using var search = new DirectorySearcher(root, filter, Fields)
         {
-            SizeLimit = limit, ClientTimeout = Patience, ServerTimeLimit = Patience, ReferralChasing = ReferralChasingOption.None,
+            SizeLimit = limit, PageSize = page, ClientTimeout = Patience, ServerTimeLimit = Patience, ReferralChasing = ReferralChasingOption.None,
         };
         using var results = search.FindAll();
         var now = DateTimeOffset.Now;
@@ -82,7 +82,7 @@ public sealed class DirectoryClient(string server)
             var flags = (int)(Number(r, "userAccountControl") | Number(r, "msDS-User-Account-Control-Computed"));
             users.Add(new AdUser(r.Path, account, name, AdUser.StateOf(flags, Number(r, "accountExpires"), now), Text(r, "title"), Text(r, "department"),
                 Text(r, "mail"), Text(r, "telephoneNumber"), AdUser.Date(Number(r, "pwdLastSet")), AdUser.Date(Number(r, "msDS-UserPasswordExpiryTimeComputed")),
-                AdUser.Date(Number(r, "lastLogonTimestamp"))));
+                AdUser.Date(Number(r, "lastLogonTimestamp")), AdUser.PasswordNeverExpires(flags)));
         }
         return [.. users.OrderBy(u => u.Name, StringComparer.Create(Core.Display.Format.Turkish, true))];
     }

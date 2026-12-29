@@ -73,6 +73,7 @@ public sealed class PrivacyWatch : IDisposable
     private static List<string> Users(RegistryKey? key)
     {
         var users = new List<string>();
+        var boot = DateTime.UtcNow.AddMilliseconds(-Environment.TickCount64).AddMinutes(-2).ToFileTimeUtc();
         if (key is null) return users;
         Collect(key);
         using var desktop = key.OpenSubKey("NonPackaged");
@@ -84,7 +85,7 @@ public sealed class PrivacyWatch : IDisposable
             foreach (var name in parent.GetSubKeyNames())
             {
                 using var app = parent.OpenSubKey(name);
-                if (app?.GetValue("LastUsedTimeStart") is long start && app.GetValue("LastUsedTimeStop") is long stop && PrivacyUse.IsActive(start, stop))
+                if (app?.GetValue("LastUsedTimeStart") is long start && app.GetValue("LastUsedTimeStop") is long stop && PrivacyUse.IsActive(start, stop, boot))
                     users.Add(PrivacyUse.Name(name));
             }
         }

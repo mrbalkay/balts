@@ -14,6 +14,7 @@ public sealed class VolumeService(DataFlow flow = DataFlow.Render) : IMMNotifica
     private MMDevice? _device;
     private AudioEndpointVolume? _volume;
     private (int Percent, bool Muted) _last;
+    private bool _silenced; // Kullanıcı mikrofonu adadan kapattı; sonra takılan mikrofon da kapalı başlar.
 
     /// <summary>Seviye (0..1) ve sessiz durumu; UI iş parçacığında çalışır.</summary>
     public event Action<double, bool>? Changed;
@@ -22,28 +23,51 @@ public sealed class VolumeService(DataFlow flow = DataFlow.Render) : IMMNotifica
     public double Level => _last.Percent / 100.0;
     public bool IsMuted => _last.Muted;
 
-    public void SetLevel(double level) => Control(v =>
+    public void SetLevel(double level)
     {
-        v.MasterVolumeLevelScalar = (float)Math.Clamp(level, 0, 1);
-        if (v.Mute) v.Mute = false;
-    });
+        var opened = false;
+        Control(v =>
+        {
+            v.MasterVolumeLevelScalar = (float)Math.Clamp(level, 0, 1);
+            if (!v.Mute) return;
+            v.Mute = false;
+            opened = true;
+        });
+        if (!opened) return;
+        _silenced = false;
+        if (flow == DataFlow.Capture) MuteAll(false);
+    }
 
     public void ToggleMute()
     {
         var mute = !IsMuted;
         Control(v => v.Mute = mute);
-        if (flow == DataFlow.Capture) MuteOthers(mute);
+        _silenced = mute;
+        if (flow == DataFlow.Capture) MuteAll(mute);
     }
 
     /// <summary>Görüşme programında başka bir mikrofon seçiliyse o da susmalı.</summary>
-    private void MuteOthers(bool mute)
+    private void MuteAll(bool mute)
     {
         try
         {
             if (_enumerator is null) return;
             foreach (var device in _enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active))
             {
-                using (device) device.AudioEndpointVolume.Mute = mute;
+                // Sorunlu bir aygıt kalan mikrofonların susmasını engellemesin.
+                AudioEndpointVolume? volume = null;
+                try
+                {
+                    volume = device.AudioEndpointVolume;
+                    volume.Mute = mute;
+                    device.Dispose();
+                }
+                catch (Exception e)
+                {
+                    Log.Error("Bir mikrofon değiştirilemedi", e);
+                    if (volume is not null) GC.SuppressFinalize(volume); // Detach'taki gibi.
+                    GC.SuppressFinalize(device);
+                }
             }
         }
         catch (Exception e)
@@ -127,8 +151,25 @@ public sealed class VolumeService(DataFlow flow = DataFlow.Render) : IMMNotifica
             var now = (Percent(level), muted);
             if (now == _last) return;
             _last = now;
+            if (!muted) _silenced = false;
             Changed?.Invoke(level, muted);
         });
+    }
+
+    private void OnDeviceChanged()
+    {
+        var before = _last.Muted;
+        Attach();
+        if (flow != DataFlow.Capture || _volume is null) return;
+        if (_silenced && !_last.Muted)
+        {
+            Control(v => v.Mute = true);
+            MuteAll(true);
+        }
+        else if (_last.Muted != before)
+        {
+            Changed?.Invoke(Level, _last.Muted);
+        }
     }
 
     private static int Percent(double level) => (int)Math.Round(level * 100);
@@ -136,7 +177,7 @@ public sealed class VolumeService(DataFlow flow = DataFlow.Render) : IMMNotifica
     void IMMNotificationClient.OnDefaultDeviceChanged(DataFlow changed, Role role, string defaultDeviceId)
     {
         // Geri çağrı içinde aygıt açmak kilitlenebilir; UI iş parçacığına bırakılır.
-        if (changed == flow && role == _role) _dispatcher.BeginInvoke(Attach);
+        if (changed == flow && role == _role) _dispatcher.BeginInvoke(OnDeviceChanged);
     }
 
     void IMMNotificationClient.OnDeviceStateChanged(string deviceId, DeviceState newState) { }

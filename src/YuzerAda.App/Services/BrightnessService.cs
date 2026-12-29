@@ -28,7 +28,12 @@ public sealed class BrightnessService
         try
         {
             await _turn.WaitAsync();
-            try { Displays = await Task.Run(() => (List<BrightDisplay>)[.. BuiltIn(), .. External()]); }
+            try
+            {
+                var found = await Task.Run(() => (List<BrightDisplay>)[.. BuiltIn(), .. External()]);
+                // Okuma sürerken seçilen düzey ekrana birazdan gider; eskisi görünmesin.
+                Displays = [.. found.Select(d => _wanted.TryGetValue(d.Id, out var level) ? d with { Level = level } : d)];
+            }
             finally { _turn.Release(); }
             Changed?.Invoke();
         }
