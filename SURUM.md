@@ -1,6 +1,6 @@
 Yenilikler:
-- Ekran görüntüsü: PrintScreen ile bölge ya da pencere, düzenleyici, seçilebilir kısayollar
-- Sunucu geçmişi, erişim yüzdeleri ve rapor
-- Uzak masaüstü ve SSH bağlantıları
-- Windows sunucularının disk, bellek ve hizmet durumu
-- Ayar yedeği ve tek tıkla güncelleme
+- Ada iOS'taki gibi yaylanarak büyür ve küçülür; yarıda dönülebilir
+- İçerik netleşerek belirir, seçili sekmenin işareti kayarak yer değiştirir
+- Ada tutulup savrulabilir; elin hızıyla kayıp konar
+- Düğmeler basıldığı an tepki verir, yeni bildirimde rozet kabarır
+- Görünüm penceresinden kapatılabilir: Akışkan hareket (iOS tarzı)
